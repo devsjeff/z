@@ -35,7 +35,7 @@ const payments: PerfPayment[] = [
 describe("team and business performance", () => {
   const run = (period: "today" | "7d" | "lifetime") =>
     computePerformance(
-      { projects, history, payments, refunds: [{ status: "processed", amount: 100000, processed_at: "2026-10-16T05:00:00Z" }, { status: "requested", amount: 900000, processed_at: null }], leads: [{ created_at: "2026-10-16T03:00:00Z", status: "converted", referred_by: "s2" }, { created_at: "2026-10-12T03:00:00Z", status: "new", referred_by: null }], people },
+      { projects, history, payments, refunds: [{ status: "processed", amount: 100000, processed_at: "2026-10-16T05:00:00Z" }, { status: "requested", amount: 900000, processed_at: null }], leads: [{ created_at: "2026-10-16T03:00:00Z", status: "won", referred_by: "s2" }, { created_at: "2026-10-12T03:00:00Z", status: "new", referred_by: null }], people },
       periodRange(period, NOW),
       TODAY,
     );

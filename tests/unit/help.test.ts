@@ -48,6 +48,13 @@ describe("question matching", () => {
     ["founder", "how to give a refund", "refund-how"],
     ["founder", "invite a new employee", "founder-invite"],
     ["founder", "deactivate someone who left", "founder-deactivate"],
+    ["sales", "how do follow up reminders work", "lead-follow-up"],
+    ["sales", "which enquiries are overdue", "lead-follow-up"],
+    ["manager", "what does quote sent mean", "lead-pipeline"],
+    ["manager", "if I reassign an enquiry who gets the commission", "lead-owner"],
+    ["sales", "record a call with the customer", "lead-activity"],
+    ["sales", "customer walked in, add enquiry", "lead-add"],
+    ["manager", "same phone duplicate enquiry", "lead-duplicates"],
   ] as const)("%s: %s → %s", (role, question, expected) => {
     const [best] = findAnswers(question, role);
     expect(best?.entry.id).toBe(expected);

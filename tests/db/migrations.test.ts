@@ -46,6 +46,7 @@ describe("migrations", () => {
       "record_webhook_failure",
       "sync_profile_email",
       "submit_public_lead",
+      "send_lead_follow_up_reminders",
     ];
     for (const fn of serviceOnly) {
       const [row] = await t.admin<{ allowed: boolean }>(

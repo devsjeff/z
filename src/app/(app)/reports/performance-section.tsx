@@ -56,7 +56,7 @@ export function PerformanceSection({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="New enquiries" value={b.leads} href="/leads" hint={b.leadConversion === null ? "No enquiries yet" : `${b.leadConversion}% converted`} />
+        <StatCard label="New enquiries" value={b.leads} href="/leads" hint={b.leadConversion === null ? "No enquiries yet" : `${b.leadConversion}% won`} />
         <StatCard label="Requests received" value={b.requests} href="/projects" />
         <StatCard label="Projects completed" value={b.completed} href="/projects?status=completed" hint={b.avgDeliveryDays === null ? undefined : `Avg ${b.avgDeliveryDays} days to deliver`} />
         <StatCard label="Money collected" value={formatMoney(b.collected)} href="/payments?status=paid" hint={b.refunded ? `${formatMoney(b.refunded)} refunded` : "Real payments only"} />

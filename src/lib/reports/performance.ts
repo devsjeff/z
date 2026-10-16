@@ -86,7 +86,7 @@ export function computePerformance(
 
   const business = {
     leads: leadsInPeriod.length,
-    leadsConverted: leadsInPeriod.filter((l) => l.status === "converted").length,
+    leadsConverted: leadsInPeriod.filter((l) => l.status === "won").length,
     requests: projects.filter((p) => inRange(p.submitted_at, range)).length,
     started: history.filter((h) => h.to_status === "in_progress" && h.from_status === "assigned" && inRange(h.created_at, range)).length,
     completed: completedInPeriod.length,

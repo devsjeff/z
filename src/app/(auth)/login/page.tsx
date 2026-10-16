@@ -28,7 +28,16 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       {reason === "expired" && (
         <Alert>
           <AlertTriangle />
-          <AlertDescription>That link is invalid or has expired. Sign in, or request a new password reset link.</AlertDescription>
+          <AlertDescription>
+            That link has expired or was already used. Links work once and for 1 hour. Use &ldquo;Forgot password?&rdquo; to get a new one, or ask your manager to resend
+            your invitation.
+          </AlertDescription>
+        </Alert>
+      )}
+      {reason === "invalid" && (
+        <Alert>
+          <AlertTriangle />
+          <AlertDescription>That link is not valid. Open the newest email we sent you, or use &ldquo;Forgot password?&rdquo; to get a fresh link.</AlertDescription>
         </Alert>
       )}
       <LoginForm next={next} />

@@ -64,6 +64,15 @@ export async function proxy(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const { pathname, search } = request.nextUrl;
 
+  // Email links that landed on the site root (Supabase falls back to the Site
+  // URL when the redirect is not allow-listed) are finished by /auth/confirm.
+  const sp = request.nextUrl.searchParams;
+  if (pathname !== "/auth/confirm" && (sp.has("token_hash") || (sp.has("code") && (pathname === "/" || pathname === "/login")))) {
+    const confirm = request.nextUrl.clone();
+    confirm.pathname = "/auth/confirm";
+    return NextResponse.redirect(confirm);
+  }
+
   if (!url || !key) {
     if (isPublic(pathname)) return withReferral(request, response);
     const login = request.nextUrl.clone();

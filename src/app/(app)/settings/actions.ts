@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
-import { getPublicEnv } from "@/lib/env";
+import { authEmailRedirect } from "@/lib/app-url";
 import { PRIORITIES } from "@/lib/validation/intake";
 
 export async function updateProfileAction(fullName: string, phone: string): Promise<ActionResult> {
@@ -20,7 +20,7 @@ export async function sendMyPasswordLinkAction(): Promise<ActionResult> {
   if (auth.error) return auth.error;
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(auth.user.email, {
-    redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
+    redirectTo: await authEmailRedirect(),
   });
   if (error) return fail("The email could not be sent. Please try again later.");
   return ok(undefined, `A password link was sent to ${auth.user.email}`);

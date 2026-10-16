@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader, StatCard } from "@/components/page-header";
 import { PriorityBadge, ProjectStatusBadge } from "@/components/status-badges";
 import type { Priority } from "@/lib/validation/intake";
-import { getPublicEnv } from "@/lib/env";
+import { getAppOrigin } from "@/lib/app-url";
 import { CopyTextButton } from "@/components/copy-text-button";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -82,7 +82,7 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
   ]);
   const code = (profile.data as { referral_code?: string | null } | null)?.referral_code ?? null;
-  const referralLink = code ? `${getPublicEnv().appUrl}/?ref=${code}` : null;
+  const referralLink = code ? `${await getAppOrigin()}/?ref=${code}` : null;
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-3">

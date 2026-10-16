@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { getPublicEnv, isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured } from "@/lib/env";
+import { authEmailRedirect } from "@/lib/app-url";
 import { safeRedirectPath } from "@/lib/domain/urls";
 
 export interface AuthFormState {
@@ -39,7 +40,7 @@ export async function requestPasswordResetAction(_prev: AuthFormState, formData:
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
+    redirectTo: await authEmailRedirect(),
   });
   if (error && error.status !== 400) {
     console.error("[password-reset] provider error", { status: error.status });

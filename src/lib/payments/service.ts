@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPublicEnv, getServerEnv } from "@/lib/env";
+import { getServerEnv } from "@/lib/env";
+import { getAppOrigin } from "@/lib/app-url";
 import type { NormalizedPaymentEvent } from "./webhook";
 import { createPaymentLink, createRefund, fetchPaymentLink, isRazorpayConfigured, RazorpayError } from "./razorpay";
 
@@ -73,7 +74,7 @@ export async function createLinkForPayment(paymentId: string, actorId: string): 
     return { ok: false, error: "A link can only be created for an approved request without one." };
   }
   const env = getServerEnv();
-  const { appUrl } = getPublicEnv();
+  const appUrl = await getAppOrigin();
 
   if (env.paymentsMode === "simulated") {
     const { error } = await admin.rpc("attach_payment_link", {

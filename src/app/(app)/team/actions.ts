@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { ROLES } from "@/lib/domain/roles";
-import { getPublicEnv } from "@/lib/env";
+import { authEmailRedirect } from "@/lib/app-url";
 import { VIEW_AS_COOKIE } from "@/lib/auth/session";
 
 const phone = z
@@ -75,7 +75,7 @@ export async function createAccountAction(input: unknown): Promise<ActionResult>
     mode === "password"
       ? await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName } })
       : await admin.auth.admin.inviteUserByEmail(email, {
-          redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
+          redirectTo: await authEmailRedirect(),
           data: { full_name: fullName },
         });
   if (created.error || !created.data.user) {
@@ -186,7 +186,7 @@ export async function sendAccessLinkAction(userId: string): Promise<ActionResult
 
   const admin = createAdminClient();
   const { error } = await admin.auth.resetPasswordForEmail(profile.email, {
-    redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
+    redirectTo: await authEmailRedirect(),
   });
   if (error) return fail("The email could not be sent. Check the Supabase email (SMTP) settings, or set a password instead.");
   await admin.rpc("mark_staff_invited", { p_user_id: userId, p_actor: auth.user.id });

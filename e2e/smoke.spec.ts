@@ -19,6 +19,21 @@ test.describe("smoke: routing and security (no Supabase required)", () => {
     }
   });
 
+  test("email links fail safely and never leave the site", async ({ request }) => {
+    const location = async (path: string) => {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(307);
+      return res.headers()["location"] ?? "";
+    };
+    // No token, Supabase error redirects and expired links: friendly login message, not a crash.
+    expect(await location("/auth/confirm")).toMatch(/\/login\?reason=invalid$/);
+    expect(await location("/auth/confirm?error=access_denied&error_code=otp_expired")).toMatch(/\/login\?reason=expired$/);
+    // A link that landed on the site root is finished by /auth/confirm.
+    expect(await location("/?token_hash=abc&type=recovery")).toMatch(/\/auth\/confirm\?token_hash=abc&type=recovery$/);
+    // Open redirects are refused: the destination stays on this site.
+    expect(await location("/auth/confirm?error=x&next=https://evil.example")).not.toContain("evil.example");
+  });
+
   test("forgot-password page renders", async ({ page }) => {
     await page.goto("/forgot-password");
     await expect(page.getByRole("heading", { name: /reset your password/i })).toBeVisible();

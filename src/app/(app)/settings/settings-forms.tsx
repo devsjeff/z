@@ -54,13 +54,16 @@ export function BusinessSettingsForm({
   defaultPriority,
   commissionPercent,
   discountPercent,
+  developerCapacity,
 }: {
   agencyName: string;
   defaultDeadlineDays: number;
   defaultPriority: Priority;
   commissionPercent: number;
   discountPercent: number;
+  developerCapacity: number;
 }) {
+  const [capacity, setCapacity] = useState(String(developerCapacity));
   const [name, setName] = useState(agencyName);
   const [commission, setCommission] = useState(String(commissionPercent));
   const [discount, setDiscount] = useState(String(discountPercent));
@@ -79,6 +82,7 @@ export function BusinessSettingsForm({
             defaultPriority: priority,
             commissionPercent: Number(commission),
             discountPercent: Number(discount),
+            developerCapacity: Number(capacity),
           }),
         );
       }}
@@ -102,6 +106,11 @@ export function BusinessSettingsForm({
             ))}
           </NativeSelect>
         </div>
+      </div>
+      <div className="grid gap-1.5 sm:max-w-xs">
+        <Label htmlFor="capacity">Developer capacity (unfinished projects each)</Label>
+        <Input id="capacity" type="number" min={1} max={20} step={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+        <p className="text-xs text-muted-foreground">A developer counts as busy on a project until it is completed or cancelled.</p>
       </div>
       <fieldset className="grid gap-3 rounded-xl border border-dashed p-3">
         <legend className="px-1 text-xs font-semibold text-muted-foreground">Internal only — never shown on the public website</legend>

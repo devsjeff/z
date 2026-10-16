@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { getDeveloperWorkload } from "@/lib/queries/projects";
 import { can, canManageRole, manageableRoles, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type Role } from "@/lib/domain/roles";
 import { formatDate } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,15 +35,16 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const user = await requireCapability("accounts.manage");
   const roleFilter = readParam((await searchParams).role);
   const supabase = await createClient();
-  const [{ data }, { data: workload }, access, projects] = await Promise.all([
+  const [{ data }, workload, access, projects] = await Promise.all([
     supabase.from("profiles").select("*").order("is_active", { ascending: false }).order("full_name"),
-    supabase.from("projects").select("developer_id").not("status", "in", "(completed,cancelled,delivered,draft)").not("developer_id", "is", null),
+    getDeveloperWorkload(),
     supabase.from("client_project_access").select("user_id, project_id"),
     supabase.from("projects").select("id, reference, title, status").not("submitted_at", "is", null).neq("status", "cancelled").order("updated_at", { ascending: false }).limit(300),
   ]);
   const people = (data ?? []) as (ProfileRow & { referral_code?: string | null })[];
   const load = new Map<string, number>();
-  for (const w of workload ?? []) load.set(w.developer_id as string, (load.get(w.developer_id as string) ?? 0) + 1);
+  // Unfinished projects per developer (lead or second developer), until completed.
+  for (const w of workload) load.set(w.id, w.active ?? 0);
   const projectLabel = new Map((projects.data ?? []).map((p) => [p.id, `${p.reference} · ${p.title}`]));
   const available = (projects.data ?? []).map((p) => ({ id: p.id, label: `${p.reference} · ${p.title}` }));
   const accessByUser = new Map<string, { id: string; label: string }[]>();

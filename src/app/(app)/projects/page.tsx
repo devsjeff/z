@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FolderKanban, Plus, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { developerProjectIds } from "@/lib/queries/projects";
 import { can } from "@/lib/domain/roles";
 import { PROJECT_STATUSES, STATUS_LABELS, type ProjectStatus } from "@/lib/domain/project-status";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
@@ -72,11 +73,11 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
     );
   // Explicit scoping (RLS already does this for real users; needed for the founder's read-only "view as").
   if (user.role === "sales") query = query.eq("sales_agent_id", user.id);
-  if (user.role === "developer") query = query.eq("developer_id", user.id);
+  if (user.role === "developer") query = query.in("id", await developerProjectIds(user.id));
   if (q) query = query.or(`title.ilike.%${q}%,reference.ilike.%${q}%`);
   if (status && (PROJECT_STATUSES as readonly string[]).includes(status)) query = query.eq("status", status);
   else if (status === "active") query = query.not("status", "in", "(completed,cancelled,draft)");
-  if (developer && /^[0-9a-f-]{36}$/.test(developer)) query = query.eq("developer_id", developer);
+  if (developer && /^[0-9a-f-]{36}$/.test(developer)) query = query.in("id", await developerProjectIds(developer));
   if (sales && /^[0-9a-f-]{36}$/.test(sales)) query = query.eq("sales_agent_id", sales);
   if (category && (BUSINESS_CATEGORIES as readonly string[]).includes(category)) query = query.eq("client.category", category);
   if (priority && (PRIORITIES as readonly string[]).includes(priority)) query = query.eq("priority", priority);

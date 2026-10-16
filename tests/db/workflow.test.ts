@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string, otherDev: string;
@@ -12,6 +12,8 @@ beforeAll(async () => {
   otherSales = await t.createStaff("sales");
   dev = await t.createStaff("developer", "Dev One");
   otherDev = await t.createStaff("developer");
+  // These tests reuse one developer across many unfinished projects.
+  await t.rpc(founder, "update_app_setting", { p_key: "developer_capacity", p_value: 20 });
 });
 
 async function newSubmittedProject(owner = sales) {
@@ -81,6 +83,9 @@ describe("end-to-end project workflow (database level)", () => {
     });
     await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" });
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "ready_for_delivery" });
+    // Nothing is handed over until the client has paid through the official link.
+    await expectDbError(t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" }), /No payment has been received/);
+    await payProject(t, id, manager, founder);
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" });
 
     // 5. Sales agent sees the project, developer and live URL.

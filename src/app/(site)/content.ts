@@ -294,7 +294,7 @@ export const FAQS = [
   { q: "Can I see my website before it goes live?", a: "Yes. You get a private preview link and a client portal where you can follow progress, comment and raise changes." },
   { q: "Can I choose one of your designs?", a: "Yes — browse 42+ ready designs, open any live demo and tap “I like this design”. We customise it with your name, photos and content." },
   { q: "Will my website work on mobile?", a: "Every site is designed mobile-first and tested on real phones, tablets and laptops." },
-  { q: "How do I pay?", a: "Through secure payment links (UPI, cards, net banking). Every payment and receipt is visible in your client portal." },
+  { q: "How do I pay?", a: "Only through the official payment link in your client portal (UPI, cards, net banking). ZEP never asks you to pay in cash or to a personal UPI ID or bank account — if anyone does, report it to our founder from your portal. Every payment and receipt is visible in your portal." },
   { q: "Do you provide domain, hosting and email?", a: "We help you buy and connect a domain, set up hosting and business email, and keep everything in your name." },
   { q: "What if something breaks after launch?", a: "Raise a support ticket from your client portal — report a bug, ask a question or request a remote session — and track it until it is fixed." },
   { q: "Are the designs on this site real customer websites?", a: "No. They are sample designs with fictional content so you can choose a style. Your website will use your own business details, photos and text." },

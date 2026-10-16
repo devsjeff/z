@@ -5,6 +5,7 @@ import { Clock } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import { createClient } from "@/lib/supabase/server";
+import { isProjectDeveloper } from "@/lib/queries/projects";
 import { formatDateTime } from "@/lib/format";
 import { TICKET_KIND_LABELS, TICKET_STATUS_LABELS, TICKET_STATUS_TONE, type TicketMessageRow, type TicketRow } from "@/lib/domain/support";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,7 @@ import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 export const metadata: Metadata = { title: "Support request" };
 
 type Detail = TicketRow & {
-  project: { id: string; reference: string; title: string; developer_id: string | null; sales_agent_id: string } | null;
+  project: { id: string; reference: string; title: string; developer_id: string | null; co_developer_id?: string | null; sales_agent_id: string } | null;
   creator: { full_name: string; role: string } | null;
 };
 
@@ -28,13 +29,13 @@ export default async function SupportTicketPage({ params }: PageProps<"/support/
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("support_tickets")
-    .select("*, project:projects(id, reference, title, developer_id, sales_agent_id), creator:profiles!support_tickets_created_by_fkey(full_name, role)")
+    .select("*, project:projects(*), creator:profiles!support_tickets_created_by_fkey(full_name, role)")
     .eq("id", id)
     .maybeSingle();
   if (isMissingSchema(error)) return <DbUpdateNotice feature="The support desk" />;
   const ticket = data as unknown as Detail | null;
   if (!ticket) notFound();
-  if (user.role === "developer" && ticket.project?.developer_id !== user.id) notFound();
+  if (user.role === "developer" && !(ticket.project && isProjectDeveloper(ticket.project, user.id))) notFound();
   if (user.role === "sales" && ticket.project?.sales_agent_id !== user.id) notFound();
 
   const [{ data: messages }, { data: staff }] = await Promise.all([

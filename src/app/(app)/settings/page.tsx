@@ -57,6 +57,7 @@ export default async function SettingsPage() {
                 defaultPriority={(PRIORITIES as readonly string[]).includes(map.default_priority) ? (map.default_priority as Priority) : "normal"}
                 commissionPercent={Number(map.agent_commission_percent ?? 10) || 0}
                 discountPercent={Number(map.direct_discount_percent ?? 10) || 0}
+                developerCapacity={Number(map.developer_capacity ?? 2) || 2}
               />
             </CardContent>
           </Card>

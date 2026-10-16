@@ -211,6 +211,32 @@ export async function assignDeveloperAction(projectId: string, developerId: stri
   return ok(undefined, "Developer assigned");
 }
 
+/** Assign one lead developer and an optional second developer (capacity is checked in the database). */
+export async function assignTeamAction(projectId: string, leadId: string, coId: string | null, note: string): Promise<ActionResult> {
+  const auth = await actionUser("project.assign");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(leadId).success) return fail("Choose a lead developer.");
+  if (coId !== null && (!uuid.safeParse(coId).success || coId === leadId)) return fail("Choose a different second developer.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("assign_project_team", {
+    p_project_id: projectId,
+    p_developer_ids: coId ? [leadId, coId] : [leadId],
+    p_note: note.slice(0, 2000) || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "assign_project_team"));
+  return ok(undefined, coId ? "Developers assigned" : "Developer assigned");
+}
+
+export async function removeCoDeveloperAction(projectId: string, note: string): Promise<ActionResult> {
+  const auth = await actionUser("project.assign");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success) return fail("Invalid request.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_co_developer", { p_project_id: projectId, p_note: note.slice(0, 2000) || null });
+  if (error) return fail(dbErrorMessage(error, "remove_co_developer"));
+  return ok(undefined, "Second developer removed");
+}
+
 const planSchema = z.object({
   priority: z.enum(PRIORITIES),
   deadline: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),

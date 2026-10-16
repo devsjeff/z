@@ -283,6 +283,24 @@ export const HELP_ENTRIES: HelpEntry[] = [
     link: { href: "/reports", label: "Open reports" },
   },
   {
+    id: "mgr-two-developers",
+    question: "Can two developers work on one project?",
+    answer:
+      "Yes. On the project page choose “Assign developers”, pick a lead developer and an optional second developer. The list shows each person's unfinished projects; full developers are greyed out. A developer stays busy until the project is completed or cancelled. The founder sets the limit in Settings.",
+    keywords: ["two developers", "second developer", "co developer", "team", "capacity", "busy", "available developer"],
+    roles: ["manager", "founder"],
+    link: { href: "/projects?status=awaiting_assignment", label: "Projects waiting for a developer" },
+  },
+  {
+    id: "payment-safety",
+    question: "Why can't I deliver or complete this project?",
+    answer:
+      "A project can be delivered or completed only after the client pays through the official payment link and no payment request is still open. Nobody can mark a payment paid by hand. Only the founder can override, with a written reason that goes to the audit log. If anyone asks a client to pay in cash or to a personal account, report it to the founder.",
+    keywords: ["deliver", "complete", "locked", "payment check", "paid", "cash", "personal upi", "scam", "fraud", "override"],
+    roles: ["manager", "founder", "sales", "developer"],
+    link: { href: "/payments/concerns", label: "Payment rules & reporting" },
+  },
+  {
     id: "mgr-payment-request",
     question: "How do I ask the client for a payment?",
     answer:

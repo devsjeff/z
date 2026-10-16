@@ -8,6 +8,9 @@ import { formatMoney } from "@/lib/domain/money";
 import { PAYMENT_STATUS_LABELS, type PaymentStatus } from "@/lib/domain/payments";
 import { LEAD_STATUS_LABELS } from "@/lib/domain/leads";
 import { formatDateTime, todayIso } from "@/lib/format";
+import { isPeriod, PERIOD_LABELS, PERIODS, periodRange, type Period } from "@/lib/reports/periods";
+import { computePerformance, type PerfHistory, type PerfPayment, type PerfProject, type PerfRefund } from "@/lib/reports/performance";
+import { PerformanceSection } from "./performance-section";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader, StatCard } from "@/components/page-header";
 
@@ -81,15 +84,18 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
-export default async function ReportsPage() {
+export default async function ReportsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const user = await requireCapability("reports.view");
   const supabase = await createClient();
   const founder = user.role === "founder";
+  const rawPeriod = (await searchParams)?.period;
+  const period: Period = isPeriod(rawPeriod) ? rawPeriod : "7d";
+  const range = periodRange(period);
 
   const [projects, payments, people, runs, leads, tickets] = await Promise.all([
     // select("*") so the page keeps working before and after the attribution columns exist.
     rows<ReportProject>(supabase.from("projects").select("*, client:clients(category)"), "projects"),
-    rows<ReportPayment>(supabase.from("payments").select("project_id, status, amount, amount_paid, amount_refunded, mode"), "payments"),
+    rows<ReportPayment>(supabase.from("payments").select("project_id, status, amount, amount_paid, amount_refunded, mode, paid_at"), "payments"),
     rows<{ id: string; full_name: string; role: string; is_active: boolean }>(
       supabase.from("profiles").select("id, full_name, role, is_active").in("role", ["developer", "sales", "manager", "founder"]).order("full_name"),
       "profiles",
@@ -100,9 +106,33 @@ export default async function ReportsPage() {
           "maintenance_runs",
         )
       : Promise.resolve({ data: [], missing: false }),
-    rows<{ status: string; source: string; referred_by: string | null }>(supabase.from("leads").select("status, source, referred_by"), "leads"),
+    rows<{ status: string; source: string; referred_by: string | null; created_at: string }>(supabase.from("leads").select("status, source, referred_by, created_at"), "leads"),
     rows<{ status: string; kind: string }>(supabase.from("support_tickets").select("status, kind"), "support_tickets"),
   ]);
+  const [history, refunds] = await Promise.all([
+    rows<PerfHistory>(
+      (() => {
+        let q = supabase.from("project_status_history").select("project_id, from_status, to_status, changed_by, created_at");
+        // Completions are needed for lifetime totals, so only narrow other events by date.
+        if (range.start) q = q.or(`created_at.gte.${range.start.toISOString()},to_status.eq.completed`);
+        return q.order("created_at");
+      })(),
+      "project_status_history",
+    ),
+    rows<PerfRefund>(supabase.from("refund_requests").select("status, amount, processed_at"), "refund_requests"),
+  ]);
+  const perf = computePerformance(
+    {
+      projects: projects.data as unknown as PerfProject[],
+      history: history.data,
+      payments: payments.data as unknown as PerfPayment[],
+      refunds: refunds.data,
+      leads: leads.data,
+      people: people.data,
+    },
+    range,
+    todayIso(),
+  );
 
   const p = projects.data;
   const today = todayIso();
@@ -178,6 +208,9 @@ export default async function ReportsPage() {
         </p>
       )}
 
+      <PerformanceSection perf={perf} period={period} periods={PERIODS.map((p) => ({ id: p, label: PERIOD_LABELS[p] }))} rangeLabel={range.days.length ? `${range.days[0]} → ${range.days.at(-1)} (India time)` : "All time"} />
+
+      <h2 className="mt-2 text-lg font-semibold">Current state</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total projects" value={p.length} href="/projects" />
         <StatCard label="Open projects" value={open.length} href="/projects?status=active" />

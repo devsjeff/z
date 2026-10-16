@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Headset, Plus } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { developerProjectIds, NO_PROJECT } from "@/lib/queries/projects";
 import { formatRelative } from "@/lib/format";
 import {
   OPEN_TICKET_STATUSES,
@@ -43,8 +44,11 @@ export default async function SupportPage({ searchParams }: PageProps<"/support"
   // Explicit scoping for developers / sales (also makes the founder's "view as" accurate).
   let scopedProjects: string[] | null = null;
   if (user.role === "developer" || user.role === "sales") {
-    const { data } = await supabase.from("projects").select("id").eq(user.role === "developer" ? "developer_id" : "sales_agent_id", user.id);
-    scopedProjects = (data ?? []).map((p) => p.id).concat("00000000-0000-0000-0000-000000000000");
+    if (user.role === "developer") scopedProjects = await developerProjectIds(user.id);
+    else {
+      const { data } = await supabase.from("projects").select("id").eq("sales_agent_id", user.id);
+      scopedProjects = (data ?? []).map((p) => p.id).concat(NO_PROJECT);
+    }
   }
 
   let query = supabase

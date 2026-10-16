@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { isProjectDeveloper } from "@/lib/queries/projects";
 import { can } from "@/lib/domain/roles";
 import { formatDateTime } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +20,7 @@ type IssueDetail = IssueRow & {
   creator: PersonRef | null;
   updater: PersonRef | null;
   technical: PersonRef | null;
-  project: { id: string; reference: string; developer_id: string | null; manager_id: string | null; client: { business_name: string } | null } | null;
+  project: { id: string; reference: string; developer_id: string | null; co_developer_id?: string | null; manager_id: string | null; client: { business_name: string } | null } | null;
   payment: { id: string; reference: string; status: string } | null;
 };
 
@@ -35,7 +36,7 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
        creator:profiles!payment_issues_created_by_fkey(id, full_name),
        updater:profiles!payment_issues_updated_by_fkey(id, full_name),
        technical:profiles!payment_issues_technical_resolved_by_fkey(id, full_name),
-       project:projects(id, reference, developer_id, manager_id, client:clients(business_name)),
+       project:projects(*, client:clients(business_name)),
        payment:payments(id, reference, status)`,
     )
     .eq("id", id)
@@ -51,7 +52,7 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
       .order("created_at"),
     supabase.from("profiles").select("id, full_name, role").eq("is_active", true).in("role", ["manager", "founder", "developer"]).order("full_name"),
   ]);
-  const assignees = (staff ?? []).filter((s) => s.role !== "developer" || s.id === issue.project?.developer_id);
+  const assignees = (staff ?? []).filter((s) => s.role !== "developer" || (issue.project !== null && isProjectDeveloper(issue.project, s.id)));
   const canManage = can(user.role, "issue.manage");
   const closed = issue.status === "closed";
 

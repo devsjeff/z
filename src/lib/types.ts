@@ -60,6 +60,8 @@ export interface ProjectRow {
   template_snapshot: TemplateSnapshot | null;
   sales_agent_id: string;
   developer_id: string | null;
+  /** Optional second developer (20261019 migration). */
+  co_developer_id?: string | null;
   manager_id: string | null;
   status: ProjectStatus;
   status_before_hold: ProjectStatus | null;

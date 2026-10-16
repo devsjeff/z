@@ -776,6 +776,27 @@ export function IntakeWizard({
                   }}
                 />
               </label>
+              {/* On phones: open the camera directly, e.g. to photograph a shop board or visiting card. */}
+              <div className="flex flex-wrap items-center gap-3 sm:hidden">
+                <label htmlFor="camera-input" className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-medium">
+                  <ImagePlus className="size-4" /> Take a photo
+                </label>
+                <input
+                  id="camera-input"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => {
+                    addFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Customer sent photos or a logo on WhatsApp? Save them to your phone first, then tap the box above and choose them from your gallery. You can pick
+                several at once.
+              </p>
 
               {assets.length + files.length === 0 ? (
                 <p className="text-center text-sm text-muted-foreground">No files yet. You can also add them later from the project page.</p>

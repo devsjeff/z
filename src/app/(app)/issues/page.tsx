@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CircleAlert } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { developerProjectIds } from "@/lib/queries/projects";
 import { ISSUE_STATUS_LABELS, ISSUE_STATUSES } from "@/lib/domain/payments";
 import { formatRelative } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -42,8 +43,7 @@ export default async function IssuesPage({ searchParams }: PageProps<"/issues">)
   else if ((ISSUE_STATUSES as readonly string[]).includes(status)) query = query.eq("status", status);
   if (mine) query = query.eq("assigned_to", user.id);
   if (user.role === "developer") {
-    const { data: mineProjects } = await supabase.from("projects").select("id").eq("developer_id", user.id);
-    query = query.in("project_id", (mineProjects ?? []).map((p) => p.id).concat("00000000-0000-0000-0000-000000000000"));
+    query = query.in("project_id", await developerProjectIds(user.id));
   }
   query = query
     .order("priority", { ascending: false })

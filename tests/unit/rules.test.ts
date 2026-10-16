@@ -23,6 +23,14 @@ describe("project transitions", () => {
     expect(deliver.find((t) => t.to === "delivered")?.blockedReason).toMatch(/live URL/);
   });
 
+  it("blocks delivery and completion until paid, except a founder override with a note", () => {
+    const ctx = { status: "ready_for_delivery" as const, statusBeforeHold: null, previewUrl: null, liveUrl: "https://a.example.com", paymentBlock: "No payment has been received" };
+    expect(availableTransitions(ctx, "manager").find((t) => t.to === "delivered")?.blockedReason).toMatch(/Only the founder/);
+    const founder = availableTransitions(ctx, "founder").find((t) => t.to === "delivered");
+    expect(founder).toMatchObject({ blockedReason: null, requiresNote: true });
+    expect(availableTransitions({ ...ctx, paymentBlock: null }, "manager").find((t) => t.to === "delivered")?.blockedReason).toBeNull();
+  });
+
   it("only offers resume to the stage before the hold", () => {
     const t = availableTransitions({ status: "on_hold", statusBeforeHold: "in_progress", previewUrl: null, liveUrl: null }, "manager");
     expect(t.filter((x) => x.label === "Resume").map((x) => x.to)).toEqual(["in_progress"]);

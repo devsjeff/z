@@ -163,3 +163,43 @@ export async function expectDbError(promise: Promise<unknown>, pattern: RegExp) 
   }
   throw new Error(`Expected error matching ${pattern}, but the call succeeded`);
 }
+
+/**
+ * Pay for a project the only legitimate way: request → founder approval →
+ * payment link → verified provider event (apply_payment_event).
+ */
+export async function payProject(t: TestDb, projectId: string, manager: string, founder: string, amount = 500000) {
+  const id = await t.rpc<string>(manager, "request_payment", {
+    p_project_id: projectId,
+    p_kind: "advance",
+    p_amount: amount,
+    p_currency: "INR",
+    p_description: "Project payment",
+    p_notify_customer: false,
+  });
+  await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
+  const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
+  await t.rpc("service", "attach_payment_link", {
+    p_payment_id: id,
+    p_mode: "test",
+    p_link_id: linkId,
+    p_link_url: "https://rzp.io/i/test",
+    p_expires_at: null,
+    p_actor: founder,
+  });
+  await t.rpc("service", "apply_payment_event", {
+    p_event_id: `evt_${crypto.randomUUID()}`,
+    p_event_type: "payment_link.paid",
+    p_link_id: linkId,
+    p_order_id: null,
+    p_provider_payment_id: `pay_${crypto.randomUUID().slice(0, 12)}`,
+    p_reference: null,
+    p_amount: amount,
+    p_currency: "INR",
+    p_refund_id: null,
+    p_refund_amount: null,
+    p_occurred_at: new Date().toISOString(),
+    p_summary: {},
+  });
+  return id;
+}

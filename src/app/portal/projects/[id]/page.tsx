@@ -11,6 +11,7 @@ import { PAYMENT_KIND_LABELS } from "@/lib/domain/payments";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConcernForm } from "@/components/payments/concern-form";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader } from "@/components/page-header";
 import { ModeBadge, PaymentStatusBadge, ProjectStatusBadge } from "@/components/status-badges";
@@ -158,7 +159,22 @@ export default async function ClientProjectPage({ params }: PageProps<"/portal/p
                   ))}
                 </ul>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">Payments open our provider’s secure page. ZEP staff will never ask for your card number or UPI PIN.</p>
+              <div className="mt-3 grid gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                <p className="font-semibold">Pay only with the “Pay now” button here.</p>
+                <p className="text-muted-foreground">
+                  ZEP never asks you to pay in cash, to a personal UPI ID or to a personal bank account, and never asks for your card number or UPI PIN.
+                  Your website is handed over only after payment through this official link.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Asked to pay another way?</CardTitle>
+              <CardDescription>Tell our founder privately. Staff cannot see these reports.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ConcernForm defaultProjectId={p.id} />
             </CardContent>
           </Card>
           <Card>

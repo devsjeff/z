@@ -32,6 +32,7 @@ const settingsSchema = z.object({
   defaultPriority: z.enum(PRIORITIES),
   commissionPercent: z.number().min(0, "Commission must be 0–50%.").max(50, "Commission must be 0–50%."),
   discountPercent: z.number().min(0, "Discount must be 0–50%.").max(50, "Discount must be 0–50%."),
+  developerCapacity: z.number().int("Use a whole number.").min(1, "Capacity must be 1–20.").max(20, "Capacity must be 1–20."),
 });
 
 export async function updateBusinessSettingsAction(input: unknown): Promise<ActionResult> {
@@ -47,8 +48,12 @@ export async function updateBusinessSettingsAction(input: unknown): Promise<Acti
     // Internal only: never shown on the public website.
     ["agent_commission_percent", parsed.data.commissionPercent],
     ["direct_discount_percent", parsed.data.discountPercent],
+    ["developer_capacity", parsed.data.developerCapacity],
   ] as const) {
     const { error } = await supabase.rpc("update_app_setting", { p_key: key, p_value: value });
+    if (error?.message === "Unknown setting.") {
+      return fail("Some settings were saved. The rest need the latest database update — ask the founder to run: npx supabase db push");
+    }
     if (error) return fail(dbErrorMessage(error, "update_app_setting"));
   }
   return ok(undefined, "Business settings saved");

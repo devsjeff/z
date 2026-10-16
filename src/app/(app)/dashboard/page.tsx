@@ -14,6 +14,7 @@ import { PageHeader, StatCard } from "@/components/page-header";
 import { PriorityBadge, ProjectStatusBadge } from "@/components/status-badges";
 import type { Priority } from "@/lib/validation/intake";
 import { getAppOrigin } from "@/lib/app-url";
+import { developerProjectIds } from "@/lib/queries/projects";
 import { CopyTextButton } from "@/components/copy-text-button";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -121,15 +122,16 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
 }
 
 async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
+  const mineIds = await developerProjectIds(user.id);
   const [active, revisions, issues] = await Promise.all([
     supabase
       .from("projects")
       .select(MINI_SELECT)
-      .eq("developer_id", user.id)
+      .in("id", mineIds)
       .in("status", ["assigned", "in_progress", "revision_requested", "internal_review"])
       .order("deadline", { ascending: true, nullsFirst: false })
       .limit(20),
-    count(supabase.from("projects").select("id", { count: "exact", head: true }).eq("developer_id", user.id).eq("status", "revision_requested")),
+    count(supabase.from("projects").select("id", { count: "exact", head: true }).in("id", mineIds).eq("status", "revision_requested")),
     count(supabase.from("payment_issues").select("id", { count: "exact", head: true }).not("status", "in", "(resolved,closed)")),
   ]);
   const rows = (active.data ?? []) as unknown as MiniProject[];

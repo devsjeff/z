@@ -72,10 +72,72 @@ export async function getProjectRelations(id: string) {
   };
 }
 
+/** Placeholder id so `.in("id", ids)` never receives an empty list. */
+export const NO_PROJECT = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Ids of projects a developer is on, as lead or second developer. Falls back
+ * to lead-only before the 20261019 migration (co_developer_id) is applied.
+ */
+export async function developerProjectIds(developerId: string): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(developerId)) return [NO_PROJECT];
+  const supabase = await createClient();
+  const both = await supabase.from("projects").select("id").or(`developer_id.eq.${developerId},co_developer_id.eq.${developerId}`);
+  const rows = both.error ? (await supabase.from("projects").select("id").eq("developer_id", developerId)).data : both.data;
+  return (rows ?? []).map((r) => r.id as string).concat(NO_PROJECT);
+}
+
+/** Is this user on the project (lead or second developer)? */
+export function isProjectDeveloper(project: { developer_id: string | null; co_developer_id?: string | null }, userId: string): boolean {
+  return project.developer_id === userId || project.co_developer_id === userId;
+}
+
+/** Why delivery is payment-locked, or null when cleared (null too before the 20261020 migration). */
+export async function getPaymentBlock(projectId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("project_payment_clearance", { p_project_id: projectId });
+  return error ? null : ((data as string | null) ?? null);
+}
+
+export async function getPersonName(id: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("full_name").eq("id", id).maybeSingle();
+  return data?.full_name ?? null;
+}
+
 export async function getActiveSalesAgents(): Promise<PersonRef[]> {
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("id, full_name").eq("role", "sales").eq("is_active", true).order("full_name");
   return data ?? [];
+}
+
+export interface DeveloperLoad {
+  id: string;
+  full_name: string;
+  /** null when the workload function is not available yet (migration pending). */
+  active: number | null;
+  overdue: number;
+  capacity: number | null;
+  available: boolean;
+  refs: string[];
+}
+
+/** Active developers with their unfinished-project count and capacity (managers/founder). */
+export async function getDeveloperWorkload(): Promise<DeveloperLoad[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_developer_workload");
+  if (!error && Array.isArray(data)) {
+    return (data as { developer_id: string; full_name: string; active_projects: number; overdue_projects: number; capacity: number; available: boolean; project_refs: string[] }[]).map((d) => ({
+      id: d.developer_id,
+      full_name: d.full_name,
+      active: d.active_projects,
+      overdue: d.overdue_projects,
+      capacity: d.capacity,
+      available: d.available,
+      refs: d.project_refs ?? [],
+    }));
+  }
+  return (await getActiveDevelopers()).map((d) => ({ ...d, active: null, overdue: 0, capacity: null, available: true, refs: [] }));
 }
 
 export async function getActiveDevelopers(): Promise<PersonRef[]> {

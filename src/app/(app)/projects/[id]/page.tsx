@@ -28,7 +28,7 @@ import { ASSET_KIND_LABELS } from "@/lib/domain/uploads";
 import { formatMoney } from "@/lib/domain/money";
 import { PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
 import { formatBytes, formatDate, formatDateTime, formatRelative, isOverdue } from "@/lib/format";
-import { getActiveDevelopers, getActiveSalesAgents, getProject, getProjectRelations } from "@/lib/queries/projects";
+import { getActiveSalesAgents, getDeveloperWorkload, getPaymentBlock, getPersonName, getProject, getProjectRelations, isProjectDeveloper } from "@/lib/queries/projects";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -36,11 +36,12 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { ModeBadge, PaymentStatusBadge, PriorityBadge, ProjectStatusBadge, ToneBadge } from "@/components/status-badges";
 import {
   AssetUploader,
-  AssignDeveloper,
+  AssignTeam,
   LinksForm,
   PlanForm,
   ProgressForm,
   RemoveAssetButton,
+  RemoveCoDeveloper,
   SubmitDraftButton,
   TransitionButtons,
   UpdateComposer,
@@ -71,7 +72,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   if (!project) notFound();
   // Mirror RLS for the founder's read-only "view as" mode.
   if (user.role === "sales" && project.sales_agent_id !== user.id) notFound();
-  if (user.role === "developer" && project.developer_id !== user.id) notFound();
+  if (user.role === "developer" && !isProjectDeveloper(project, user.id)) notFound();
   const rel = await getProjectRelations(id);
 
   const actor: TransitionActor | null =
@@ -79,17 +80,20 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       ? user.role
       : user.role === "sales" && project.sales_agent_id === user.id
         ? "sales_owner"
-        : user.role === "developer" && project.developer_id === user.id
+        : user.role === "developer" && isProjectDeveloper(project, user.id)
           ? "developer_assignee"
           : null;
   const isStaff = user.role === "founder" || user.role === "manager";
   const isDeveloper = actor === "developer_assignee";
   const isClosed = project.status === "completed" || project.status === "cancelled";
+  const paymentBlock = ["ready_for_delivery", "delivered"].includes(project.status) ? await getPaymentBlock(id) : null;
   const transitions = availableTransitions(
-    { status: project.status, statusBeforeHold: project.status_before_hold, previewUrl: project.preview_url, liveUrl: project.live_url },
+    { status: project.status, statusBeforeHold: project.status_before_hold, previewUrl: project.preview_url, liveUrl: project.live_url, paymentBlock },
     actor,
   );
-  const developers = isStaff ? await getActiveDevelopers() : [];
+  const developers = isStaff ? await getDeveloperWorkload() : [];
+  const coDeveloperId = project.co_developer_id ?? null;
+  const coDeveloperName = coDeveloperId ? (developers.find((d) => d.id === coDeveloperId)?.full_name ?? (await getPersonName(coDeveloperId))) : null;
   const canEditLinks = (isDeveloper || isStaff) && !isClosed && !["draft", "submitted", "manager_review", "awaiting_assignment"].includes(project.status);
   const canProgress = (isDeveloper || isStaff) && ["assigned", "in_progress", "revision_requested", "internal_review"].includes(project.status);
   const canUpload = !isClosed && (isStaff || (actor === "sales_owner"));
@@ -123,7 +127,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       ? project.sales?.full_name
       : salesAgents.find((a) => a.id === attribution.referral_agent_id)?.full_name;
   const issueAssignees = [
-    ...developers.filter((d) => d.id === project.developer_id),
+    ...developers.filter((d) => d.id === project.developer_id || d.id === coDeveloperId),
     ...(project.manager ? [project.manager] : []),
   ];
 
@@ -424,16 +428,25 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                   <dd>{project.sales?.full_name ?? "—"}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">Developer</dt>
+                  <dt className="text-muted-foreground">{coDeveloperId ? "Lead developer" : "Developer"}</dt>
                   <dd>{project.developer?.full_name ?? <span className="text-muted-foreground">Not assigned</span>}</dd>
                 </div>
+                {coDeveloperId && (
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Second developer</dt>
+                    <dd className="flex items-center gap-1">
+                      {coDeveloperName ?? "—"}
+                      {isStaff && !isClosed && <RemoveCoDeveloper projectId={id} name={coDeveloperName ?? "second developer"} />}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">Manager</dt>
                   <dd>{project.manager?.full_name ?? "—"}</dd>
                 </div>
               </dl>
               {isStaff && !isClosed && project.status !== "draft" && project.status !== "on_hold" && (
-                <AssignDeveloper projectId={id} developers={developers} currentId={project.developer_id} />
+                <AssignTeam projectId={id} developers={developers} leadId={project.developer_id} coId={coDeveloperId} />
               )}
               {isStaff && !isClosed && <PlanForm projectId={id} priority={project.priority} deadline={project.deadline} />}
             </CardContent>
@@ -546,6 +559,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
+              {paymentBlock && (
+                <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  <strong>Handover locked:</strong> {paymentBlock}. The project can be delivered or completed only after the client pays through the official
+                  payment link{user.role === "founder" ? " (or you override it with a recorded reason)" : ""}.
+                </p>
+              )}
               {rel.payments.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No payment requests yet.</p>
               ) : (

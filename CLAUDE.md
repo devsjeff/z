@@ -52,5 +52,12 @@ Internal operations app for a web agency: sales intake → manager review/assign
 - Client accounts (`role = 'client'`) use `/portal`; `requireUser()` redirects them there and `actionUser()` refuses them unless `allowClient` is passed.
 - Pages that read tables from newer migrations must degrade gracefully (`isMissingSchema` / `DbUpdateNotice`), because production may not have run `npx supabase db push` yet.
 
+## Assignment and payment integrity
+- `projects.developer_id` is the lead developer; `co_developer_id` an optional second. Use `isProjectDeveloper()` / `developerProjectIds()` (TS) and `private.is_project_developer()` (SQL) — never check `developer_id` alone.
+- Assignment goes through `assign_project_team` (capacity = `app_settings.developer_capacity`, row-locked). A developer stays busy until the project is completed or cancelled.
+- `transition_project` refuses `delivered`/`completed` until `private.payment_clearance()` passes; only the founder can override, with a note (audited).
+- Payment concerns (`payment_concerns`) are founder-only. Never expose them to managers or staff.
+- Email/payment links use `getAppOrigin()` / `authEmailRedirect()` (`src/lib/app-url.ts`), never a hard-coded or localhost URL.
+
 ## Help assistant
 `src/lib/help/knowledge-base.ts` holds the hand-written Q&A (no AI). Add entries there; `tests/unit/help.test.ts` checks ids, links and matching.

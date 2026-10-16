@@ -2,6 +2,45 @@
 
 Nothing in this repository deploys automatically. Each step below needs a person with access to the accounts.
 
+## 0. Fix password-reset and invitation emails (links opening localhost)
+
+The code now always builds email links from the production address, but three
+settings live in the Supabase and Vercel dashboards and **must be changed there**
+(the repository cannot change them):
+
+1. **Supabase Dashboard → Authentication → URL Configuration**
+   - **Site URL:** `https://z-sigma-three.vercel.app` (not `http://localhost:3000`)
+   - **Redirect URLs:** add `https://z-sigma-three.vercel.app/auth/confirm`
+     (keep `http://localhost:3000/auth/confirm` for local development)
+2. **Supabase Dashboard → Authentication → Email Templates**
+   - *Reset password*: paste the contents of `supabase/templates/recovery.html`
+   - *Invite user*: paste the contents of `supabase/templates/invite.html`
+   These templates use `{{ .RedirectTo }}`, i.e. the address the app sends.
+3. **Vercel → Project → Settings → Environment Variables (Production)**
+   - `NEXT_PUBLIC_APP_URL = https://z-sigma-three.vercel.app`, then **redeploy**
+     (`NEXT_PUBLIC_*` values are built into the app).
+
+Also recommended: **custom SMTP** (Authentication → SMTP Settings). Supabase's
+built-in email sender is rate-limited to a few emails per hour and is meant for
+testing only.
+
+How to check: open `/forgot-password` on the live site, request a reset for your
+own email, and confirm the link starts with `https://z-sigma-three.vercel.app/auth/confirm`.
+Expired or reused links show a clear message on the login page.
+
+## 0b. Apply the latest database migrations
+
+Run `npx supabase db push` to apply, in order:
+
+| Migration | Adds |
+|---|---|
+| `20261017000100_accounts_clients_support` | Client accounts, support desk, account hierarchy, 5 business types |
+| `20261018000100_leads_referrals` | Public enquiries, referral links, commission / discount |
+| `20261019000100_team_assignment` | Second developer per project, developer capacity, workload |
+| `20261020000100_payment_integrity` | Delivery blocked until paid, founder override, payment-concern reports |
+
+Until they are applied, the related screens show a "needs the latest database update" note.
+
 ## 1. Supabase (production project)
 
 Use a **separate** Supabase project for production. Do not reuse the development or test project.

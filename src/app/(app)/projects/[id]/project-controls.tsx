@@ -14,13 +14,14 @@ import { createClient } from "@/lib/supabase/client";
 import type { AvailableTransition } from "@/lib/domain/project-status";
 import { ASSET_BUCKET, ASSET_KIND_LABELS, ASSET_KINDS, validateUploadMeta, type AssetKind } from "@/lib/domain/uploads";
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from "@/lib/validation/intake";
-import type { PersonRef } from "@/lib/types";
+import type { DeveloperLoad } from "@/lib/queries/projects";
 import {
   addUpdateAction,
-  assignDeveloperAction,
+  assignTeamAction,
   confirmUploadAction,
   createUploadUrlAction,
   removeAssetAction,
+  removeCoDeveloperAction,
   submitProjectAction,
   transitionAction,
   updateLinksAction,
@@ -90,33 +91,86 @@ export function SubmitDraftButton({ projectId }: { projectId: string }) {
   );
 }
 
-export function AssignDeveloper({ projectId, developers, currentId }: { projectId: string; developers: PersonRef[]; currentId: string | null }) {
-  const [developerId, setDeveloperId] = useState("");
+function loadLabel(d: DeveloperLoad) {
+  if (d.active === null || d.capacity === null) return d.full_name;
+  return `${d.full_name} — ${d.active}/${d.capacity} projects${d.overdue ? `, ${d.overdue} overdue` : ""}${d.available ? "" : " · full"}`;
+}
+
+/** Assign a lead developer and an optional second developer, showing each person's workload. */
+export function AssignTeam({
+  projectId,
+  developers,
+  leadId,
+  coId,
+}: {
+  projectId: string;
+  developers: DeveloperLoad[];
+  leadId: string | null;
+  coId: string | null;
+}) {
+  const [lead, setLead] = useState(leadId ?? "");
+  const [co, setCo] = useState(coId ?? "");
+  const onProject = (id: string) => id === leadId || id === coId;
+  // Developers already on this project keep their slot; others must have capacity.
+  const selectable = (d: DeveloperLoad) => d.available || onProject(d.id);
+  const free = developers.filter((d) => d.available).length;
   return (
     <ActionDialog
-      trigger={<Button variant={currentId ? "outline" : "default"} className="w-full">{currentId ? "Reassign developer" : "Assign developer"}</Button>}
-      title={currentId ? "Reassign developer" : "Assign developer"}
-      description="The developer is notified and gets access to the requirements and files immediately."
+      trigger={<Button variant={leadId ? "outline" : "default"} className="w-full">{leadId ? "Change developers" : "Assign developers"}</Button>}
+      title={leadId ? "Change developers" : "Assign developers"}
+      description="Choose a lead developer and, for bigger projects, a second developer. Both are notified and get access immediately. A developer stays busy until the project is completed."
       confirmLabel="Assign"
-      noteLabel="Note for the developer"
+      noteLabel="Note for the developers"
       onConfirm={(note) =>
-        developerId ? assignDeveloperAction(projectId, developerId, note) : Promise.resolve({ ok: false as const, error: "Choose a developer." })
+        lead ? assignTeamAction(projectId, lead, co || null, note) : Promise.resolve({ ok: false as const, error: "Choose a lead developer." })
       }
     >
-      <div className="grid gap-2">
-        <Label htmlFor="developer">Developer</Label>
-        <NativeSelect id="developer" value={developerId} onChange={(e) => setDeveloperId(e.target.value)}>
-          <option value="">Choose a developer…</option>
-          {developers
-            .filter((d) => d.id !== currentId)
-            .map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.full_name}
+      <div className="grid gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="lead-dev">Lead developer</Label>
+          <NativeSelect id="lead-dev" value={lead} onChange={(e) => setLead(e.target.value)}>
+            <option value="">Choose…</option>
+            {developers.map((d) => (
+              <option key={d.id} value={d.id} disabled={!selectable(d) || d.id === co}>
+                {loadLabel(d)}
               </option>
             ))}
-        </NativeSelect>
-        {developers.length === 0 && <p className="text-xs text-muted-foreground">No active developers. The founder can invite one from the Team page.</p>}
+          </NativeSelect>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="co-dev">Second developer (optional)</Label>
+          <NativeSelect id="co-dev" value={co} onChange={(e) => setCo(e.target.value)}>
+            <option value="">No second developer</option>
+            {developers.map((d) => (
+              <option key={d.id} value={d.id} disabled={!selectable(d) || d.id === lead}>
+                {loadLabel(d)}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        {developers.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No active developers. Add one from Team &amp; accounts.</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {free} of {developers.length} developers can take a new project. Full developers are greyed out; the founder can change the limit in Settings.
+          </p>
+        )}
       </div>
+    </ActionDialog>
+  );
+}
+
+export function RemoveCoDeveloper({ projectId, name }: { projectId: string; name: string }) {
+  return (
+    <ActionDialog
+      trigger={<Button variant="ghost" size="sm">Remove {name}</Button>}
+      title={`Remove ${name} from this project?`}
+      description="The lead developer keeps the project. The removed developer loses access and is notified."
+      confirmLabel="Remove"
+      noteLabel="Reason (optional)"
+      onConfirm={(note) => removeCoDeveloperAction(projectId, note)}
+    >
+      <span />
     </ActionDialog>
   );
 }

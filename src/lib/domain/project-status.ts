@@ -139,6 +139,12 @@ export interface ProjectTransitionContext {
   statusBeforeHold: ProjectStatus | null;
   previewUrl: string | null;
   liveUrl: string | null;
+  /**
+   * Why delivery/completion is blocked for payment reasons (mirrors
+   * private.payment_clearance), or null/undefined when cleared. Only the
+   * founder may override, with a note.
+   */
+  paymentBlock?: string | null;
 }
 
 export interface AvailableTransition {
@@ -164,10 +170,15 @@ export function availableTransitions(ctx: ProjectTransitionContext, actor: Trans
     if (rule.requires === "live_url" && !ctx.liveUrl) {
       blockedReason = "Add the live URL first.";
     }
+    const paymentGated = (rule.to === "delivered" || rule.to === "completed") && Boolean(ctx.paymentBlock);
+    if (paymentGated && actor !== "founder" && !blockedReason) {
+      blockedReason = `${ctx.paymentBlock}. Only the founder can override this.`;
+    }
     result.push({
       to: rule.to,
       label: rule.label,
-      requiresNote: Boolean(rule.requiresNote) && !(rule.to === "cancelled" && ctx.status === "draft"),
+      // The founder can override the payment check, but must explain why.
+      requiresNote: (Boolean(rule.requiresNote) && !(rule.to === "cancelled" && ctx.status === "draft")) || (paymentGated && actor === "founder"),
       blockedReason,
       destructive: rule.to === "cancelled",
     });

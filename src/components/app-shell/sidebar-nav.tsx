@@ -8,6 +8,7 @@ import {
   CircleAlert,
   FolderKanban,
   Globe,
+  ShieldAlert,
   Headset,
   Inbox,
   LayoutDashboard,
@@ -39,6 +40,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   support: Headset,
   leads: Inbox,
   website: Globe,
+  shield: ShieldAlert,
 };
 
 export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {

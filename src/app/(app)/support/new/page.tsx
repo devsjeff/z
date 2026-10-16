@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { developerProjectIds } from "@/lib/queries/projects";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { readParam } from "@/components/pagination";
@@ -14,7 +15,7 @@ export default async function NewStaffTicketPage({ searchParams }: PageProps<"/s
   const project = readParam((await searchParams).project);
   const supabase = await createClient();
   let query = supabase.from("projects").select("id, reference, title").not("submitted_at", "is", null).order("updated_at", { ascending: false }).limit(300);
-  if (user.role === "developer") query = query.eq("developer_id", user.id);
+  if (user.role === "developer") query = query.in("id", await developerProjectIds(user.id));
   if (user.role === "sales") query = query.eq("sales_agent_id", user.id);
   const { data } = await query;
   const projects = (data ?? []).map((p) => ({ id: p.id, label: `${p.reference} · ${p.title}` }));

@@ -1,4 +1,4 @@
-import type { IntakeFormValues } from "@/app/(app)/projects/intake-wizard";
+import type { IntakeFormValues } from "@/lib/validation/intake-form";
 import { getTemplate, isTemplateAllowedFor, templatePageEntries } from "./catalog";
 
 /**

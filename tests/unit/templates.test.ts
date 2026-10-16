@@ -15,7 +15,7 @@ import { ART_ICONS, type SiteTemplate } from "@/lib/site-templates/types";
 import { BUSINESS_CATEGORIES, defaultPagesFor, DEFAULT_PAGES } from "@/lib/domain/page-templates";
 import { fieldErrors, intakeDraftSchema, pagesSchema, toRpcPayload } from "@/lib/validation/intake";
 import { mapsDirectionsLink, parsePhone, telLink, whatsappLink } from "@/lib/domain/contact";
-import { EMPTY_INTAKE } from "@/app/(app)/projects/intake-wizard";
+import { EMPTY_INTAKE } from "@/lib/validation/intake-form";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 

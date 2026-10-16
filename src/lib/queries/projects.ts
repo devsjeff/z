@@ -12,7 +12,7 @@ import type {
   RequirementChangeRow,
   StatusHistoryRow,
 } from "@/lib/types";
-import type { IntakeFormValues } from "@/app/(app)/projects/intake-wizard";
+import type { IntakeFormValues } from "@/lib/validation/intake-form";
 
 export interface ProjectDetail extends ProjectRow {
   client: ClientRow;

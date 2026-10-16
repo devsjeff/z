@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Team photo placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#be185d"/><stop offset="1" stop-color="#f9a8d4"/></linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1331"/><stop offset="1" stop-color="#0d0719"/></linearGradient>
+  </defs>
+  <rect width="600" height="720" fill="url(#bg)"/>
+  <circle cx="480" cy="120" r="140" fill="#ffffff" opacity="0.08"/>
+  <circle cx="90" cy="560" r="180" fill="#000000" opacity="0.08"/>
+  <path d="M120 720 C130 560 210 500 300 500 C390 500 470 560 480 720 Z" fill="url(#shirt)"/>
+  <path d="M262 500 L300 560 L338 500" fill="none" stroke="#8b5cf6" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="265" y="420" width="70" height="90" rx="30" fill="#f1c9a5"/>
+  <ellipse cx="300" cy="330" rx="105" ry="120" fill="#f1c9a5"/>
+  <path d="M195 320 C190 220 250 185 305 185 C370 185 415 230 405 320 C390 270 350 250 300 250 C250 250 215 270 195 320 Z" fill="#3b2416"/>
+  <circle cx="262" cy="335" r="8" fill="#1a1a1a"/><circle cx="338" cy="335" r="8" fill="#1a1a1a"/>
+  <path d="M265 385 Q300 410 335 385" fill="none" stroke="#7a3b2e" stroke-width="7" stroke-linecap="round"/>
+  <rect x="150" y="640" width="300" height="44" rx="22" fill="#000000" opacity="0.35"/>
+  <text x="300" y="669" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#ffffff">Replace with team photo</text>
+</svg>

@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { LegalPage } from "../legal";
+
+export const metadata: Metadata = { title: "Privacy policy", description: "How ZEP Tech Solution collects, uses and protects your information." };
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage title="Privacy policy" updated="16 October 2026">
+      <p>
+        ZEP Tech Solution (&ldquo;ZEP&rdquo;, &ldquo;we&rdquo;) respects your privacy. This policy explains what information we collect through this website and our client
+        portal, why we collect it and how we protect it, in line with India&apos;s Digital Personal Data Protection Act, 2023.
+      </p>
+      <h2>Information we collect</h2>
+      <ul>
+        <li>Details you enter in the quote form: name, phone number, and optionally email, business name, city, the service and design you are interested in, and your message.</li>
+        <li>Project information you or our team add in the client portal, such as requirements, files, support requests and payment records.</li>
+        <li>Basic technical data needed to run the website securely, such as a one-way hashed network address used to prevent spam. We do not use advertising trackers.</li>
+      </ul>
+      <h2>How we use it</h2>
+      <ul>
+        <li>To contact you about your enquiry by phone, WhatsApp or email, as you agreed in the form.</li>
+        <li>To plan, build, deliver and support your project, and to send you portal notifications.</li>
+        <li>To process payments through our payment partner. We never see or store your card or UPI details.</li>
+        <li>To keep the service secure and prevent abuse.</li>
+      </ul>
+      <h2>Sharing</h2>
+      <p>We do not sell your data. We share it only with service providers that help us run the business (hosting, database, email and payment partners), under confidentiality, or when required by law.</p>
+      <h2>Storage and security</h2>
+      <p>Data is stored with reputable cloud providers using encryption in transit, access controls and private file storage. Only staff who need it for your project can see it.</p>
+      <h2>Retention</h2>
+      <p>Enquiries that do not become projects are deleted or anonymised after a reasonable period. Project and payment records are kept as long as needed for the service and for legal and tax requirements.</p>
+      <h2>Your rights</h2>
+      <p>You can ask to access, correct or delete your personal data, or withdraw consent for marketing contact, at any time by contacting us.</p>
+    </LegalPage>
+  );
+}

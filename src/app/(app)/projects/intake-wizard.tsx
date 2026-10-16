@@ -84,30 +84,9 @@ import {
   saveDraftAction,
   submitProjectAction,
 } from "./actions";
+import { EMPTY_INTAKE, type IntakeFormValues } from "@/lib/validation/intake-form";
 
-export interface IntakeFormValues {
-  contactName: string;
-  phone: string;
-  email: string;
-  businessName: string;
-  category: BusinessCategory | "";
-  city: string;
-  state: string;
-  pincode: string;
-  address: string;
-  referenceUrl: string;
-  designMode: "template" | "custom" | "";
-  templateId: string;
-  pageMode: "default" | "custom";
-  pages: PageEntry[];
-  deadline: string;
-  priority: Priority;
-  packageName: string;
-  budgetText: string;
-  referenceUrlsText: string;
-  requirements: string;
-  confirmed: boolean;
-}
+export type { IntakeFormValues };
 
 export interface ExistingAsset {
   id: string;
@@ -153,29 +132,6 @@ const STEPS = [
   { title: "Review", description: "Check and submit" },
 ] as const;
 
-export const EMPTY_INTAKE: IntakeFormValues = {
-  contactName: "",
-  phone: "",
-  email: "",
-  businessName: "",
-  category: "",
-  city: "",
-  state: "",
-  pincode: "",
-  address: "",
-  referenceUrl: "",
-  designMode: "",
-  templateId: "",
-  pageMode: "default",
-  pages: [],
-  deadline: "",
-  priority: "normal",
-  packageName: "",
-  budgetText: "",
-  referenceUrlsText: "",
-  requirements: "",
-  confirmed: false,
-};
 
 /** Map form values to the draft payload validated on the server. */
 function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): IntakeDraft {

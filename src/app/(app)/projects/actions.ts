@@ -1,0 +1,293 @@
+"use server";
+
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
+import { fieldErrors, intakeDraftSchema, PRIORITIES, toRpcPayload } from "@/lib/validation/intake";
+import { PROJECT_STATUSES } from "@/lib/domain/project-status";
+import { isSafeHttpsUrl } from "@/lib/domain/urls";
+import {
+  ALLOWED_UPLOAD_TYPES,
+  ASSET_BUCKET,
+  ASSET_KINDS,
+  buildAssetPath,
+  isAllowedMimeType,
+  MAX_ASSETS_PER_PROJECT,
+  projectIdFromAssetPath,
+  sanitizeFileName,
+  validateUploadMeta,
+} from "@/lib/domain/uploads";
+import { inspectStoredObject, removeStoredObjects } from "@/lib/storage";
+
+const uuid = z.uuid();
+
+// ---------------------------------------------------------------------------
+// Intake
+// ---------------------------------------------------------------------------
+
+export async function saveDraftAction(projectId: string | null, input: unknown): Promise<ActionResult<{ projectId: string }>> {
+  const auth = await actionUser("project.create");
+  if (auth.error) return auth.error;
+  if (projectId !== null && !uuid.safeParse(projectId).success) return fail("Invalid project.");
+  const parsed = intakeDraftSchema.safeParse(input);
+  if (!parsed.success) return fail("Please fix the highlighted fields.", fieldErrors(parsed.error));
+
+  const payload = toRpcPayload(parsed.data);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_project_draft", {
+    p_project_id: projectId,
+    p_client: payload.client,
+    p_project: payload.project,
+    p_pages: payload.pages,
+  });
+  if (error) return fail(dbErrorMessage(error, "save_project_draft"));
+  return ok({ projectId: data as string }, "Draft saved");
+}
+
+export async function submitProjectAction(projectId: string): Promise<ActionResult> {
+  const auth = await actionUser("project.create");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_project", { p_project_id: projectId });
+  if (error) return fail(dbErrorMessage(error, "submit_project"));
+  return ok(undefined, "Request submitted to managers");
+}
+
+export async function correctRequirementsAction(projectId: string, input: unknown, reason: string): Promise<ActionResult> {
+  const auth = await actionUser("project.correct");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
+  const parsed = intakeDraftSchema.safeParse(input);
+  if (!parsed.success) return fail("Please fix the highlighted fields.", fieldErrors(parsed.error));
+  if (reason.trim().length < 3) return fail("Explain why the requirements are being corrected.");
+
+  const payload = toRpcPayload(parsed.data);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_project_requirements", {
+    p_project_id: projectId,
+    p_client: payload.client,
+    p_project: payload.project,
+    p_pages: payload.pages,
+    p_reason: reason.trim().slice(0, 1000),
+  });
+  if (error) return fail(dbErrorMessage(error, "update_project_requirements"));
+  return ok(undefined, "Requirements corrected — change recorded");
+}
+
+// ---------------------------------------------------------------------------
+// Uploads: signed upload URL → browser uploads directly → server verifies
+// ---------------------------------------------------------------------------
+
+const uploadRequestSchema = z.object({
+  name: z.string().min(1).max(200),
+  size: z.number().int(),
+  type: z.string().max(100),
+});
+
+/** Authorise the upload and issue a one-time signed upload URL for a server-chosen path. */
+export async function createUploadUrlAction(
+  projectId: string,
+  meta: unknown,
+): Promise<ActionResult<{ path: string; token: string }>> {
+  const auth = await actionUser("project.upload");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
+  const parsed = uploadRequestSchema.safeParse(meta);
+  if (!parsed.success) return fail("Invalid file.");
+  const metaError = validateUploadMeta(parsed.data);
+  if (metaError) return fail(metaError);
+  if (!isAllowedMimeType(parsed.data.type)) return fail("File type not allowed.");
+
+  // Authorisation uses the user's own client, so RLS decides visibility.
+  const supabase = await createClient();
+  const { data: project } = await supabase
+    .from("projects")
+    .select("id, status, sales_agent_id")
+    .eq("id", projectId)
+    .maybeSingle();
+  if (!project) return fail("Project not found.");
+  if (auth.user.role === "sales" && project.sales_agent_id !== auth.user.id) return fail("You cannot upload to this project.");
+  if (project.status === "completed" || project.status === "cancelled") return fail("Files cannot be added to a closed project.");
+  const { count } = await supabase
+    .from("project_assets")
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", projectId);
+  if ((count ?? 0) >= MAX_ASSETS_PER_PROJECT) return fail(`A project can have at most ${MAX_ASSETS_PER_PROJECT} files.`);
+
+  const path = buildAssetPath(projectId, crypto.randomUUID(), parsed.data.type);
+  const admin = createAdminClient();
+  const { data, error } = await admin.storage.from(ASSET_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) {
+    console.error("[upload] could not create signed upload url", { message: error?.message });
+    return fail("Uploads are unavailable right now. Please try again later.");
+  }
+  return ok({ path: data.path, token: data.token });
+}
+
+const confirmSchema = z.object({
+  projectId: z.uuid(),
+  path: z.string(),
+  kind: z.enum(ASSET_KINDS),
+  originalName: z.string().min(1).max(200),
+});
+
+/** Verify the stored object's real content, then register it (or delete it). */
+export async function confirmUploadAction(input: unknown): Promise<ActionResult<{ assetId: string }>> {
+  const auth = await actionUser("project.upload");
+  if (auth.error) return auth.error;
+  const parsed = confirmSchema.safeParse(input);
+  if (!parsed.success) return fail("Invalid upload.");
+  const { projectId, path, kind, originalName } = parsed.data;
+  if (projectIdFromAssetPath(path) !== projectId) return fail("Invalid upload location.");
+
+  const inspected = await inspectStoredObject(path);
+  const expectedExt = path.split(".").pop();
+  const realExt = inspected?.mime ? ALLOWED_UPLOAD_TYPES[inspected.mime] : null;
+  if (!inspected || !inspected.mime || realExt !== expectedExt) {
+    await removeStoredObjects([path]);
+    return fail(`"${sanitizeFileName(originalName)}" is not a valid PNG, JPG, WebP, GIF or PDF file.`);
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("register_project_asset", {
+    p_project_id: projectId,
+    p_kind: kind,
+    p_storage_path: path,
+    p_original_name: sanitizeFileName(originalName),
+    p_mime_type: inspected.mime,
+    p_size_bytes: inspected.size,
+  });
+  if (error) {
+    await removeStoredObjects([path]);
+    return fail(dbErrorMessage(error, "register_project_asset"));
+  }
+  return ok({ assetId: data as string }, "File uploaded");
+}
+
+export async function removeAssetAction(assetId: string): Promise<ActionResult> {
+  const auth = await actionUser("project.upload");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(assetId).success) return fail("Invalid file.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("remove_project_asset", { p_asset_id: assetId });
+  if (error) return fail(dbErrorMessage(error, "remove_project_asset"));
+  const result = await removeStoredObjects([data as string]);
+  if (result.error) console.error("[upload] storage removal failed; the weekly cleanup will retry", { message: result.error });
+  return ok(undefined, "File removed");
+}
+
+// ---------------------------------------------------------------------------
+// Workflow
+// ---------------------------------------------------------------------------
+
+export async function transitionAction(projectId: string, to: string, note: string): Promise<ActionResult> {
+  const auth = await actionUser();
+  if (auth.error) return auth.error;
+  const status = z.enum(PROJECT_STATUSES).safeParse(to);
+  if (!uuid.safeParse(projectId).success || !status.success) return fail("Invalid request.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("transition_project", {
+    p_project_id: projectId,
+    p_to: status.data,
+    p_note: note.slice(0, 2000) || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "transition_project"));
+  return ok(undefined, "Status updated");
+}
+
+export async function assignDeveloperAction(projectId: string, developerId: string, note: string): Promise<ActionResult> {
+  const auth = await actionUser("project.assign");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(developerId).success) return fail("Choose a developer.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("assign_project", {
+    p_project_id: projectId,
+    p_developer_id: developerId,
+    p_note: note.slice(0, 2000) || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "assign_project"));
+  return ok(undefined, "Developer assigned");
+}
+
+const planSchema = z.object({
+  priority: z.enum(PRIORITIES),
+  deadline: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),
+  reason: z.string().max(1000),
+});
+
+export async function updatePlanAction(projectId: string, input: unknown): Promise<ActionResult> {
+  const auth = await actionUser("project.plan");
+  if (auth.error) return auth.error;
+  const parsed = planSchema.safeParse(input);
+  if (!uuid.safeParse(projectId).success || !parsed.success) return fail("Invalid priority or deadline.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_project_plan", {
+    p_project_id: projectId,
+    p_priority: parsed.data.priority,
+    p_deadline: parsed.data.deadline || null,
+    p_reason: parsed.data.reason || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "update_project_plan"));
+  return ok(undefined, "Plan updated");
+}
+
+export async function updateLinksAction(projectId: string, previewUrl: string, liveUrl: string): Promise<ActionResult> {
+  const auth = await actionUser();
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
+  const preview = previewUrl.trim();
+  const live = liveUrl.trim();
+  const errors: Record<string, string> = {};
+  if (preview && !isSafeHttpsUrl(preview)) errors.previewUrl = "Enter a full https:// link.";
+  if (live && !isSafeHttpsUrl(live)) errors.liveUrl = "Enter a full https:// link.";
+  if (Object.keys(errors).length) return fail("Please fix the links.", errors);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_project_links", {
+    p_project_id: projectId,
+    p_preview_url: preview || null,
+    p_live_url: live || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "set_project_links"));
+  return ok(undefined, "Links saved — the team has been notified");
+}
+
+export async function updateProgressAction(projectId: string, percent: number, note: string): Promise<ActionResult> {
+  const auth = await actionUser();
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(projectId).success || !Number.isInteger(percent) || percent < 0 || percent > 100) {
+    return fail("Progress must be between 0 and 100.");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_project_progress", {
+    p_project_id: projectId,
+    p_percent: percent,
+    p_note: note.slice(0, 5000) || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "set_project_progress"));
+  return ok(undefined, "Progress updated");
+}
+
+const updateSchema = z.object({
+  kind: z.enum(["progress", "comment", "blocker", "review_note", "requirement_change"]),
+  body: z.string().trim().min(1, "Write a message.").max(5000),
+  visibility: z.enum(["everyone", "internal"]),
+});
+
+export async function addUpdateAction(projectId: string, input: unknown): Promise<ActionResult> {
+  const auth = await actionUser();
+  if (auth.error) return auth.error;
+  const parsed = updateSchema.safeParse(input);
+  if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
+  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_project_update", {
+    p_project_id: projectId,
+    p_kind: parsed.data.kind,
+    p_body: parsed.data.body,
+    p_visibility: auth.user.role === "sales" ? "everyone" : parsed.data.visibility,
+  });
+  if (error) return fail(dbErrorMessage(error, "add_project_update"));
+  return ok(undefined, "Update posted");
+}

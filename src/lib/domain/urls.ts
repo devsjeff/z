@@ -1,0 +1,34 @@
+/**
+ * Validates URLs that staff paste (preview/live/reference links). Only HTTPS
+ * links to real hostnames are accepted; credentials in URLs are rejected.
+ * These URLs are only ever rendered as plain `href`s, never as HTML.
+ */
+export function isSafeHttpsUrl(value: string): boolean {
+  if (value.length > 2048) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  if (url.username || url.password) return false;
+  const host = url.hostname;
+  if (!host.includes(".") || host.endsWith(".")) return false;
+  if (host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("[")) return false;
+  return true;
+}
+
+/** Same rule as the database CHECK (`^https://[^\s/?#]+\.[^\s/?#]+`). */
+export const HTTPS_URL_PATTERN = /^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/;
+
+export function normalizeOptionalUrl(value: string | null | undefined): string | null {
+  const trimmed = (value ?? "").trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+/** Only allow same-origin relative redirects (prevents open redirects). */
+export function safeRedirectPath(next: string | null | undefined, fallback = "/dashboard"): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  return next;
+}

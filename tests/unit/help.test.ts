@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { HELP_ENTRIES, DEFAULT_SUGGESTIONS } from "@/lib/help/knowledge-base";
+import { entriesForRole, findAnswers, getEntry, relatedFor, suggestionsFor, tokenize } from "@/lib/help/match";
+import { ROLES } from "@/lib/domain/roles";
+
+describe("help assistant knowledge base", () => {
+  it("has unique ids and valid cross references", () => {
+    const ids = HELP_ENTRIES.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const entry of HELP_ENTRIES) {
+      for (const rel of entry.related ?? []) expect(ids, `${entry.id} -> ${rel}`).toContain(rel);
+      if (entry.link) expect(entry.link.href.startsWith("/")).toBe(true);
+    }
+  });
+
+  it("offers role-appropriate default suggestions", () => {
+    for (const role of ROLES) {
+      const suggestions = suggestionsFor(role);
+      expect(suggestions).toHaveLength(DEFAULT_SUGGESTIONS[role].length);
+    }
+  });
+
+  it("never shows founder-only answers to other roles", () => {
+    expect(getEntry("founder-invite", "sales")).toBeUndefined();
+    expect(getEntry("founder-invite", "founder")).toBeDefined();
+    expect(entriesForRole("developer").some((e) => e.id === "refund-how")).toBe(false);
+  });
+
+  it("filters related questions by role", () => {
+    const entry = getEntry("mgr-payment-request", "manager")!;
+    expect(relatedFor(entry, "manager").map((e) => e.id)).toContain("refund-how");
+  });
+});
+
+describe("question matching", () => {
+  it("tokenizes and stems", () => {
+    expect(tokenize("How do I upload photos?")).toEqual(["upload", "photo"]);
+  });
+
+  it.each([
+    ["sales", "how do I upload the client's logo", "upload-logo"],
+    ["sales", "I forgot my password", "forgot-password"],
+    ["sales", "where is the live link for my client", "live-link"],
+    ["sales", "client changed requirements", "change-requirements"],
+    ["developer", "how do I share the preview url", "dev-share-link"],
+    ["developer", "I'm blocked and stuck", "dev-progress"],
+    ["manager", "assign a developer", "mgr-assign"],
+    ["founder", "how to give a refund", "refund-how"],
+    ["founder", "invite a new employee", "founder-invite"],
+    ["founder", "deactivate someone who left", "founder-deactivate"],
+  ] as const)("%s: %s → %s", (role, question, expected) => {
+    const [best] = findAnswers(question, role);
+    expect(best?.entry.id).toBe(expected);
+  });
+
+  it("returns nothing for unrelated questions", () => {
+    expect(findAnswers("what is the weather in paris", "sales")).toEqual([]);
+    expect(findAnswers("   ", "sales")).toEqual([]);
+  });
+
+  it("does not answer a sales agent with founder-only content", () => {
+    const ids = findAnswers("invite staff deactivate audit", "sales").map((m) => m.entry.id);
+    expect(ids).not.toContain("founder-invite");
+    expect(ids).not.toContain("founder-audit");
+  });
+});

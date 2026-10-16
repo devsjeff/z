@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { requireCapability } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { EMPTY_INTAKE, IntakeWizard } from "../intake-wizard";
+import { PRIORITIES, type Priority } from "@/lib/validation/intake";
+import { isoDateFromToday } from "@/lib/format";
+
+export const metadata: Metadata = { title: "New client request" };
+
+export default async function NewProjectPage() {
+  await requireCapability("project.create");
+  const supabase = await createClient();
+  const { data: settings } = await supabase
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["default_deadline_days", "default_priority"]);
+  const map = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value]));
+  const days = typeof map.default_deadline_days === "number" ? map.default_deadline_days : 21;
+  const priority = (PRIORITIES as readonly string[]).includes(map.default_priority) ? (map.default_priority as Priority) : "normal";
+  const deadline = isoDateFromToday(days);
+
+  return (
+    <div className="mx-auto grid max-w-4xl gap-6">
+      <PageHeader
+        title="New client request"
+        description="Fill in what the client told you. You can save a draft at any time and finish later."
+        back={{ href: "/projects", label: "Projects" }}
+      />
+      <IntakeWizard mode="create" initialValues={{ ...EMPTY_INTAKE, deadline, priority }} />
+    </div>
+  );
+}

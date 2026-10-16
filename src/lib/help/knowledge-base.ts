@@ -1,0 +1,345 @@
+import type { Role } from "@/lib/domain/roles";
+
+/**
+ * Built-in help content for the Q&A assistant. Answers are written by hand —
+ * there is no AI, no external service and nothing is sent anywhere. Edit this
+ * file to change what the assistant knows.
+ */
+export interface HelpEntry {
+  id: string;
+  question: string;
+  answer: string;
+  /** Words and short phrases people are likely to type. */
+  keywords: string[];
+  /** Roles that see this entry. Omit for everyone. */
+  roles?: Role[];
+  /** Other entry ids offered as follow-up questions. */
+  related?: string[];
+  link?: { href: string; label: string };
+}
+
+export const HELP_ENTRIES: HelpEntry[] = [
+  // ---------------------------------------------------------------- general
+  {
+    id: "what-is-portal",
+    question: "What is this portal for?",
+    answer:
+      "Agency Ops Portal tracks every website project from the first client conversation to delivery and payment. Sales agents submit client requirements, managers review and assign them, developers build and share links, and the founder manages staff and approves payments and refunds.",
+    keywords: ["what", "portal", "about", "purpose", "overview", "how does it work"],
+    related: ["project-stages", "my-role"],
+  },
+  {
+    id: "my-role",
+    question: "What can I do with my role?",
+    answer:
+      "What you see depends on your role. Sales agents create and track their own client requests. Developers see only the projects assigned to them. Managers see every project, assign developers and review work. The founder has full access, manages staff and approves payments and refunds. If something you need is missing, ask your founder to check your role.",
+    keywords: ["role", "permission", "access", "allowed", "can i", "see", "missing"],
+    related: ["cant-see-project", "change-role"],
+  },
+  {
+    id: "project-stages",
+    question: "What do the project statuses mean?",
+    answer:
+      "Draft → Submitted → Manager review → Awaiting assignment → Assigned → In progress → Internal review → Ready for delivery → Delivered → Completed. A manager can also send work back as Revision requested, put a project On hold (it resumes where it stopped) or Cancel it. Each project page shows a timeline of every change and who made it.",
+    keywords: ["status", "stage", "statuses", "workflow", "lifecycle", "timeline", "meaning", "draft", "submitted", "hold"],
+    related: ["what-is-portal", "on-hold"],
+  },
+  {
+    id: "on-hold",
+    question: "What happens when a project is on hold?",
+    answer:
+      "A manager can pause any active project with a short reason. Nothing is lost: when it is resumed it goes back to exactly the stage it was in before the hold.",
+    keywords: ["hold", "pause", "paused", "resume", "on hold"],
+    related: ["project-stages"],
+  },
+  {
+    id: "notifications",
+    question: "Where do I see my notifications?",
+    answer:
+      "Click the bell icon at the top of the page. You are notified when a project you are involved in is submitted, assigned, sent for review, returned for revisions, delivered, or when a payment or refund needs your attention.",
+    keywords: ["notification", "notifications", "bell", "alert", "alerts", "updates", "message"],
+    link: { href: "/notifications", label: "Open notifications" },
+  },
+  {
+    id: "cant-see-project",
+    question: "Why can't I see a project?",
+    answer:
+      "For privacy, sales agents only see projects they submitted and developers only see projects currently assigned to them. If a project was reassigned to someone else, it disappears from your list. Managers and the founder can see every project.",
+    keywords: ["cant see", "can't see", "missing", "not visible", "disappeared", "hidden", "project gone", "where is"],
+    related: ["my-role"],
+  },
+  // --------------------------------------------------------------- account
+  {
+    id: "forgot-password",
+    question: "I forgot my password. What do I do?",
+    answer:
+      "On the sign-in page click “Forgot password?” and enter your work email. You will receive a secure link to choose a new password. Nobody, including the founder, can see your current password.",
+    keywords: ["forgot", "password", "reset", "locked", "login", "sign in", "can't log in"],
+    related: ["change-password"],
+    link: { href: "/forgot-password", label: "Reset password" },
+  },
+  {
+    id: "change-password",
+    question: "How do I change my password or phone number?",
+    answer:
+      "Open Settings from the menu. You can update your name and phone number there and send yourself a secure password-change link.",
+    keywords: ["change password", "phone", "profile", "name", "settings", "update my"],
+    link: { href: "/settings", label: "Open settings" },
+  },
+  {
+    id: "change-role",
+    question: "How do I get a different role or access?",
+    answer:
+      "Only the founder can change roles or reactivate accounts. Ask them to update you on the Team page. You cannot pick your own role — this protects client and payment information.",
+    keywords: ["change role", "promote", "become manager", "more access", "admin", "role"],
+  },
+  // ------------------------------------------------------------------ sales
+  {
+    id: "new-request",
+    question: "How do I submit a new client request?",
+    answer:
+      "Click “New request”. The form has five short steps: client details, website pages, deadline and budget, logo and photos, and a final review. You can save a draft at any step and come back later. When everything is checked, press “Submit to managers”.",
+    keywords: ["new", "create", "submit", "client", "request", "intake", "form", "add project", "new project", "lead"],
+    roles: ["sales", "manager", "founder"],
+    related: ["choose-pages", "upload-logo", "save-draft"],
+    link: { href: "/projects/new", label: "Start a new request" },
+  },
+  {
+    id: "choose-pages",
+    question: "How do I choose the website pages?",
+    answer:
+      "Pick the business category first and the recommended pages appear automatically (for example a gym gets Home, About, Classes, Trainers, Pricing, Gallery and Contact). Keep them, or choose “Customize” to add, remove, rename or reorder pages. “Restore defaults” brings the recommended list back at any time. The page count updates automatically.",
+    keywords: ["pages", "page", "default pages", "customize", "menu", "sections", "restore", "reorder", "rename"],
+    roles: ["sales", "manager", "founder"],
+    related: ["new-request"],
+  },
+  {
+    id: "upload-logo",
+    question: "Which files can I upload?",
+    answer:
+      "You can upload the client's logo, reference images and brand photos as PNG, JPG, WebP, GIF or PDF, up to 10 MB each and 20 files per project. Files are stored privately and only people working on the project can open them.",
+    keywords: ["upload", "logo", "photo", "photos", "image", "images", "file", "files", "attachment", "pdf", "size"],
+    roles: ["sales", "manager", "founder"],
+    related: ["upload-failed"],
+  },
+  {
+    id: "upload-failed",
+    question: "My file upload failed. What now?",
+    answer:
+      "Check that the file is PNG, JPG, WebP, GIF or PDF and smaller than 10 MB. Files are checked by their real content, so a renamed file (for example a .exe renamed to .jpg) is rejected. Your request is still saved — open the project and upload the file again from the Files section.",
+    keywords: ["upload failed", "error", "rejected", "not uploading", "file type", "too large", "failed"],
+    roles: ["sales", "manager", "founder"],
+  },
+  {
+    id: "save-draft",
+    question: "Can I save a request and finish it later?",
+    answer:
+      "Yes. Press “Save draft” at any step — only the business name and category are needed. Drafts are visible only to you and managers. Open it from Projects (filter by Draft) to continue. Drafts untouched for a long time may be cleaned up, so submit when ready.",
+    keywords: ["draft", "save", "later", "continue", "finish", "unfinished"],
+    roles: ["sales", "manager", "founder"],
+  },
+  {
+    id: "track-status",
+    question: "How do I track my client's website?",
+    answer:
+      "Open Projects to see every request you submitted with its current status, assigned developer and deadline. Open a project to see the full timeline, comments, and the preview and live website links once the developer shares them.",
+    keywords: ["track", "status", "progress", "my projects", "where", "follow up", "update"],
+    roles: ["sales"],
+    related: ["live-link", "change-requirements"],
+    link: { href: "/projects", label: "Open my projects" },
+  },
+  {
+    id: "live-link",
+    question: "Where do I find the website link to show the client?",
+    answer:
+      "Open the project. The Preview URL and Live URL appear at the top of the page as soon as the developer shares them. Share the live URL with the client once the project is Delivered.",
+    keywords: ["link", "url", "live", "preview", "website link", "show client", "share"],
+    related: ["track-status"],
+  },
+  {
+    id: "change-requirements",
+    question: "The client changed their mind. How do I update the requirements?",
+    answer:
+      "Before submitting, simply edit the draft. After submission, open the project and post a comment with the type “Requirement change” — the developer and manager are notified. A manager can then correct the official requirements; every correction is recorded with a reason, and the original submission is always kept.",
+    keywords: ["change", "changed", "requirement", "requirements", "edit", "modify", "client wants", "correction"],
+    roles: ["sales", "manager", "founder"],
+  },
+  {
+    id: "sales-payment",
+    question: "Can I see whether the client has paid?",
+    answer:
+      "Yes. The project page shows a payment summary: each payment request, its amount and whether it is awaiting payment, paid or refunded. Creating payment requests and refunds is handled by managers and the founder.",
+    keywords: ["paid", "payment", "client paid", "money", "invoice", "status of payment"],
+    roles: ["sales", "developer"],
+  },
+  // -------------------------------------------------------------- developer
+  {
+    id: "dev-my-work",
+    question: "Where are my assigned projects?",
+    answer:
+      "Your dashboard lists every project assigned to you, sorted by deadline, with overdue ones highlighted. Open a project to read the client's requirements, selected pages and files.",
+    keywords: ["assigned", "my work", "my projects", "tasks", "todo", "what to do"],
+    roles: ["developer"],
+    related: ["dev-share-link", "dev-progress"],
+    link: { href: "/dashboard", label: "Open dashboard" },
+  },
+  {
+    id: "dev-share-link",
+    question: "How do I share the preview or live URL?",
+    answer:
+      "Open the project and use “Website links”. Paste full https:// addresses. The sales agent and manager are notified automatically. You need at least a preview or live link before you can send work for internal review.",
+    keywords: ["share", "url", "link", "preview", "live", "deploy", "staging", "https"],
+    roles: ["developer", "manager", "founder"],
+    related: ["dev-review"],
+  },
+  {
+    id: "dev-progress",
+    question: "How do I update progress or report a blocker?",
+    answer:
+      "On the project page, set the progress slider and add a short note. To report something that stops you working (missing content, unclear requirement), post an update with the type “Blocker” — managers are notified.",
+    keywords: ["progress", "percent", "blocker", "blocked", "stuck", "note", "update"],
+    roles: ["developer", "manager", "founder"],
+  },
+  {
+    id: "dev-review",
+    question: "How do I send work for review?",
+    answer:
+      "Once a preview or live link is added, press “Ready for internal review”. A manager will either approve it for delivery or request revisions with a note explaining what to change.",
+    keywords: ["review", "ready", "done", "finished", "complete", "send", "approval", "submit work"],
+    roles: ["developer", "manager", "founder"],
+    related: ["dev-revisions"],
+  },
+  {
+    id: "dev-revisions",
+    question: "What do I do when revisions are requested?",
+    answer:
+      "The manager's note appears at the top of the project timeline. Press “Resume work”, make the changes, update the links if needed and send it for review again.",
+    keywords: ["revision", "revisions", "changes requested", "rework", "fix", "feedback"],
+    roles: ["developer"],
+  },
+  {
+    id: "dev-payment-issue",
+    question: "How do I help with a payment issue?",
+    answer:
+      "Open Issues to see payment problems linked to your projects. Add investigation notes and, when the technical part is fixed, tick “This resolves the technical part”. Managers and the founder handle refunds and close the issue — developers cannot change payment records.",
+    keywords: ["payment issue", "issue", "bug", "payment problem", "investigate", "technical"],
+    roles: ["developer"],
+    link: { href: "/issues", label: "Open issues" },
+  },
+  // ---------------------------------------------------------------- manager
+  {
+    id: "mgr-review",
+    question: "How do I review a new submission?",
+    answer:
+      "New submissions appear on your dashboard. Open one, press “Start review”, check the requirements and files, then either “Approve requirements” or “Return to sales” with a note about what is missing. You can also correct details yourself with “Correct requirements” — a reason is required and the change is recorded.",
+    keywords: ["review", "new submission", "approve requirements", "return", "check", "incomplete"],
+    roles: ["manager", "founder"],
+    related: ["mgr-assign"],
+  },
+  {
+    id: "mgr-assign",
+    question: "How do I assign or reassign a developer?",
+    answer:
+      "On the project page use “Assign developer”, choose an active developer and optionally add a note. Reassigning moves access to the new developer immediately. You can also set the priority and deadline from the Plan section.",
+    keywords: ["assign", "reassign", "developer", "allocate", "workload", "priority", "deadline"],
+    roles: ["manager", "founder"],
+    related: ["mgr-review", "mgr-workload"],
+  },
+  {
+    id: "mgr-workload",
+    question: "How do I see each developer's workload?",
+    answer:
+      "Open Reports for active projects per developer and overdue work, or filter the Projects list by developer, status, priority or deadline.",
+    keywords: ["workload", "report", "reports", "overdue", "developer load", "capacity", "filter"],
+    roles: ["manager", "founder"],
+    link: { href: "/reports", label: "Open reports" },
+  },
+  {
+    id: "mgr-payment-request",
+    question: "How do I ask the client for a payment?",
+    answer:
+      "On the project page choose “Request payment”, enter the amount and type (advance, milestone or final). The founder must approve it before a Razorpay payment link is created. After approval, copy the link from the payment page and share it with the client.",
+    keywords: ["payment request", "request payment", "invoice", "payment link", "advance", "collect", "charge", "razorpay"],
+    roles: ["manager", "founder"],
+    related: ["payment-confirmed", "refund-how"],
+  },
+  // ------------------------------------------------------- payments/founder
+  {
+    id: "payment-confirmed",
+    question: "How do I know a payment really succeeded?",
+    answer:
+      "A payment is marked Paid only after Razorpay sends a digitally signed confirmation that the server verifies, and the amount and currency match the request. A customer's screenshot or a browser redirect is never treated as proof. Nobody can mark a payment as paid by hand.",
+    keywords: ["paid", "confirmed", "verify", "proof", "screenshot", "success", "succeeded", "payment status"],
+    roles: ["manager", "founder"],
+    related: ["payment-failed"],
+  },
+  {
+    id: "payment-failed",
+    question: "A payment failed or looks wrong. What happens?",
+    answer:
+      "Failed attempts, amount or currency mismatches, disputes and failed refunds automatically open a Payment issue so someone investigates. Assign it, add notes, and resolve it with a summary once fixed.",
+    keywords: ["failed", "failure", "wrong amount", "mismatch", "dispute", "problem", "declined"],
+    roles: ["manager", "founder"],
+    link: { href: "/issues", label: "Open payment issues" },
+  },
+  {
+    id: "refund-how",
+    question: "How do refunds work?",
+    answer:
+      "A manager or the founder raises a refund request with an amount and reason. Only the founder can approve it. After approval the refund is sent to Razorpay, and it shows as Refunded only once Razorpay confirms it. Only one open refund request is allowed per payment, which prevents double refunds.",
+    keywords: ["refund", "refunds", "money back", "return money", "reverse", "cancel payment"],
+    roles: ["manager", "founder"],
+    link: { href: "/refunds", label: "Open refunds" },
+  },
+  {
+    id: "simulated-mode",
+    question: "What does “SIMULATED — no real money” mean?",
+    answer:
+      "The portal is running without live Razorpay keys. Payment links and events are simulated for training and testing only; no money moves. The founder must configure Razorpay keys (test first, then live) to collect real payments.",
+    keywords: ["simulated", "simulation", "test mode", "fake", "demo", "no real money"],
+    roles: ["manager", "founder"],
+  },
+  {
+    id: "founder-invite",
+    question: "How do I add a new staff member?",
+    answer:
+      "Open Team and press “Invite staff”. Enter their name, email, role and optional phone number. They receive an email link to set their own password. You never see or choose their password.",
+    keywords: ["invite", "add staff", "new employee", "add user", "create account", "hire", "team"],
+    roles: ["founder"],
+    related: ["founder-deactivate"],
+    link: { href: "/team", label: "Open team" },
+  },
+  {
+    id: "founder-deactivate",
+    question: "How do I remove someone's access?",
+    answer:
+      "On the Team page, edit the person and switch them to Deactivated. They are signed out of the system immediately and cannot sign in again until you reactivate them. Their history is kept. Reassign any projects they were working on.",
+    keywords: ["deactivate", "remove", "fire", "block", "disable", "left", "revoke", "suspend"],
+    roles: ["founder"],
+    related: ["founder-reset-access"],
+  },
+  {
+    id: "founder-reset-access",
+    question: "A staff member is locked out. How do I help?",
+    answer:
+      "On the Team page choose “Send access link” for that person. They receive a secure email to set a new password. For security, passwords are never visible to anyone.",
+    keywords: ["locked out", "reset access", "can't login", "staff password", "resend invite"],
+    roles: ["founder"],
+  },
+  {
+    id: "founder-audit",
+    question: "Where can I see who did what?",
+    answer:
+      "The Audit log records every important action — submissions, assignments, status changes, payment approvals, refunds, staff changes and maintenance runs — with who did it and when. Audit records cannot be edited or deleted.",
+    keywords: ["audit", "log", "history", "who changed", "activity", "trace", "record"],
+    roles: ["founder"],
+    link: { href: "/audit", label: "Open audit log" },
+  },
+];
+
+export const DEFAULT_SUGGESTIONS: Record<Role, string[]> = {
+  sales: ["new-request", "choose-pages", "track-status", "live-link", "change-requirements"],
+  developer: ["dev-my-work", "dev-share-link", "dev-progress", "dev-review", "dev-revisions"],
+  manager: ["mgr-review", "mgr-assign", "mgr-payment-request", "payment-confirmed", "mgr-workload"],
+  founder: ["founder-invite", "mgr-payment-request", "refund-how", "payment-failed", "founder-audit"],
+};

@@ -1,0 +1,899 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
+import { toast } from "sonner";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChefHat,
+  Dumbbell,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Stethoscope,
+  Store,
+  Trash2,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
+import { cn } from "cn";
+import type { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/forms/native-select";
+import { createClient } from "@/lib/supabase/client";
+import {
+  BUSINESS_CATEGORIES,
+  CATEGORY_LABELS,
+  defaultPagesFor,
+  MAX_PAGES,
+  type BusinessCategory,
+  type PageEntry,
+} from "@/lib/domain/page-templates";
+import { formatMoney, parseMajorToSubunits } from "@/lib/domain/money";
+import {
+  ASSET_BUCKET,
+  ASSET_KIND_LABELS,
+  ASSET_KINDS,
+  validateUploadMeta,
+  type AssetKind,
+} from "@/lib/domain/uploads";
+import {
+  clientSchema,
+  detailsSchema,
+  pagesSchema,
+  PRIORITIES,
+  PRIORITY_LABELS,
+  type IntakeDraft,
+  type Priority,
+} from "@/lib/validation/intake";
+import { formatBytes, formatDate, todayIso } from "@/lib/format";
+import {
+  confirmUploadAction,
+  correctRequirementsAction,
+  createUploadUrlAction,
+  removeAssetAction,
+  saveDraftAction,
+  submitProjectAction,
+} from "./actions";
+
+export interface IntakeFormValues {
+  contactName: string;
+  phone: string;
+  email: string;
+  businessName: string;
+  category: BusinessCategory | "";
+  city: string;
+  referenceUrl: string;
+  pageMode: "default" | "custom";
+  pages: PageEntry[];
+  deadline: string;
+  priority: Priority;
+  packageName: string;
+  budgetText: string;
+  referenceUrlsText: string;
+  requirements: string;
+  confirmed: boolean;
+}
+
+export interface ExistingAsset {
+  id: string;
+  kind: AssetKind;
+  originalName: string;
+  sizeBytes: number;
+}
+
+interface PendingFile {
+  id: string;
+  file: File;
+  kind: AssetKind;
+  status: "pending" | "uploading" | "done" | "error";
+  error?: string;
+}
+
+type Mode = "create" | "edit-draft" | "correct";
+
+const CATEGORY_ICONS: Record<BusinessCategory, React.ComponentType<{ className?: string }>> = {
+  gym_fitness: Dumbbell,
+  hospital_clinic: Stethoscope,
+  restaurant: UtensilsCrossed,
+  catering: ChefHat,
+  other: Store,
+};
+
+const STEPS = [
+  { title: "Client", description: "Who is the client?" },
+  { title: "Pages", description: "Which pages does the website need?" },
+  { title: "Details", description: "Deadline, priority and budget" },
+  { title: "Files", description: "Logo and reference photos" },
+  { title: "Review", description: "Check and submit" },
+] as const;
+
+export const EMPTY_INTAKE: IntakeFormValues = {
+  contactName: "",
+  phone: "",
+  email: "",
+  businessName: "",
+  category: "",
+  city: "",
+  referenceUrl: "",
+  pageMode: "default",
+  pages: [],
+  deadline: "",
+  priority: "normal",
+  packageName: "",
+  budgetText: "",
+  referenceUrlsText: "",
+  requirements: "",
+  confirmed: false,
+};
+
+/** Map form values to the draft payload validated on the server. */
+function toDraft(v: IntakeFormValues): IntakeDraft {
+  const budget = v.budgetText.trim() === "" ? null : parseMajorToSubunits(v.budgetText);
+  return {
+    contactName: v.contactName,
+    phone: v.phone,
+    email: v.email,
+    businessName: v.businessName,
+    category: v.category as BusinessCategory,
+    city: v.city,
+    referenceUrl: v.referenceUrl,
+    pageMode: v.pageMode,
+    pages: v.pages.map((p) => ({ name: p.name.trim(), isDefault: p.isDefault })),
+    deadline: v.deadline,
+    priority: v.priority,
+    packageName: v.packageName,
+    budgetEstimate: budget ?? null,
+    referenceUrls: v.referenceUrlsText
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+    requirements: v.requirements,
+    confirmed: v.confirmed,
+  };
+}
+
+const FIELD_ALIASES: Record<string, Path<IntakeFormValues>> = {
+  referenceUrls: "referenceUrlsText",
+  budgetEstimate: "budgetText",
+};
+
+export function IntakeWizard({
+  mode,
+  projectId: initialProjectId = null,
+  initialValues = EMPTY_INTAKE,
+  existingAssets = [],
+}: {
+  mode: Mode;
+  projectId?: string | null;
+  initialValues?: IntakeFormValues;
+  existingAssets?: ExistingAsset[];
+}) {
+  const router = useRouter();
+  const steps = mode === "correct" ? STEPS.filter((s) => s.title !== "Files") : STEPS;
+  const [step, setStep] = useState(0);
+  const [projectId, setProjectId] = useState<string | null>(initialProjectId);
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [assets, setAssets] = useState(existingAssets);
+  const [reason, setReason] = useState("");
+  const [busy, startBusy] = useTransition();
+  const [busyLabel, setBusyLabel] = useState("");
+  const formTopRef = useRef<HTMLDivElement>(null);
+
+  const form = useForm<IntakeFormValues>({ defaultValues: initialValues, mode: "onTouched" });
+  const { register, setValue, setError, clearErrors, getValues, formState } = form;
+  const pages = useFieldArray({ control: form.control, name: "pages" });
+  const values = useWatch({ control: form.control }) as IntakeFormValues;
+  const errors = formState.errors;
+
+  const isLast = step === steps.length - 1;
+  const stepTitle = steps[step].title;
+
+  function applyIssues(issues: z.core.$ZodIssue[]) {
+    for (const issue of issues) {
+      const [head, ...rest] = issue.path.map(String);
+      const field = (FIELD_ALIASES[head] ?? [head, ...rest].join(".")) as Path<IntakeFormValues>;
+      setError(field, { type: "validate", message: issue.message });
+    }
+  }
+
+  function validateStep(title: string): boolean {
+    clearErrors();
+    const v = getValues();
+    const draft = toDraft(v);
+    if (title === "Client") {
+      const r = clientSchema.safeParse(draft);
+      if (!r.success) return applyIssues(r.error.issues), false;
+    }
+    if (title === "Pages") {
+      const r = pagesSchema.safeParse(draft);
+      if (!r.success) return applyIssues(r.error.issues), false;
+    }
+    if (title === "Details") {
+      let okay = true;
+      if (v.budgetText.trim() !== "" && parseMajorToSubunits(v.budgetText) === null) {
+        setError("budgetText", { message: "Enter an amount like 25000 or 25000.50." });
+        okay = false;
+      }
+      const r = detailsSchema.safeParse(draft);
+      if (!r.success) {
+        applyIssues(r.error.issues);
+        okay = false;
+      }
+      return okay;
+    }
+    if (title === "Review" && mode !== "correct" && !v.confirmed) {
+      setError("confirmed", { message: "Please confirm you have checked the details." });
+      return false;
+    }
+    return true;
+  }
+
+  function goTo(next: number) {
+    setStep(next);
+    formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function next() {
+    if (validateStep(stepTitle)) goTo(step + 1);
+  }
+
+  function changeCategory(category: BusinessCategory) {
+    setValue("category", category, { shouldDirty: true });
+    clearErrors("category");
+    if (getValues("pageMode") === "default" || getValues("pages").length === 0) {
+      pages.replace(defaultPagesFor(category));
+    }
+  }
+
+  function setPageMode(modeValue: "default" | "custom") {
+    setValue("pageMode", modeValue, { shouldDirty: true });
+    const category = getValues("category");
+    if (modeValue === "default" && category) pages.replace(defaultPagesFor(category));
+  }
+
+  // ------------------------------------------------------------------ files
+  function addFiles(list: FileList | null) {
+    if (!list) return;
+    const added: PendingFile[] = [];
+    for (const file of Array.from(list)) {
+      const error = validateUploadMeta({ name: file.name, size: file.size, type: file.type });
+      if (error) {
+        toast.error(error);
+        continue;
+      }
+      const isFirstImage = assets.length + files.length + added.length === 0 && file.type.startsWith("image/");
+      added.push({
+        id: crypto.randomUUID(),
+        file,
+        kind: isFirstImage ? "logo" : file.type === "application/pdf" ? "other" : "reference_image",
+        status: "pending",
+      });
+    }
+    if (assets.length + files.length + added.length > 20) {
+      toast.error("A project can have at most 20 files.");
+      return;
+    }
+    setFiles((prev) => [...prev, ...added]);
+  }
+
+  async function uploadPending(id: string): Promise<boolean> {
+    const supabase = createClient();
+    let allOk = true;
+    for (const item of files) {
+      if (item.status === "done") continue;
+      setFiles((prev) => prev.map((f) => (f.id === item.id ? { ...f, status: "uploading", error: undefined } : f)));
+      const signed = await createUploadUrlAction(id, { name: item.file.name, size: item.file.size, type: item.file.type });
+      let error: string | undefined;
+      if (!signed.ok) {
+        error = signed.error;
+      } else {
+        const uploaded = await supabase.storage
+          .from(ASSET_BUCKET)
+          .uploadToSignedUrl(signed.data.path, signed.data.token, item.file, { contentType: item.file.type });
+        if (uploaded.error) {
+          error = "Upload failed. Check your connection and try again.";
+        } else {
+          const confirmed = await confirmUploadAction({
+            projectId: id,
+            path: signed.data.path,
+            kind: item.kind,
+            originalName: item.file.name,
+          });
+          if (!confirmed.ok) error = confirmed.error;
+          else {
+            const assetId = confirmed.data.assetId;
+            setAssets((prev) => [...prev, { id: assetId, kind: item.kind, originalName: item.file.name, sizeBytes: item.file.size }]);
+          }
+        }
+      }
+      if (error) allOk = false;
+      setFiles((prev) =>
+        prev.flatMap((f) => (f.id !== item.id ? [f] : error ? [{ ...f, status: "error" as const, error }] : [])),
+      );
+    }
+    return allOk;
+  }
+
+  async function removeExisting(assetId: string) {
+    const result = await removeAssetAction(assetId);
+    if (result.ok) {
+      setAssets((prev) => prev.filter((a) => a.id !== assetId));
+      toast.success("File removed");
+    } else toast.error(result.error);
+  }
+
+  // ------------------------------------------------------------- persisting
+  async function persistDraft(): Promise<string | null> {
+    const result = await saveDraftAction(projectId, toDraft(getValues()));
+    if (!result.ok) {
+      if (result.fieldErrors) {
+        for (const [key, message] of Object.entries(result.fieldErrors)) {
+          setError((FIELD_ALIASES[key] ?? key) as Path<IntakeFormValues>, { message });
+        }
+      }
+      toast.error(result.error);
+      return null;
+    }
+    setProjectId(result.data.projectId);
+    return result.data.projectId;
+  }
+
+  function saveDraft() {
+    if (!getValues("businessName").trim() || !getValues("category")) {
+      setError("businessName", { message: "Enter at least the business name and category to save a draft." });
+      goTo(0);
+      return;
+    }
+    startBusy(async () => {
+      setBusyLabel("Saving draft…");
+      const id = await persistDraft();
+      if (!id) return;
+      const uploadsOk = await uploadPending(id);
+      toast.success(uploadsOk ? "Draft saved" : "Draft saved, but some files failed to upload");
+      if (mode === "create") router.replace(`/projects/${id}/edit`);
+      else router.refresh();
+    });
+  }
+
+  function submitAll() {
+    for (const title of steps.map((s) => s.title)) {
+      if (!validateStep(title)) {
+        goTo(steps.findIndex((s) => s.title === title));
+        toast.error("Some details need attention before submitting.");
+        return;
+      }
+    }
+    if (mode === "correct") {
+      if (reason.trim().length < 3) {
+        toast.error("Explain why the requirements are being corrected.");
+        return;
+      }
+      startBusy(async () => {
+        setBusyLabel("Saving corrections…");
+        const result = await correctRequirementsAction(projectId!, toDraft(getValues()), reason);
+        if (!result.ok) return void toast.error(result.error);
+        toast.success(result.message ?? "Saved");
+        router.push(`/projects/${projectId}`);
+      });
+      return;
+    }
+    startBusy(async () => {
+      setBusyLabel("Saving…");
+      const id = await persistDraft();
+      if (!id) return;
+      setBusyLabel("Uploading files…");
+      const uploadsOk = await uploadPending(id);
+      if (!uploadsOk) {
+        toast.error("Some files could not be uploaded. Remove or retry them, then submit again. Your draft is saved.");
+        return;
+      }
+      setBusyLabel("Submitting…");
+      const result = await submitProjectAction(id);
+      if (!result.ok) return void toast.error(result.error);
+      toast.success("Request submitted to managers");
+      router.push(`/projects/${id}`);
+    });
+  }
+
+  const pageCount = values.pages.length;
+  const budgetPreview = useMemo(() => {
+    const parsed = values.budgetText.trim() ? parseMajorToSubunits(values.budgetText) : null;
+    return parsed ? formatMoney(parsed) : null;
+  }, [values.budgetText]);
+
+  return (
+    <div ref={formTopRef} className="grid gap-6 scroll-mt-20">
+      {/* Stepper */}
+      <div className="grid gap-3">
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-medium">
+            Step {step + 1} of {steps.length}: {steps[step].description}
+          </span>
+          <span className="text-muted-foreground">{Math.round(((step + 1) / steps.length) * 100)}%</span>
+        </div>
+        <Progress value={((step + 1) / steps.length) * 100} aria-label="Form progress" />
+        <ol className="hidden gap-2 sm:flex">
+          {steps.map((s, i) => (
+            <li key={s.title} className="flex-1">
+              <button
+                type="button"
+                onClick={() => (i < step ? goTo(i) : undefined)}
+                disabled={i > step}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                  i === step && "border-primary bg-primary/5 font-medium text-primary",
+                  i < step && "hover:bg-muted",
+                  i > step && "text-muted-foreground",
+                )}
+                aria-current={i === step ? "step" : undefined}
+              >
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-full border text-xs",
+                    i < step && "border-primary bg-primary text-primary-foreground",
+                  )}
+                >
+                  {i < step ? <Check className="size-3" /> : i + 1}
+                </span>
+                {s.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <Card>
+        <CardContent className="grid gap-6 pt-6">
+          {stepTitle === "Client" && (
+            <div className="grid gap-5">
+              <fieldset className="grid gap-2">
+                <legend className="mb-2 text-sm font-medium">
+                  Business category <span className="text-destructive">*</span>
+                </legend>
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-5" role="radiogroup" aria-invalid={!!errors.category}>
+                  {BUSINESS_CATEGORIES.map((c) => {
+                    const Icon = CATEGORY_ICONS[c];
+                    const selected = values.category === c;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => changeCategory(c)}
+                        className={cn(
+                          "flex flex-col items-center gap-2 rounded-xl border p-3 text-center text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                          selected ? "border-primary bg-primary/5 text-primary" : "hover:bg-muted",
+                        )}
+                      >
+                        <Icon className="size-5" />
+                        {CATEGORY_LABELS[c]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <FieldError message={errors.category?.message} />
+              </fieldset>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Business name" required error={errors.businessName?.message} htmlFor="businessName">
+                  <Input id="businessName" {...register("businessName")} placeholder="e.g. Iron Temple Gym" maxLength={160} />
+                </Field>
+                <Field label="Contact person's name" required error={errors.contactName?.message} htmlFor="contactName">
+                  <Input id="contactName" {...register("contactName")} autoComplete="off" maxLength={120} />
+                </Field>
+                <Field label="Phone number" required error={errors.phone?.message} htmlFor="phone" hint="Include the country code if outside India, e.g. +44 …">
+                  <Input id="phone" type="tel" inputMode="tel" {...register("phone")} placeholder="+91 98765 43210" maxLength={25} />
+                </Field>
+                <Field label="Email" error={errors.email?.message} htmlFor="email">
+                  <Input id="email" type="email" {...register("email")} placeholder="Optional" maxLength={254} />
+                </Field>
+                <Field label="City / location" error={errors.city?.message} htmlFor="city">
+                  <Input id="city" {...register("city")} placeholder="Optional" maxLength={120} />
+                </Field>
+                <Field label="Existing website or reference" error={errors.referenceUrl?.message} htmlFor="referenceUrl">
+                  <Input id="referenceUrl" type="url" {...register("referenceUrl")} placeholder="https://… (optional)" />
+                </Field>
+              </div>
+            </div>
+          )}
+
+          {stepTitle === "Pages" && (
+            <div className="grid gap-5">
+              {!values.category ? (
+                <p className="text-sm text-muted-foreground">Choose a business category on the first step to see recommended pages.</p>
+              ) : (
+                <>
+                  <fieldset className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+                    <legend className="sr-only">Page selection</legend>
+                    {(
+                      [
+                        ["default", "Use recommended pages", `The standard set for a ${CATEGORY_LABELS[values.category].toLowerCase()}.`],
+                        ["custom", "Customize pages", "Add, remove, rename or reorder pages."],
+                      ] as const
+                    ).map(([value, title, body]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={values.pageMode === value}
+                        onClick={() => setPageMode(value)}
+                        className={cn(
+                          "rounded-xl border p-4 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                          values.pageMode === value ? "border-primary bg-primary/5" : "hover:bg-muted",
+                        )}
+                      >
+                        <p className="font-medium">{title}</p>
+                        <p className="text-sm text-muted-foreground">{body}</p>
+                      </button>
+                    ))}
+                  </fieldset>
+
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium" aria-live="polite">
+                      {pageCount} {pageCount === 1 ? "page" : "pages"} selected
+                    </p>
+                    {values.pageMode === "custom" && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => values.category && pages.replace(defaultPagesFor(values.category))}>
+                        <RotateCcw />
+                        Restore defaults
+                      </Button>
+                    )}
+                  </div>
+
+                  <ol className="grid gap-2">
+                    {pages.fields.map((field, i) => (
+                      <li key={field.id} className="flex items-center gap-2">
+                        <span className="w-6 text-right text-sm text-muted-foreground tabular-nums">{i + 1}.</span>
+                        {values.pageMode === "custom" ? (
+                          <>
+                            <Input
+                              aria-label={`Page ${i + 1} name`}
+                              {...register(`pages.${i}.name`, { onChange: () => setValue(`pages.${i}.isDefault`, false) })}
+                              maxLength={80}
+                              aria-invalid={!!errors.pages?.[i]?.name}
+                            />
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label="Move up" disabled={i === 0} onClick={() => pages.move(i, i - 1)}>
+                              <ArrowUp />
+                            </Button>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label="Move down" disabled={i === pages.fields.length - 1} onClick={() => pages.move(i, i + 1)}>
+                              <ArrowDown />
+                            </Button>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${values.pages[i]?.name}`} onClick={() => pages.remove(i)}>
+                              <X />
+                            </Button>
+                          </>
+                        ) : (
+                          <span className="flex-1 rounded-lg border bg-muted/40 px-3 py-1.5 text-sm">{values.pages[i]?.name}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                  {pages.fields.some((_, i) => errors.pages?.[i]?.name) && <FieldError message="Every page needs a name (up to 80 characters)." />}
+                  <FieldError message={errors.pages?.message ?? errors.pages?.root?.message} />
+
+                  {values.pageMode === "custom" && (
+                    <AddPage
+                      disabled={pageCount >= MAX_PAGES}
+                      onAdd={(name) => pages.append({ name, isDefault: false })}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {stepTitle === "Details" && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Requested deadline" required error={errors.deadline?.message} htmlFor="deadline">
+                <Input id="deadline" type="date" min={todayIso()} {...register("deadline")} />
+              </Field>
+              <Field label="Priority" htmlFor="priority" error={errors.priority?.message}>
+                <NativeSelect id="priority" {...register("priority")}>
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {PRIORITY_LABELS[p]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field label="Package" htmlFor="packageName" error={errors.packageName?.message}>
+                <Input id="packageName" {...register("packageName")} placeholder="e.g. Standard, Premium (optional)" maxLength={120} />
+              </Field>
+              <Field
+                label="Budget estimate (₹)"
+                htmlFor="budgetText"
+                error={errors.budgetText?.message}
+                hint={budgetPreview ? `= ${budgetPreview}` : "Optional"}
+              >
+                <Input id="budgetText" inputMode="decimal" {...register("budgetText")} placeholder="25000" />
+              </Field>
+              <Field label="Reference links" htmlFor="referenceUrlsText" error={errors.referenceUrlsText?.message} hint="Websites the client likes. One https:// link per line, up to 10." className="md:col-span-2">
+                <Textarea id="referenceUrlsText" rows={3} {...register("referenceUrlsText")} placeholder={"https://example.com\nhttps://another-example.com"} />
+              </Field>
+              <Field label="Additional requirements" htmlFor="requirements" error={errors.requirements?.message} hint="Colours, features, content the client will provide, anything else the developer should know." className="md:col-span-2">
+                <Textarea id="requirements" rows={5} {...register("requirements")} maxLength={5000} />
+              </Field>
+            </div>
+          )}
+
+          {stepTitle === "Files" && (
+            <div className="grid gap-4">
+              <label
+                htmlFor="file-input"
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors hover:bg-muted/50"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  addFiles(e.dataTransfer.files);
+                }}
+              >
+                <ImagePlus className="size-6 text-muted-foreground" />
+                <span className="font-medium">Add logo, photos or reference files</span>
+                <span className="text-sm text-muted-foreground">PNG, JPG, WebP, GIF or PDF · up to 10 MB each · max 20 files</span>
+                <input
+                  id="file-input"
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+                  className="sr-only"
+                  onChange={(e) => {
+                    addFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              {assets.length + files.length === 0 ? (
+                <p className="text-center text-sm text-muted-foreground">No files yet. You can also add them later from the project page.</p>
+              ) : (
+                <ul className="divide-y rounded-xl border">
+                  {assets.map((a) => (
+                    <li key={a.id} className="flex items-center gap-3 p-3">
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm">{a.originalName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {ASSET_KIND_LABELS[a.kind]} · {formatBytes(a.sizeBytes)} · uploaded
+                        </p>
+                      </div>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${a.originalName}`} onClick={() => removeExisting(a.id)}>
+                        <Trash2 />
+                      </Button>
+                    </li>
+                  ))}
+                  {files.map((f) => (
+                    <li key={f.id} className="flex flex-wrap items-center gap-3 p-3">
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm">{f.file.name}</p>
+                        <p className={cn("text-xs", f.status === "error" ? "text-destructive" : "text-muted-foreground")}>
+                          {formatBytes(f.file.size)} · {f.status === "error" ? f.error : f.status === "uploading" ? "Uploading…" : "Will upload when you save"}
+                        </p>
+                      </div>
+                      <NativeSelect
+                        aria-label={`Type of ${f.file.name}`}
+                        className="w-44"
+                        value={f.kind}
+                        onChange={(e) =>
+                          setFiles((prev) => prev.map((x) => (x.id === f.id ? { ...x, kind: e.target.value as AssetKind } : x)))
+                        }
+                      >
+                        {ASSET_KINDS.map((k) => (
+                          <option key={k} value={k}>
+                            {ASSET_KIND_LABELS[k]}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${f.file.name}`}
+                        disabled={f.status === "uploading"}
+                        onClick={() => setFiles((prev) => prev.filter((x) => x.id !== f.id))}
+                      >
+                        <X />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {stepTitle === "Review" && (
+            <div className="grid gap-6">
+              <ReviewSection title="Client" onEdit={() => goTo(0)}>
+                <ReviewItem label="Business">{values.businessName}</ReviewItem>
+                <ReviewItem label="Category">{values.category ? CATEGORY_LABELS[values.category] : "—"}</ReviewItem>
+                <ReviewItem label="Contact">{values.contactName}</ReviewItem>
+                <ReviewItem label="Phone">{values.phone}</ReviewItem>
+                <ReviewItem label="Email">{values.email || "—"}</ReviewItem>
+                <ReviewItem label="City">{values.city || "—"}</ReviewItem>
+                <ReviewItem label="Existing website">{values.referenceUrl || "—"}</ReviewItem>
+              </ReviewSection>
+              <ReviewSection title={`Pages (${pageCount})`} onEdit={() => goTo(1)}>
+                <p className="text-sm sm:col-span-2">{values.pages.map((p) => p.name).join(" · ") || "—"}</p>
+              </ReviewSection>
+              <ReviewSection title="Details" onEdit={() => goTo(2)}>
+                <ReviewItem label="Deadline">{formatDate(values.deadline)}</ReviewItem>
+                <ReviewItem label="Priority">{PRIORITY_LABELS[values.priority]}</ReviewItem>
+                <ReviewItem label="Package">{values.packageName || "—"}</ReviewItem>
+                <ReviewItem label="Budget">{budgetPreview ?? "—"}</ReviewItem>
+                <ReviewItem label="Reference links">{values.referenceUrlsText.trim() ? values.referenceUrlsText.split(/\r?\n/).filter(Boolean).length : "None"}</ReviewItem>
+                <ReviewItem label="Notes">{values.requirements ? `${values.requirements.slice(0, 120)}${values.requirements.length > 120 ? "…" : ""}` : "—"}</ReviewItem>
+              </ReviewSection>
+              {mode !== "correct" && (
+                <ReviewSection title="Files" onEdit={() => goTo(3)}>
+                  <p className="text-sm sm:col-span-2">
+                    {assets.length} uploaded{files.length ? `, ${files.length} waiting to upload` : ""}
+                  </p>
+                </ReviewSection>
+              )}
+
+              {mode === "correct" ? (
+                <Field label="Reason for this correction" required htmlFor="reason" hint="Shown to the sales agent and developer in the project history.">
+                  <Textarea id="reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
+                </Field>
+              ) : (
+                <div className="grid gap-1">
+                  <label className="flex items-start gap-3 rounded-xl border p-4">
+                    <Checkbox
+                      checked={values.confirmed}
+                      onCheckedChange={(v) => {
+                        setValue("confirmed", v === true, { shouldDirty: true });
+                        clearErrors("confirmed");
+                      }}
+                      aria-invalid={!!errors.confirmed}
+                      className="mt-0.5"
+                    />
+                    <span className="text-sm">
+                      I have checked the client name, phone number, category, pages and deadline with the client, and they are correct.
+                    </span>
+                  </label>
+                  <FieldError message={errors.confirmed?.message} />
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Navigation */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+        {step > 0 && (
+          <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={busy}>
+            Back
+          </Button>
+        )}
+        {mode !== "correct" && (
+          <Button type="button" variant="ghost" onClick={saveDraft} disabled={busy}>
+            Save draft
+          </Button>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {busy && (
+            <span className="flex items-center gap-1 text-sm text-muted-foreground" aria-live="polite">
+              <Loader2 className="size-4 animate-spin" />
+              {busyLabel}
+            </span>
+          )}
+          {isLast ? (
+            <Button type="button" onClick={submitAll} disabled={busy} size="lg">
+              {mode === "correct" ? "Save corrections" : "Submit to managers"}
+            </Button>
+          ) : (
+            <Button type="button" onClick={next} disabled={busy} size="lg">
+              Continue
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  htmlFor,
+  required,
+  error,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  required?: boolean;
+  error?: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("grid gap-1.5", className)}>
+      <Label htmlFor={htmlFor}>
+        {label}
+        {required && <span className="text-destructive">*</span>}
+      </Label>
+      {children}
+      {error ? <FieldError message={error} /> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  );
+}
+
+function AddPage({ onAdd, disabled }: { onAdd: (name: string) => void; disabled: boolean }) {
+  const [name, setName] = useState("");
+  function add() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    onAdd(trimmed.slice(0, 80));
+    setName("");
+  }
+  return (
+    <div className="flex gap-2">
+      <Input
+        aria-label="New page name"
+        placeholder={disabled ? "Page limit reached" : "Add a page, e.g. FAQ"}
+        value={name}
+        disabled={disabled}
+        maxLength={80}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            add();
+          }
+        }}
+      />
+      <Button type="button" variant="outline" onClick={add} disabled={disabled || !name.trim()}>
+        <Plus />
+        Add page
+      </Button>
+    </div>
+  );
+}
+
+function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="font-medium">{title}</h3>
+        <Button type="button" variant="link" size="sm" onClick={onEdit}>
+          Edit
+        </Button>
+      </div>
+      <dl className="grid gap-2 sm:grid-cols-2">{children}</dl>
+    </section>
+  );
+}
+
+function ReviewItem({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm break-words">{children}</dd>
+    </div>
+  );
+}

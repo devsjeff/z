@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { availableTransitions, isTransitionAllowed, statusProgressIndex } from "@/lib/domain/project-status";
+import { can, CAPABILITIES, ROLES } from "@/lib/domain/roles";
+import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
+import { isSafeHttpsUrl, safeRedirectPath } from "@/lib/domain/urls";
+import { navFor } from "@/components/app-shell/nav-items";
+
+describe("project transitions", () => {
+  it("lets only the right people move work forward", () => {
+    expect(isTransitionAllowed("assigned", "in_progress", "developer_assignee")).toBe(true);
+    expect(isTransitionAllowed("internal_review", "ready_for_delivery", "developer_assignee")).toBe(false);
+    expect(isTransitionAllowed("internal_review", "ready_for_delivery", "manager")).toBe(true);
+    expect(isTransitionAllowed("submitted", "awaiting_assignment", "sales_owner")).toBe(false);
+    expect(isTransitionAllowed("draft", "submitted", "sales_owner")).toBe(true);
+    expect(isTransitionAllowed("completed", "in_progress", "founder")).toBe(false);
+    expect(isTransitionAllowed("cancelled", "submitted", "founder")).toBe(false);
+  });
+
+  it("blocks review without a link and delivery without a live URL", () => {
+    const review = availableTransitions({ status: "in_progress", statusBeforeHold: null, previewUrl: null, liveUrl: null }, "developer_assignee");
+    expect(review.find((t) => t.to === "internal_review")?.blockedReason).toMatch(/preview or live/);
+    const deliver = availableTransitions({ status: "ready_for_delivery", statusBeforeHold: null, previewUrl: "https://a.example.com", liveUrl: null }, "manager");
+    expect(deliver.find((t) => t.to === "delivered")?.blockedReason).toMatch(/live URL/);
+  });
+
+  it("only offers resume to the stage before the hold", () => {
+    const t = availableTransitions({ status: "on_hold", statusBeforeHold: "in_progress", previewUrl: null, liveUrl: null }, "manager");
+    expect(t.filter((x) => x.label === "Resume").map((x) => x.to)).toEqual(["in_progress"]);
+  });
+
+  it("offers nothing to people without a relationship to the project", () => {
+    expect(availableTransitions({ status: "submitted", statusBeforeHold: null, previewUrl: null, liveUrl: null }, null)).toEqual([]);
+  });
+
+  it("requires notes for revisions, holds and cancellations", () => {
+    const t = availableTransitions({ status: "internal_review", statusBeforeHold: null, previewUrl: "https://a.example.com", liveUrl: null }, "manager");
+    expect(t.find((x) => x.to === "revision_requested")?.requiresNote).toBe(true);
+    expect(t.find((x) => x.to === "on_hold")?.requiresNote).toBe(true);
+    expect(t.find((x) => x.to === "cancelled")?.requiresNote).toBe(true);
+    expect(t.find((x) => x.to === "ready_for_delivery")?.requiresNote).toBe(false);
+  });
+
+  it("maps revisions onto the in-progress step of the progress bar", () => {
+    expect(statusProgressIndex("revision_requested")).toBe(statusProgressIndex("in_progress"));
+  });
+});
+
+describe("role capabilities", () => {
+  it("reserves financial approvals and staff management for the founder", () => {
+    for (const cap of ["payment.approve", "refund.approve", "staff.manage", "audit.view"] as const) {
+      expect(ROLES.filter((r) => can(r, cap))).toEqual(["founder"]);
+    }
+  });
+
+  it("never lets developers or sales request payments or refunds", () => {
+    for (const role of ["developer", "sales"] as const) {
+      expect(can(role, "payment.request")).toBe(false);
+      expect(can(role, "refund.request")).toBe(false);
+      expect(can(role, "ledger.view")).toBe(false);
+    }
+  });
+
+  it("treats missing roles as no access", () => {
+    expect(can(null, "project.create")).toBe(false);
+    expect(Object.keys(CAPABILITIES).length).toBeGreaterThan(10);
+  });
+
+  it("shows navigation that matches capabilities", () => {
+    expect(navFor("sales").map((n) => n.href)).not.toContain("/payments");
+    expect(navFor("developer").map((n) => n.href)).not.toContain("/projects/new");
+    expect(navFor("manager").map((n) => n.href)).not.toContain("/team");
+    expect(navFor("founder").map((n) => n.href)).toEqual(expect.arrayContaining(["/team", "/audit", "/refunds"]));
+  });
+});
+
+describe("money", () => {
+  it("parses rupees to paise without floating point errors", () => {
+    expect(parseMajorToSubunits("12,500.50")).toBe(1250050);
+    expect(parseMajorToSubunits("0.1")).toBe(10);
+    expect(parseMajorToSubunits("19.99")).toBe(1999);
+    expect(parseMajorToSubunits("₹ 1000")).toBe(100000);
+  });
+
+  it("rejects zero, negatives, too many decimals and nonsense", () => {
+    for (const bad of ["0", "-5", "1.234", "abc", "", "1e5", "99999999999"]) expect(parseMajorToSubunits(bad)).toBeNull();
+  });
+
+  it("formats subunits", () => {
+    expect(subunitsToMajorString(1250050)).toBe("12500.50");
+    expect(formatMoney(1250050)).toContain("12,500.50");
+    expect(formatMoney(null)).toBe("—");
+  });
+});
+
+describe("URL safety", () => {
+  it("accepts only https links to real hostnames", () => {
+    expect(isSafeHttpsUrl("https://client-site.com/page?a=1")).toBe(true);
+    for (const bad of ["http://site.com", "javascript:alert(1)", "https://localhost", "https://user:pass@site.com", "data:text/html,x", "https://10.0.0.1", "ftp://x.com"]) {
+      expect(isSafeHttpsUrl(bad), bad).toBe(false);
+    }
+  });
+
+  it("prevents open redirects", () => {
+    expect(safeRedirectPath("/projects/1")).toBe("/projects/1");
+    expect(safeRedirectPath("//evil.com")).toBe("/dashboard");
+    expect(safeRedirectPath("https://evil.com")).toBe("/dashboard");
+    expect(safeRedirectPath("/\\evil.com")).toBe("/dashboard");
+    expect(safeRedirectPath(null)).toBe("/dashboard");
+  });
+});

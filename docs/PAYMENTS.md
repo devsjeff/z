@@ -1,0 +1,71 @@
+# Payments with Razorpay
+
+> Never use real payments during development. Start with **simulated** mode, then Razorpay **test** mode, and switch to **live** keys only in production after the checklist below.
+
+## Modes
+
+| `PAYMENTS_MODE` | Keys | What happens |
+|---|---|---|
+| `simulated` (default) | none | Links point to `/pay/simulated/<id>`; everything is labelled "SIMULATED — no real money". Staff can simulate *paid* or *failed* (disabled in production builds). Refunds are simulated. |
+| `razorpay` + `rzp_test_…` keys | test | Real Razorpay test API; use Razorpay test cards and UPI ids. Badges show "Razorpay test mode". |
+| `razorpay` + `rzp_live_…` keys | live | Real money. |
+
+## How a payment flows
+
+1. A manager (or the founder) clicks **Request payment** on a project → status *Awaiting founder approval*.
+2. The founder approves → the server creates a Razorpay Payment Link (`accept_partial: false`, `reference_id` = our `PAY-…` reference, `notes.payment_ref`). Status becomes *Link sent*. Optional: Razorpay sends the link by SMS/email.
+3. Staff copy the link from the payment page and share it with the client.
+4. The client pays. Razorpay sends a webhook. The server:
+   - verifies `X-Razorpay-Signature` = HMAC-SHA256(raw body, webhook secret) with a constant-time comparison,
+   - records the event by `X-Razorpay-Event-Id` (a unique constraint makes duplicates no-ops),
+   - checks the amount and currency against the stored request before marking it *Paid*.
+5. If the client returns through the callback URL, the redirect signature is verified **against the link id and reference stored in our database**, and the status is then fetched from Razorpay's API. The redirect alone never marks anything paid.
+6. **Check status with Razorpay** on the payment page does the same server-to-server reconciliation at any time.
+
+## Event → status mapping
+
+| Razorpay event | Effect |
+|---|---|
+| `payment_link.paid`, `payment.captured`, `order.paid` | → **paid**, only if amount and currency match; otherwise an urgent *Payment amount/currency mismatch* issue and no status change |
+| `payment.authorized` | created/failed → authorized |
+| `payment.failed` | created/authorized → failed and a *Customer payment attempt failed* issue. Not final: the customer can retry, and a later paid event still wins. |
+| `payment_link.partially_paid` | → partially_paid and an issue (partial payments are disabled, so this is unexpected) |
+| `payment_link.expired` / `.cancelled` | → expired / cancelled (only if not paid) |
+| `refund.created` / `.processed` / `.failed` | Refund request → processing / processed / failed. Payment totals are recalculated from confirmed refunds → refund_pending / partially_refunded / refunded. Refunds not requested through the portal are recorded and raise an issue. |
+| `payment.dispute.*` | → disputed and an urgent issue; won/closed → back to paid |
+
+Statuses never move backwards: a late `payment.failed` after `paid` changes nothing. Unknown event types are acknowledged and ignored.
+
+## Refunds
+
+1. A manager or the founder clicks **Request refund**, giving an amount (up to the refundable balance) and a reason. Only one open request per payment is allowed (database unique index).
+2. Only the founder can approve. Approval immediately calls `POST /v1/payments/{id}/refund` with `receipt` = our `RFD-…` reference.
+3. The database moves the request `approved → processing` atomically before the API call, so a double click cannot submit twice.
+4. The refund counts as *Refunded* only after `refund.processed`, or after Razorpay's API response says `processed`. API errors mark it *failed* and open an issue.
+
+## Setting up Razorpay test mode
+
+1. Create a Razorpay account and switch the Dashboard to **Test Mode**.
+2. **Account & Settings → API Keys → Generate Test Key**. Put the id in `RAZORPAY_KEY_ID` and the secret in `RAZORPAY_KEY_SECRET`. Set `PAYMENTS_MODE=razorpay`.
+3. Webhooks need a public HTTPS URL. Deploy to a Vercel *preview* environment, or use a tunnel such as `ngrok http 3000` locally.
+4. **Account & Settings → Webhooks → Add New Webhook**:
+   - URL: `https://YOUR-DOMAIN/api/webhooks/razorpay`
+   - Secret: a long random string. Put the same value in `RAZORPAY_WEBHOOK_SECRET`.
+   - Events: `payment_link.paid`, `payment_link.partially_paid`, `payment_link.expired`, `payment_link.cancelled`, `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed`
+5. Restart the app. **Settings → Integration status** (founder) should show the keys and webhook secret as configured.
+6. Test: request a ₹1 payment, approve it, open the link, and pay with a Razorpay test card. Confirm that the payment page shows *Paid* and that the event log lists `payment_link.paid`. Then test a refund.
+7. Send a webhook with a wrong signature (for example with `curl`). The endpoint must answer `400 Invalid signature`. The Playwright smoke test checks this.
+
+## Going live
+
+Only after test mode works end to end:
+
+1. Complete Razorpay KYC and activation.
+2. Generate **live** keys and create a **separate live webhook** with a new secret.
+3. Set the live values in the **Production** environment variables only. Preview and development environments keep test keys.
+4. Make a small real payment and refund it to confirm the round trip.
+5. Never commit keys. Rotate them immediately if they leak (Razorpay Dashboard → API Keys → Regenerate).
+
+## What is never stored
+
+Card numbers, CVV, UPI PINs, VPAs, customer phone or email from the payment payload, raw webhook bodies, and API secrets. `payment_webhook_events.summary` holds only ids, statuses, amounts, method and a trimmed error description.

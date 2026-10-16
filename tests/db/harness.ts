@@ -1,0 +1,164 @@
+/**
+ * In-process PostgreSQL (PGlite) loaded with the real Supabase migrations.
+ * A small stub reproduces the parts of Supabase the migrations depend on:
+ * the anon/authenticated/service_role roles, auth.users + auth.uid(),
+ * the storage schema, and Supabase's default grants on the public schema.
+ * Queries can be run as a specific signed-in user so RLS is exercised for real.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import type { Role } from "@/lib/domain/roles";
+
+const SUPABASE_STUB = `
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin bypassrls;
+grant usage on schema public to anon, authenticated, service_role;
+
+create schema auth;
+create table auth.users (id uuid primary key, email text not null);
+create function auth.uid() returns uuid language sql stable as $$
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid
+$$;
+grant usage on schema auth to anon, authenticated, service_role;
+
+create schema storage;
+create table storage.buckets (
+  id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[]
+);
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id),
+  name text not null, owner uuid, created_at timestamptz default now()
+);
+alter table storage.objects enable row level security;
+grant usage on schema storage to authenticated, service_role;
+grant select, insert, update, delete on storage.objects to authenticated;
+grant all on storage.objects, storage.buckets to service_role;
+
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+`;
+
+export const MIGRATIONS_DIR = path.resolve(__dirname, "../../supabase/migrations");
+
+export type Actor = string | "service";
+
+export class TestDb {
+  constructor(public readonly db: PGlite) {}
+
+  /** Run fn with the session switched to the given user (or the service role). */
+  async as<T>(actor: Actor, fn: () => Promise<T>): Promise<T> {
+    if (actor === "service") {
+      await this.db.exec("set role service_role");
+    } else {
+      await this.db.query("select set_config('request.jwt.claims', $1, false)", [
+        JSON.stringify({ sub: actor, role: "authenticated" }),
+      ]);
+      await this.db.exec("set role authenticated");
+    }
+    try {
+      return await fn();
+    } finally {
+      await this.db.exec("reset role");
+      await this.db.query("select set_config('request.jwt.claims', '', false)");
+    }
+  }
+
+  async query<T = Record<string, unknown>>(actor: Actor, sql: string, params: unknown[] = []): Promise<T[]> {
+    return this.as(actor, async () => (await this.db.query<T>(sql, params)).rows);
+  }
+
+  /** Call a public function with named arguments, e.g. rpc(uid, "submit_project", { p_project_id }). */
+  async rpc<T = unknown>(actor: Actor, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+    const keys = Object.keys(args);
+    const params = keys.map((k) => {
+      const v = args[k];
+      return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
+    });
+    const argSql = keys.map((k, i) => `${k} => $${i + 1}`).join(", ");
+    const rows = await this.query<{ result: T }>(actor, `select public.${fn}(${argSql}) as result`, params);
+    return rows[0]?.result as T;
+  }
+
+  /** Superuser query (bypasses RLS) for test setup and inspection. */
+  async admin<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+    return (await this.db.query<T>(sql, params)).rows;
+  }
+
+  async createStaff(role: Role, name = `${role} ${Math.random().toString(36).slice(2, 7)}`, active = true) {
+    const id = crypto.randomUUID();
+    const email = `${id.slice(0, 8)}@example.test`;
+    await this.admin("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+    await this.admin(
+      "insert into public.profiles (id, email, full_name, role, is_active) values ($1, $2, $3, $4, $5)",
+      [id, email, name, role, active],
+    );
+    return id;
+  }
+}
+
+export async function createTestDb(): Promise<TestDb> {
+  const db = new PGlite();
+  await db.exec(SUPABASE_STUB);
+  const files = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  for (const file of files) {
+    try {
+      await db.exec(readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
+    } catch (error) {
+      throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
+    }
+  }
+  return new TestDb(db);
+}
+
+/** Valid intake payload for save_project_draft. */
+export function intakePayload(overrides: { client?: object; project?: object; pages?: object[] } = {}) {
+  const deadline = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
+  return {
+    p_client: {
+      contact_name: "Asha Rao",
+      phone: "+91 98765 43210",
+      email: "asha@example.com",
+      business_name: "Iron Temple Gym",
+      category: "gym_fitness",
+      city: "Pune",
+      reference_url: "",
+      ...overrides.client,
+    },
+    p_project: {
+      deadline,
+      priority: "normal",
+      package_name: "Standard",
+      budget_estimate: 2500000,
+      reference_urls: ["https://example.com/inspiration"],
+      requirements: "Bright, energetic design.",
+      page_mode: "default",
+      confirmed: true,
+      ...overrides.project,
+    },
+    p_pages: overrides.pages ?? [
+      { name: "Home", is_default: true },
+      { name: "About", is_default: true },
+      { name: "Contact", is_default: true },
+    ],
+  };
+}
+
+/** Expect a promise to reject with a message matching the pattern. */
+export async function expectDbError(promise: Promise<unknown>, pattern: RegExp) {
+  try {
+    await promise;
+  } catch (error) {
+    const message = (error as Error).message;
+    if (!pattern.test(message)) {
+      throw new Error(`Expected error matching ${pattern}, got: ${message}`);
+    }
+    return;
+  }
+  throw new Error(`Expected error matching ${pattern}, but the call succeeded`);
+}

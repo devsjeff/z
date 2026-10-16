@@ -4,7 +4,7 @@ test.describe("public ZEP website (no Supabase required)", () => {
   test("home page shows services, designs, FAQ and the quote form", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("more customers");
-    await expect(page.getByRole("heading", { name: "Everything your business needs online" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Everything you need to grow digitally" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Tell us about your business" })).toBeVisible();
     await expect(page.getByLabel("Full name")).toBeVisible();
     await expect(page.getByLabel("Phone / WhatsApp number")).toBeVisible();
@@ -43,5 +43,14 @@ test.describe("public ZEP website (no Supabase required)", () => {
     await page.goto("/support-centre");
     await expect(page.getByRole("heading", { name: "We are here to help" })).toBeVisible();
     await expect(page.getByRole("link", { name: /raise a support request/i })).toHaveAttribute("href", /\/login/);
+  });
+
+  test("every public page opens without a login", async ({ page }) => {
+    for (const path of ["/about", "/services", "/work", "/contact", "/privacy", "/terms", "/refund-policy", "/services-overview"]) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+      await expect(page, path).not.toHaveURL(/\/login/);
+      await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+    }
   });
 });

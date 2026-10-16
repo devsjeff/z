@@ -23,7 +23,7 @@ export default function ServicesOverviewPage() {
           <div className="flex items-center gap-3">
             <ZepMark className="size-14" />
             <div>
-              <p className="text-2xl font-black">{COMPANY.name}</p>
+              <h1 className="text-2xl font-black">{COMPANY.name}</h1>
               <p className="text-sm text-[#c6f432]">{COMPANY.tagline}</p>
             </div>
           </div>

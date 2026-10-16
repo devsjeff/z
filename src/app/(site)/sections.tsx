@@ -476,7 +476,7 @@ export function SupportSection() {
           </div>
         </div>
         <div className="grid gap-3 rounded-3xl border border-white/10 bg-[#1c1331] p-6">
-          <p className="text-lg font-bold">Need help? Choose what's easiest.</p>
+          <p className="text-lg font-bold">Need help? Choose what&apos;s easiest.</p>
           {SUPPORT_OPTIONS.map(({ title, text, icon: Icon }) => (
             <div key={title} className="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
               <Icon className="mt-0.5 size-5 shrink-0 text-primary" />

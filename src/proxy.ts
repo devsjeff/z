@@ -2,7 +2,32 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Paths that work without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/", "/pay/", "/api/", "/forbidden", "/demo/", "/designs", "/support-centre"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/forgot-password",
+  "/auth/",
+  "/pay/",
+  "/api/",
+  "/forbidden",
+  "/demo/",
+  // Public ZEP website
+  "/designs",
+  "/support-centre",
+  "/about",
+  "/services",
+  "/services-overview",
+  "/work",
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/refund-policy",
+  // Metadata routes
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.webmanifest",
+  "/opengraph-image",
+  "/apple-icon",
+];
 
 function isPublic(pathname: string) {
   return pathname === "/" || PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

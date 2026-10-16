@@ -73,7 +73,6 @@ import {
   PRIORITIES,
   PRIORITY_LABELS,
   type IntakeDraft,
-  type Priority,
 } from "@/lib/validation/intake";
 import { formatBytes, formatDate, todayIso } from "@/lib/format";
 import {

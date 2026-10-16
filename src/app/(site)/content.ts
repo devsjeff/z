@@ -32,7 +32,6 @@ import {
   Sparkles,
   Target,
   Timer,
-  Users,
   Wallet,
 } from "lucide-react";
 import type { LeadService } from "@/lib/domain/leads";

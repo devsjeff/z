@@ -20,6 +20,7 @@ export interface ProfileRow {
   is_active: boolean;
   created_at: string;
   last_invited_at: string | null;
+  invite_revoked_at?: string | null;
   deactivated_at: string | null;
 }
 

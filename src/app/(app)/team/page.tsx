@@ -4,6 +4,15 @@ import { ShieldCheck } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getDeveloperWorkload } from "@/lib/queries/projects";
+import { getAuthAccountInfo } from "@/lib/queries/account-invitations";
+import {
+  INVITATION_STATUS_LABELS,
+  INVITATION_STATUS_TONE,
+  invitationActions,
+  invitationStatus,
+  inviteLinkTtlSeconds,
+  type InvitationStatus,
+} from "@/lib/domain/invitations";
 import { can, canManageRole, manageableRoles, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type Role } from "@/lib/domain/roles";
 import { formatDate } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,6 +25,8 @@ import {
   ChangeEmailDialog,
   ClientProjectsDialog,
   EditAccountDialog,
+  ResendInvitationButton,
+  RevokeInvitationButton,
   SendAccessLinkButton,
   SetPasswordDialog,
   ViewAsButton,
@@ -35,11 +46,12 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const user = await requireCapability("accounts.manage");
   const roleFilter = readParam((await searchParams).role);
   const supabase = await createClient();
-  const [{ data }, workload, access, projects] = await Promise.all([
+  const [{ data }, workload, access, projects, authInfo] = await Promise.all([
     supabase.from("profiles").select("*").order("is_active", { ascending: false }).order("full_name"),
     getDeveloperWorkload(),
     supabase.from("client_project_access").select("user_id, project_id"),
     supabase.from("projects").select("id, reference, title, status").not("submitted_at", "is", null).neq("status", "cancelled").order("updated_at", { ascending: false }).limit(300),
+    getAuthAccountInfo(),
   ]);
   const people = (data ?? []) as (ProfileRow & { referral_code?: string | null })[];
   const load = new Map<string, number>();
@@ -55,9 +67,29 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   }
   const clientsSupported = !access.error;
   const allowed = manageableRoles(user.role).filter((r) => r !== "client" || clientsSupported);
+  const ttl = inviteLinkTtlSeconds(process.env.AUTH_EMAIL_LINK_TTL_SECONDS);
+  const statusOf = new Map<string, InvitationStatus | null>();
+  for (const p of people) {
+    const info = authInfo ? (authInfo.get(p.id) ?? { lastSignInAt: null, passwordSet: false }) : undefined;
+    statusOf.set(
+      p.id,
+      invitationStatus(
+        { isActive: p.is_active, lastInvitedAt: p.last_invited_at, inviteRevokedAt: p.invite_revoked_at, lastSignInAt: info?.lastSignInAt, passwordSet: info?.passwordSet },
+        { ttlSeconds: ttl },
+      ),
+    );
+  }
+  const awaiting = (id: string) => ["pending", "expired"].includes(statusOf.get(id) ?? "");
   const active = people.filter((p) => p.is_active);
+  const pendingCount = active.filter((p) => awaiting(p.id)).length;
   const visible = people.filter((p) =>
-    roleFilter === "inactive" ? !p.is_active : roleFilter && (ROLES as readonly string[]).includes(roleFilter) ? p.role === roleFilter : true,
+    roleFilter === "inactive"
+      ? !p.is_active
+      : roleFilter === "invited"
+        ? p.is_active && awaiting(p.id)
+        : roleFilter && (ROLES as readonly string[]).includes(roleFilter)
+          ? p.role === roleFilter
+          : true,
   );
   const isFounder = user.role === "founder";
   const viewing = Boolean(user.viewedBy);
@@ -87,7 +119,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
       </div>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter accounts">
-        {[["", "Everyone"], ...ROLES.map((r) => [r, r === "sales" ? "Sales agents" : `${ROLE_LABELS[r]}s`]), ["inactive", "Deactivated"]].map(([value, label]) => (
+        {[["", "Everyone"], ...ROLES.map((r) => [r, r === "sales" ? "Sales agents" : `${ROLE_LABELS[r]}s`]), ["invited", `Pending invites (${pendingCount})`], ["inactive", "Deactivated"]].map(([value, label]) => (
           <Link
             key={value || "all"}
             href={value ? `/team?role=${value}` : "/team"}
@@ -100,6 +132,10 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
           </Link>
         ))}
       </div>
+
+      {!authInfo && (
+        <p className="text-xs text-muted-foreground">Invitation status is unavailable right now (Supabase Auth could not be read). Accounts and actions still work.</p>
+      )}
 
       <div className="overflow-hidden rounded-2xl border bg-card">
         <Table>
@@ -117,6 +153,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
             {visible.map((s) => {
               const manageable = canManageRole(user.role, s.role) && !viewing;
               const isSelf = s.id === user.id;
+              const status = statusOf.get(s.id) ?? null;
+              const onboarding = invitationActions({ actorRole: user.role, targetRole: s.role, isSelf, isActive: s.is_active, status, readOnly: viewing });
+              const lastSignIn = authInfo?.get(s.id)?.lastSignInAt;
               return (
                 <TableRow key={s.id} className={s.is_active ? undefined : "opacity-60"}>
                   <TableCell>
@@ -133,7 +172,24 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                     <ToneBadge tone={ROLE_TONE[s.role]}>{ROLE_LABELS[s.role]}</ToneBadge>
                   </TableCell>
                   <TableCell>
-                    {s.is_active ? <ToneBadge tone="success">Active</ToneBadge> : <ToneBadge tone="muted">Deactivated {formatDate(s.deactivated_at)}</ToneBadge>}
+                    <div className="flex flex-col items-start gap-1">
+                      {status === "revoked" ? (
+                        <ToneBadge tone={INVITATION_STATUS_TONE.revoked}>
+                          {INVITATION_STATUS_LABELS.revoked} {formatDate(s.invite_revoked_at)}
+                        </ToneBadge>
+                      ) : (
+                        <>
+                          {s.is_active ? <ToneBadge tone="success">Active</ToneBadge> : <ToneBadge tone="muted">Deactivated {formatDate(s.deactivated_at)}</ToneBadge>}
+                          {status && (
+                            <ToneBadge tone={INVITATION_STATUS_TONE[status]}>
+                              {INVITATION_STATUS_LABELS[status]}
+                              {status !== "accepted" && s.last_invited_at ? ` · sent ${formatDate(s.last_invited_at)}` : ""}
+                            </ToneBadge>
+                          )}
+                          {status === "accepted" && lastSignIn && <span className="text-xs text-muted-foreground">Last sign-in {formatDate(lastSignIn)}</span>}
+                        </>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="hidden text-sm tabular-nums md:table-cell">
                     {s.role === "developer" ? `${load.get(s.id) ?? 0} active project(s)` : s.role === "client" ? `${accessByUser.get(s.id)?.length ?? 0} project(s)` : "—"}
@@ -153,7 +209,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                           <ChangeEmailDialog userId={s.id} currentEmail={s.email} />
                         </>
                       )}
-                      {manageable && s.is_active && !isSelf && <SendAccessLinkButton userId={s.id} email={s.email} />}
+                      {onboarding.resend && <ResendInvitationButton userId={s.id} email={s.email} expired={status === "expired"} />}
+                      {onboarding.revoke && <RevokeInvitationButton userId={s.id} name={s.full_name} email={s.email} />}
+                      {onboarding.accessLink && <SendAccessLinkButton userId={s.id} email={s.email} />}
                       {manageable && (
                         <EditAccountDialog
                           userId={s.id}

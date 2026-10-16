@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, FolderKey, KeyRound, Mail, MailCheck, Pencil, RefreshCw, ScanEye, Trash2, UserPlus } from "lucide-react";
+import { Ban, Eye, EyeOff, FolderKey, KeyRound, Mail, MailCheck, Pencil, RefreshCw, ScanEye, Send, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,9 @@ import {
   changeEmailAction,
   createAccountAction,
   grantClientAccessAction,
+  resendInvitationAction,
   revokeClientAccessAction,
+  revokeInvitationAction,
   sendAccessLinkAction,
   setPasswordAction,
   startViewAsAction,
@@ -61,7 +63,7 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(allowedRoles.includes("sales") ? "sales" : allowedRoles[0]);
   const [phone, setPhone] = useState("");
-  const [mode, setMode] = useState<"password" | "invite">("password");
+  const [mode, setMode] = useState<"password" | "invite">("invite");
   const [password, setPassword] = useState(() => generatePassword());
   return (
     <ActionDialog
@@ -71,7 +73,7 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
         </Button>
       }
       title="Add an account"
-      description="Create a login for a team member or a client. You decide the email and password."
+      description="Create a login for a team member or a client. By default they get an email invitation and choose their own password."
       confirmLabel={mode === "password" ? "Create account" : "Send invitation"}
       onConfirm={async () => {
         const result = await createAccountAction({ fullName, email, role, phone, mode, password });
@@ -117,12 +119,12 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">How should they get their password?</legend>
           <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="acc-mode" checked={mode === "password"} onChange={() => setMode("password")} className="accent-[var(--primary)]" />
-            I set the password now
+            <input type="radio" name="acc-mode" checked={mode === "invite"} onChange={() => setMode("invite")} className="accent-[var(--primary)]" />
+            Email them an invitation — they choose their own password (recommended)
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="acc-mode" checked={mode === "invite"} onChange={() => setMode("invite")} className="accent-[var(--primary)]" />
-            Email them an invitation link (needs Supabase email set up)
+            <input type="radio" name="acc-mode" checked={mode === "password"} onChange={() => setMode("password")} className="accent-[var(--primary)]" />
+            I set the password now and share it privately
           </label>
         </fieldset>
         {mode === "password" && <PasswordField id="acc-password" value={password} onChange={setPassword} />}
@@ -260,6 +262,39 @@ export function SendAccessLinkButton({ userId, email }: { userId: string; email:
       description={`A secure link to choose a new password will be emailed to ${email}.`}
       confirmLabel="Send email"
       onConfirm={() => sendAccessLinkAction(userId)}
+    />
+  );
+}
+
+export function ResendInvitationButton({ userId, email, expired }: { userId: string; email: string; expired: boolean }) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="ghost" size="sm">
+          <Send /> Resend
+        </Button>
+      }
+      title="Resend the invitation?"
+      description={`${expired ? "The last link has expired. " : ""}A new email with a secure link to set their own password will be sent to ${email}. Earlier links stop working.`}
+      confirmLabel="Resend invitation"
+      onConfirm={() => resendInvitationAction(userId)}
+    />
+  );
+}
+
+export function RevokeInvitationButton({ userId, name, email }: { userId: string; name: string; email: string }) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="text-destructive">
+          <Ban /> Revoke
+        </Button>
+      }
+      title={`Revoke ${name}'s invitation?`}
+      description={`The account for ${email} is deactivated and the emailed link stops working. You can reactivate it later from Edit and resend the invitation.`}
+      confirmLabel="Revoke invitation"
+      destructive
+      onConfirm={() => revokeInvitationAction(userId)}
     />
   );
 }

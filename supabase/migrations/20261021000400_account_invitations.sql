@@ -7,8 +7,8 @@
 --                               public.assert_can_manage_account() authorised the caller)
 --
 -- The rules below run AS THE SIGNED-IN founder/manager, so the hierarchy
--- (founder: any account; manager: sales/developer/client only) is enforced
--- by the database, not just by the UI.
+-- (founder: any account; manager: sales/developer/client only, never an
+-- account blocked by the founder) is enforced by the database, not just by the UI.
 
 alter table public.profiles add column if not exists invite_revoked_at timestamptz;
 
@@ -134,6 +134,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Revoke: deactivate an account whose invitation was never accepted.
 -- The server then bans the Auth user so the emailed link can no longer sign in.
+-- Like any founder deactivation, a founder's revoke blocks the account for managers.
 -- ---------------------------------------------------------------------------
 create or replace function public.revoke_account_invitation(p_user_id uuid)
 returns jsonb
@@ -159,7 +160,8 @@ begin
   update public.profiles set
     is_active = false,
     deactivated_at = now(),
-    invite_revoked_at = now()
+    invite_revoked_at = now(),
+    blocked_by_founder = blocked_by_founder or private.current_app_role()::text = 'founder'
   where id = p_user_id;
 
   perform private.audit('account.invitation_revoked', 'profile', p_user_id,

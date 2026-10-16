@@ -58,11 +58,32 @@ function PasswordField({ id, value, onChange }: { id: string; value: string; onC
   );
 }
 
+const needsPlace = (role: Role) => role === "developer" || role === "sales";
+
+/** City + district inputs. Required for developers and sales agents (filtering by area). */
+function PlaceFields({ id, role, city, district, setCity, setDistrict }: { id: string; role: Role; city: string; district: string; setCity: (v: string) => void; setDistrict: (v: string) => void }) {
+  const req = needsPlace(role);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-city`}>City / town{req ? "" : " (optional)"}</Label>
+        <Input id={`${id}-city`} value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} autoComplete="address-level2" required={req} />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-district`}>District{req ? "" : " (optional)"}</Label>
+        <Input id={`${id}-district`} value={district} onChange={(e) => setDistrict(e.target.value)} maxLength={80} required={req} />
+      </div>
+    </div>
+  );
+}
+
 export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(allowedRoles.includes("sales") ? "sales" : allowedRoles[0]);
   const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [district, setDistrict] = useState("");
   const [mode, setMode] = useState<"password" | "invite">("invite");
   const [password, setPassword] = useState(() => generatePassword());
   return (
@@ -76,7 +97,7 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
       description="Create a login for a team member or a client. By default they get an email invitation and choose their own password."
       confirmLabel={mode === "password" ? "Create account" : "Send invitation"}
       onConfirm={async () => {
-        const result = await createAccountAction({ fullName, email, role, phone, mode, password });
+        const result = await createAccountAction({ fullName, email, role, phone, city, district, mode, password });
         if (result.ok) {
           if (mode === "password") {
             void navigator.clipboard?.writeText(`Email: ${email}\nPassword: ${password}`).catch(() => undefined);
@@ -85,6 +106,8 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
           setFullName("");
           setEmail("");
           setPhone("");
+          setCity("");
+          setDistrict("");
           setPassword(generatePassword());
         }
         return result;
@@ -97,8 +120,8 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
             <Input id="acc-name" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="acc-phone">Phone (optional)</Label>
-            <Input id="acc-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Label htmlFor="acc-phone">Phone / WhatsApp{role === "founder" ? " (optional)" : ""}</Label>
+            <Input id="acc-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" required={role !== "founder"} />
           </div>
         </div>
         <div className="grid gap-1.5">
@@ -116,6 +139,7 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
           </NativeSelect>
           <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</p>
         </div>
+        <PlaceFields id="acc" role={role} city={city} district={district} setCity={setCity} setDistrict={setDistrict} />
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">How should they get their password?</legend>
           <label className="flex items-center gap-2 text-sm">
@@ -142,12 +166,14 @@ export function EditAccountDialog({
   userId: string;
   isSelf: boolean;
   allowedRoles: Role[];
-  initial: { role: Role; isActive: boolean; fullName: string; phone: string };
+  initial: { role: Role; isActive: boolean; fullName: string; phone: string; city: string; district: string };
 }) {
   const [role, setRole] = useState<Role>(initial.role);
   const [isActive, setIsActive] = useState(initial.isActive);
   const [fullName, setFullName] = useState(initial.fullName);
   const [phone, setPhone] = useState(initial.phone);
+  const [city, setCity] = useState(initial.city);
+  const [district, setDistrict] = useState(initial.district);
   const roleOptions = initial.role === "client" ? (["client"] as Role[]) : allowedRoles.filter((r) => r !== "client");
   return (
     <ActionDialog
@@ -160,7 +186,7 @@ export function EditAccountDialog({
       description="Deactivating blocks sign-in and all data access immediately. History is kept."
       confirmLabel="Save"
       destructive={initial.isActive && !isActive}
-      onConfirm={() => updateStaffAction(userId, { role, isActive, fullName, phone })}
+      onConfirm={() => updateStaffAction(userId, { role, isActive, fullName, phone, city, district })}
     >
       <div className="grid gap-3">
         <div className="grid gap-1.5">
@@ -183,10 +209,11 @@ export function EditAccountDialog({
             )}
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor={`phone-${userId}`}>Phone</Label>
-            <Input id={`phone-${userId}`} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Label htmlFor={`phone-${userId}`}>Phone / WhatsApp</Label>
+            <Input id={`phone-${userId}`} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required={role !== "founder"} />
           </div>
         </div>
+        <PlaceFields id={`edit-${userId}`} role={role} city={city} district={district} setCity={setCity} setDistrict={setDistrict} />
         {!isSelf && (
           <div className="grid gap-1.5">
             <Label htmlFor={`active-${userId}`}>Access</Label>

@@ -49,7 +49,11 @@ async function main() {
     const { data, error } = await admin.auth.admin.createUser({ email: s.email, password, email_confirm: true, user_metadata: { full_name: s.name } });
     if (error || !data.user) throw new Error(`Could not create ${s.email}: ${error?.message}`);
     const { error: pErr } = await admin.rpc("create_staff_profile", {
-      p_user_id: data.user.id, p_email: s.email, p_full_name: s.name, p_role: s.role, p_phone: null, p_created_by: founder.id,
+      p_user_id: data.user.id, p_email: s.email, p_full_name: s.name, p_role: s.role, p_created_by: founder.id,
+      // Placeholder demo contact details (not a real number), required for non-founder accounts.
+      p_phone: `+91 00000 ${String(DEMO_STAFF.indexOf(s) + 1).padStart(5, "0")}`,
+      p_city: DEMO_STAFF.indexOf(s) % 2 ? "Pune" : "Indore",
+      p_district: DEMO_STAFF.indexOf(s) % 2 ? "Pune" : "Indore",
     });
     if (pErr) throw new Error(`Profile for ${s.email}: ${pErr.message}`);
     ids[s.email] = data.user.id;

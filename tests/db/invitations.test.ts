@@ -137,7 +137,7 @@ describe("revoke invitation", () => {
     await expectDbError(t.rpc(manager, "assert_can_resend_invitation", { p_user_id: id }), /was revoked/);
     await expectDbError(t.rpc(manager, "revoke_account_invitation", { p_user_id: id }), /already deactivated/);
     // …until it is reactivated, which clears the revocation.
-    await t.rpc(manager, "admin_update_staff", { p_user_id: id, p_role: "client", p_is_active: true, p_full_name: "Back Again", p_phone: null });
+    await t.rpc(manager, "admin_update_staff", { p_user_id: id, p_role: "client", p_is_active: true, p_full_name: "Back Again", p_phone: "+91 98765 43210" });
     expect((await profile(id)).invite_revoked_at).toBeNull();
     await t.admin("update public.profiles set last_invited_at = now() - interval '2 hours' where id = $1", [id]);
     await t.rpc(manager, "assert_can_resend_invitation", { p_user_id: id });
@@ -157,6 +157,26 @@ describe("revoke invitation", () => {
     await t.rpc(founder, "revoke_account_invitation", { p_user_id: pendingManager });
     await t.rpc(founder, "revoke_account_invitation", { p_user_id: pendingFounder });
     expect((await profile(pendingFounder)).is_active).toBe(false);
+  });
+
+  it("keeps founder blocks: a founder's revoke is founder-only to undo, and managers cannot act on blocked accounts", async () => {
+    const byFounder = await invited("developer");
+    await t.rpc(founder, "revoke_account_invitation", { p_user_id: byFounder });
+    const [row] = await t.admin<{ blocked_by_founder: boolean }>("select blocked_by_founder from public.profiles where id = $1", [byFounder]);
+    expect(row.blocked_by_founder).toBe(true);
+    await expectDbError(t.rpc(manager, "assert_can_resend_invitation", { p_user_id: byFounder }), /blocked by the founder/);
+
+    const byManager = await invited("developer");
+    await t.rpc(manager, "revoke_account_invitation", { p_user_id: byManager });
+    const [m] = await t.admin<{ blocked_by_founder: boolean }>("select blocked_by_founder from public.profiles where id = $1", [byManager]);
+    expect(m.blocked_by_founder).toBe(false);
+
+    // An active but founder-blocked invite cannot be resent or revoked by a manager.
+    const blocked = await invited("sales", 120);
+    await t.admin("update public.profiles set blocked_by_founder = true where id = $1", [blocked]);
+    await expectDbError(t.rpc(manager, "record_invitation_resent", { p_user_id: blocked }), /blocked by the founder/);
+    await expectDbError(t.rpc(manager, "revoke_account_invitation", { p_user_id: blocked }), /blocked by the founder/);
+    await t.rpc(founder, "record_invitation_resent", { p_user_id: blocked });
   });
 
   it("refuses non-managers and self-revocation", async () => {

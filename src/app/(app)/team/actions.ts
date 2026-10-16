@@ -14,7 +14,22 @@ const phone = z
   .string()
   .trim()
   .max(25)
-  .refine((v) => v === "" || /^\+?[0-9][0-9 ()-]{6,19}$/.test(v), "Enter a valid phone number or leave it empty.");
+  .refine((v) => v === "" || /^\+?[0-9][0-9 ()-]{6,19}$/.test(v), "Enter a valid phone number.");
+const place = z.string().trim().max(80);
+
+/**
+ * Same rules as private.check_account_contact: phone for every non-founder
+ * account, city + district for developers and sales agents. Checked here too
+ * so no login is created (or invitation sent) for an incomplete account.
+ */
+function contactIssue(v: { role: string; phone: string; city: string; district: string; active?: boolean }): string | null {
+  if (v.active === false) return null;
+  if (v.role !== "founder" && v.phone === "") return "A phone number is required.";
+  if ((v.role === "developer" || v.role === "sales") && (v.city.length < 2 || v.district.length < 2)) {
+    return "City and district are required for developers and sales agents.";
+  }
+  return null;
+}
 
 const passwordSchema = z
   .string()
@@ -45,6 +60,8 @@ const createSchema = z.object({
   email: z.email("Enter a valid email address.").transform((v) => v.toLowerCase()),
   role: z.enum(ROLES),
   phone,
+  city: place.default(""),
+  district: place.default(""),
   mode: z.enum(["password", "invite"]),
   password: z.string().optional(),
 });
@@ -59,7 +76,9 @@ export async function createAccountAction(input: unknown): Promise<ActionResult>
   if (auth.error) return auth.error;
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
-  const { fullName, email, role, phone: phoneValue, mode, password } = parsed.data;
+  const { fullName, email, role, phone: phoneValue, city, district, mode, password } = parsed.data;
+  const missing = contactIssue({ role, phone: phoneValue, city, district });
+  if (missing) return fail(missing);
   if (mode === "password") {
     const pw = passwordSchema.safeParse(password ?? "");
     if (!pw.success) return fail(pw.error.issues[0].message);
@@ -92,6 +111,8 @@ export async function createAccountAction(input: unknown): Promise<ActionResult>
     p_role: role,
     p_phone: phoneValue || null,
     p_created_by: auth.user.id,
+    p_city: city || null,
+    p_district: district || null,
   });
   if (profileError) {
     // Roll back the new login — unless a concurrent request already attached a profile to it.
@@ -143,6 +164,8 @@ const updateSchema = z.object({
   isActive: z.boolean(),
   fullName: z.string().trim().min(1).max(120),
   phone,
+  city: place.default(""),
+  district: place.default(""),
 });
 
 export async function updateStaffAction(userId: string, input: unknown): Promise<ActionResult> {
@@ -150,6 +173,9 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
   if (auth.error) return auth.error;
   const parsed = updateSchema.safeParse(input);
   if (!uuid.safeParse(userId).success || !parsed.success) return fail(parsed.success ? "Invalid account." : parsed.error.issues[0].message);
+
+  const missing = contactIssue({ ...parsed.data, active: parsed.data.isActive });
+  if (missing) return fail(missing);
 
   // Role and status change through a database function that enforces the hierarchy.
   const supabase = await createClient();
@@ -159,6 +185,8 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
     p_is_active: parsed.data.isActive,
     p_full_name: parsed.data.fullName,
     p_phone: parsed.data.phone || null,
+    p_city: parsed.data.city || null,
+    p_district: parsed.data.district || null,
   });
   if (error) return fail(dbErrorMessage(error, "admin_update_staff"));
 

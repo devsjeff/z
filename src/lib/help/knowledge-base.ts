@@ -283,6 +283,15 @@ export const HELP_ENTRIES: HelpEntry[] = [
     link: { href: "/reports", label: "Open reports" },
   },
   {
+    id: "account-details-block",
+    question: "Why must I enter a phone, city and district? What does “blocked by founder” mean?",
+    answer:
+      "Every account needs a phone number, and developers and sales agents also need their city and district so work can be filtered by area on the Team page. When the founder deactivates someone, the account is blocked by the founder: managers cannot reactivate it, edit it, reset its password or change its email. Only the founder can unblock it, and every change is in the audit log.",
+    keywords: ["phone", "city", "district", "area", "profile", "blocked", "unblock", "deactivated", "founder block"],
+    roles: ["manager", "founder", "sales", "developer"],
+    link: { href: "/settings", label: "Update my profile" },
+  },
+  {
     id: "mgr-two-developers",
     question: "Can two developers work on one project?",
     answer:

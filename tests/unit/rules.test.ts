@@ -68,7 +68,10 @@ describe("role capabilities", () => {
   it("shows navigation that matches capabilities", () => {
     expect(navFor("sales").map((n) => n.href)).not.toContain("/payments");
     expect(navFor("developer").map((n) => n.href)).not.toContain("/projects/new");
-    expect(navFor("manager").map((n) => n.href)).not.toContain("/team");
+    // Managers manage developer, sales and client accounts; sales and developers do not.
+    expect(navFor("manager").map((n) => n.href)).toEqual(expect.arrayContaining(["/team", "/leads", "/support"]));
+    expect(navFor("sales").map((n) => n.href)).not.toContain("/team");
+    expect(navFor("developer").map((n) => n.href)).not.toContain("/leads");
     expect(navFor("founder").map((n) => n.href)).toEqual(expect.arrayContaining(["/team", "/audit", "/refunds"]));
   });
 });

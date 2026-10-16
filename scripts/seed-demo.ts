@@ -9,6 +9,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { adminClient, flag, isLocalSupabase, requireEnv } from "./_shared";
+import { buildTemplateSnapshot, getTemplate } from "@/lib/site-templates/catalog";
 
 const DEMO_STAFF = [
   { email: "demo.founder@example.test", name: "Demo Founder", role: "founder" },
@@ -18,6 +19,12 @@ const DEMO_STAFF = [
   { email: "demo.dev@example.test", name: "Dev Patel", role: "developer" },
   { email: "demo.dev2@example.test", name: "Divya Developer", role: "developer" },
 ] as const;
+
+function designFor(id: string) {
+  const t = getTemplate(id);
+  if (!t) throw new Error(`Unknown template ${id}`);
+  return { design_mode: "template", template_id: t.id, template_version: t.version, template_snapshot: buildTemplateSnapshot(t) };
+}
 
 async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("Refusing to seed demo data with NODE_ENV=production.");
@@ -69,16 +76,16 @@ async function main() {
   }
   const deadline = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
   const demos = [
-    { business: "[DEMO] Iron Temple Gym", category: "gym_fitness", pages: ["Home", "About", "Services / Classes", "Trainers", "Membership / Pricing", "Gallery", "Contact"], stage: "in_progress" },
-    { business: "[DEMO] CarePlus Clinic", category: "hospital_clinic", pages: ["Home", "About", "Departments / Services", "Doctors", "Appointments", "Contact"], stage: "submitted" },
-    { business: "[DEMO] Spice Route Restaurant", category: "restaurant", pages: ["Home", "About", "Menu", "Gallery", "Contact"], stage: "draft" },
+    { business: "[DEMO] Iron Temple Gym", category: "gym_fitness", pages: ["Home", "About", "Services / Classes", "Trainers", "Membership / Pricing", "Gallery", "Contact"], stage: "in_progress", template: "gym-dark-studio" },
+    { business: "[DEMO] CarePlus Clinic", category: "hospital_clinic", pages: ["Home", "About", "Departments / Services", "Doctors", "Appointments", "Contact"], stage: "submitted", template: "clinic-modern" },
+    { business: "[DEMO] Spice Route Restaurant", category: "restaurant", pages: ["Home", "About", "Menu", "Gallery", "Contact"], stage: "draft", template: "restaurant-family" },
   ] as const;
 
   for (const d of demos) {
     const { data: id, error } = await sales.rpc("save_project_draft", {
       p_project_id: null,
       p_client: { contact_name: "Demo Contact", phone: "+91 90000 00000", email: "", business_name: d.business, category: d.category, city: "Pune", reference_url: "" },
-      p_project: { deadline: deadline(21), priority: "normal", package_name: "Standard", budget_estimate: 2500000, reference_urls: [], requirements: "Demo project created by seed script.", page_mode: "default", confirmed: true },
+      p_project: { deadline: deadline(21), priority: "normal", package_name: "Standard", budget_estimate: 2500000, reference_urls: [], requirements: "Demo project created by seed script.", page_mode: "default", confirmed: true, ...designFor(d.template) },
       p_pages: d.pages.map((name) => ({ name, is_default: true })),
     });
     if (error) throw new Error(`${d.business}: ${error.message}`);

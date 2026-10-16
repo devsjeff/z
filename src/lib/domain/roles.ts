@@ -1,15 +1,44 @@
-export const ROLES = ["founder", "manager", "sales", "developer"] as const;
+export const ROLES = ["founder", "manager", "sales", "developer", "client"] as const;
 export type Role = (typeof ROLES)[number];
+export type StaffRole = Exclude<Role, "client">;
+export const STAFF_ROLES: StaffRole[] = ["founder", "manager", "sales", "developer"];
 
 export const ROLE_LABELS: Record<Role, string> = {
   founder: "Founder",
   manager: "Manager",
   sales: "Sales agent",
   developer: "Developer",
+  client: "Client",
+};
+
+export const ROLE_DESCRIPTIONS: Record<Role, string> = {
+  founder: "Full control: every account, payment, refund, setting and report.",
+  manager: "Runs projects; adds developer, sales and client accounts; sees reports and support.",
+  sales: "Files client requests, shares designs, earns commission on referrals.",
+  developer: "Builds assigned projects, shares links, answers support requests.",
+  client: "Customer login: follows their project and raises bugs or questions.",
 };
 
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
+}
+
+export function isStaffRole(value: unknown): value is StaffRole {
+  return isRole(value) && value !== "client";
+}
+
+/**
+ * Who may create / manage which accounts. Mirrors private.can_manage_role in
+ * the database, which enforces it again.
+ */
+export function manageableRoles(actor: Role | null | undefined): Role[] {
+  if (actor === "founder") return ["founder", "manager", "sales", "developer", "client"];
+  if (actor === "manager") return ["sales", "developer", "client"];
+  return [];
+}
+
+export function canManageRole(actor: Role | null | undefined, target: Role): boolean {
+  return manageableRoles(actor).includes(target);
 }
 
 /**
@@ -25,6 +54,7 @@ export const CAPABILITIES = {
   "project.correct": ["manager", "founder"],
   "project.plan": ["manager", "founder"],
   "project.upload": ["sales", "manager", "founder"],
+  "project.attribution": ["manager", "founder"],
   "payment.view": ["founder", "manager", "sales", "developer"],
   "ledger.view": ["manager", "founder"],
   "payment.request": ["manager", "founder"],
@@ -35,11 +65,17 @@ export const CAPABILITIES = {
   "issue.view": ["manager", "founder", "developer"],
   "issue.create": ["manager", "founder", "developer"],
   "issue.manage": ["manager", "founder"],
+  "accounts.manage": ["founder", "manager"],
   "staff.manage": ["founder"],
+  "staff.viewAs": ["founder"],
   "audit.view": ["founder"],
   "reports.view": ["manager", "founder"],
   "settings.manage": ["founder"],
   "webhooks.view": ["manager", "founder"],
+  "support.view": ["founder", "manager", "sales", "developer"],
+  "support.manage": ["founder", "manager"],
+  "leads.view": ["founder", "manager", "sales"],
+  "leads.manage": ["founder", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

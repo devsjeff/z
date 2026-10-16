@@ -7,7 +7,7 @@ import { getPublicEnv } from "@/lib/env";
 import { PRIORITIES } from "@/lib/validation/intake";
 
 export async function updateProfileAction(fullName: string, phone: string): Promise<ActionResult> {
-  const auth = await actionUser();
+  const auth = await actionUser(undefined, { allowClient: true });
   if (auth.error) return auth.error;
   const supabase = await createClient();
   const { error } = await supabase.rpc("update_my_profile", { p_full_name: fullName.slice(0, 120), p_phone: phone.slice(0, 25) });
@@ -16,7 +16,7 @@ export async function updateProfileAction(fullName: string, phone: string): Prom
 }
 
 export async function sendMyPasswordLinkAction(): Promise<ActionResult> {
-  const auth = await actionUser();
+  const auth = await actionUser(undefined, { allowClient: true });
   if (auth.error) return auth.error;
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(auth.user.email, {
@@ -30,6 +30,8 @@ const settingsSchema = z.object({
   agencyName: z.string().trim().min(1, "Enter the agency name.").max(120),
   defaultDeadlineDays: z.number().int().min(1).max(365),
   defaultPriority: z.enum(PRIORITIES),
+  commissionPercent: z.number().min(0, "Commission must be 0–50%.").max(50, "Commission must be 0–50%."),
+  discountPercent: z.number().min(0, "Discount must be 0–50%.").max(50, "Discount must be 0–50%."),
 });
 
 export async function updateBusinessSettingsAction(input: unknown): Promise<ActionResult> {
@@ -42,6 +44,9 @@ export async function updateBusinessSettingsAction(input: unknown): Promise<Acti
     ["agency_name", parsed.data.agencyName],
     ["default_deadline_days", parsed.data.defaultDeadlineDays],
     ["default_priority", parsed.data.defaultPriority],
+    // Internal only: never shown on the public website.
+    ["agent_commission_percent", parsed.data.commissionPercent],
+    ["direct_discount_percent", parsed.data.discountPercent],
   ] as const) {
     const { error } = await supabase.rpc("update_app_setting", { p_key: key, p_value: value });
     if (error) return fail(dbErrorMessage(error, "update_app_setting"));
@@ -50,10 +55,35 @@ export async function updateBusinessSettingsAction(input: unknown): Promise<Acti
 }
 
 export async function markAllNotificationsReadAction(): Promise<ActionResult> {
-  const auth = await actionUser();
+  const auth = await actionUser(undefined, { allowClient: true });
   if (auth.error) return auth.error;
   const supabase = await createClient();
   const { error } = await supabase.rpc("mark_all_notifications_read");
   if (error) return fail(dbErrorMessage(error, "mark_all_notifications_read"));
   return ok(undefined, "All caught up");
+}
+
+const newPasswordSchema = z
+  .string()
+  .min(10, "Use at least 10 characters.")
+  .max(72, "Use at most 72 characters.")
+  .regex(/[A-Za-z]/, "Include at least one letter.")
+  .regex(/[0-9]/, "Include at least one number.");
+
+/** Change your own password while signed in. */
+export async function changeOwnPasswordAction(password: string, confirm: string): Promise<ActionResult> {
+  const auth = await actionUser(undefined, { allowClient: true });
+  if (auth.error) return auth.error;
+  const parsed = newPasswordSchema.safeParse(password);
+  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  if (password !== confirm) return fail("The two passwords do not match.");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: parsed.data });
+  if (error) {
+    const msg = error.message.toLowerCase();
+    if (msg.includes("reauthentication") || msg.includes("recent")) return fail("For security, sign out and sign in again, then change your password.");
+    if (msg.includes("same")) return fail("Choose a password different from your current one.");
+    return fail("The password could not be changed. Try a longer password, or use the email link.");
+  }
+  return ok(undefined, "Password changed.");
 }

@@ -1,0 +1,126 @@
+import type { BusinessCategory } from "@/lib/domain/page-templates";
+
+/**
+ * Website design templates shown to clients by sales agents. Templates are
+ * plain data rendered by one shared renderer (src/components/site-templates),
+ * so a new design is a new definition, not new application code.
+ *
+ * All demo content is FICTIONAL sample content and is always labelled as such.
+ */
+
+export type TemplateCategory = Exclude<BusinessCategory, "other">;
+
+export type NavVariant = "bar" | "centered" | "minimal";
+export type HeroVariant = "split" | "fullbleed" | "centered" | "editorial" | "card";
+export type SectionVariant = "a" | "b" | "c";
+
+export type SectionKind =
+  | "highlights"
+  | "about"
+  | "services"
+  | "pricing"
+  | "menu"
+  | "team"
+  | "schedule"
+  | "gallery"
+  | "testimonials"
+  | "faq"
+  | "cta"
+  | "contact";
+
+export interface SectionConfig {
+  kind: SectionKind;
+  variant?: SectionVariant;
+  title: string;
+  /** Hindi heading shown under the English one. */
+  titleHi?: string;
+  subtitle?: string;
+}
+
+/** Icon names understood by the renderer's artwork and icon components. */
+export const ART_ICONS = [
+  "dumbbell", "heart-pulse", "flame", "trophy", "bike", "timer",
+  "utensils", "chef-hat", "coffee", "pizza", "soup", "cake", "salad", "wine", "ice-cream",
+  "stethoscope", "pill", "microscope", "baby", "brain", "eye", "bone", "syringe", "ambulance",
+  "scissors", "sparkles", "flower", "droplets", "brush", "gem",
+  "book", "graduation", "calculator", "laptop", "pen", "lightbulb", "music",
+  "bed", "plane", "mountain", "palm", "luggage", "map", "camera", "sun",
+  "shopping-bag", "shirt", "smartphone", "tag", "package", "gift", "store", "truck",
+  "wrench", "zap", "home", "spray", "snowflake", "hammer", "paint", "shield", "car",
+  "users", "clock", "leaf", "star", "calendar", "phone", "message", "map-pin", "check", "award", "party",
+  "building", "key", "ruler", "landmark", "aperture", "film", "image", "gauge", "fuel", "cog",
+  "sofa", "lamp", "armchair", "ticket", "mic", "briefcase",
+] as const;
+export type ArtIcon = (typeof ART_ICONS)[number];
+
+export interface TemplateTheme {
+  /** All colours are #RRGGBB. */
+  background: string;
+  surface: string;
+  text: string;
+  muted: string;
+  primary: string;
+  onPrimary: string;
+  accent: string;
+  border: string;
+  font: "sans" | "serif" | "rounded" | "condensed";
+  headingCase: "normal" | "upper";
+  radius: "sharp" | "soft" | "round";
+  pattern: "none" | "dots" | "grid" | "diagonal";
+}
+
+export interface DemoContent {
+  /** Fictional business name. Always displayed with a "Sample" label. */
+  businessName: string;
+  tagline: string;
+  taglineHi: string;
+  intro: string;
+  primaryCta: string;
+  primaryCtaHi?: string;
+  highlights: { icon: ArtIcon; title: string; text: string }[];
+  about?: { text: string; points: string[] };
+  services?: { icon: ArtIcon; name: string; desc: string; price?: number; priceNote?: string }[];
+  plans?: { name: string; price: number; period: string; features: string[]; featured?: boolean }[];
+  menu?: { section: string; items: { name: string; desc?: string; price?: number; veg?: boolean }[] }[];
+  team?: { name: string; role: string; note?: string }[];
+  schedule?: { label: string; value: string }[];
+  gallery: { icon: ArtIcon; label: string }[];
+  testimonials?: { quote: string; name: string; context: string }[];
+  faqs?: { q: string; a: string }[];
+  /** Fictional locality only — never a real address. */
+  area: string;
+  hoursSummary: string;
+}
+
+export interface SiteTemplate {
+  /** Stable id stored with projects. Never reuse or rename an id. */
+  id: string;
+  slug: string;
+  /** Bump when the design or default pages change meaningfully. */
+  version: number;
+  category: TemplateCategory;
+  name: string;
+  style: string;
+  description: string;
+  idealFor: string;
+  features: string[];
+  pages: string[];
+  theme: TemplateTheme;
+  nav: NavVariant;
+  hero: HeroVariant;
+  heroArt: ArtIcon;
+  sections: SectionConfig[];
+  demo: DemoContent;
+}
+
+/** What is stored on a project, so later catalog edits never change old requirements. */
+export interface TemplateSnapshot {
+  id: string;
+  slug: string;
+  version: number;
+  name: string;
+  category: TemplateCategory;
+  style: string;
+  pages: string[];
+  features: string[];
+}

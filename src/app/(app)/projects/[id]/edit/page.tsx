@@ -5,11 +5,13 @@ import { can } from "@/lib/domain/roles";
 import { getProject, getProjectRelations, toFormValues } from "@/lib/queries/projects";
 import { PageHeader } from "@/components/page-header";
 import { IntakeWizard } from "../../intake-wizard";
+import { applyTemplateChoice } from "@/lib/site-templates/apply";
 
 export const metadata: Metadata = { title: "Edit request" };
 
-export default async function EditProjectPage({ params }: PageProps<"/projects/[id]/edit">) {
+export default async function EditProjectPage({ params, searchParams }: PageProps<"/projects/[id]/edit">) {
   const { id } = await params;
+  const { template } = await searchParams;
   const user = await requireUser();
   const project = await getProject(id);
   if (!project) notFound();
@@ -35,7 +37,8 @@ export default async function EditProjectPage({ params }: PageProps<"/projects/[
       <IntakeWizard
         mode={canCorrect ? "correct" : "edit-draft"}
         projectId={id}
-        initialValues={toFormValues(project, pages)}
+        initialValues={applyTemplateChoice(toFormValues(project, pages), template)}
+        savedTemplateId={project.design_mode === "template" ? project.template_id : null}
         existingAssets={assets.map((a) => ({ id: a.id, kind: a.kind, originalName: a.original_name, sizeBytes: a.size_bytes }))}
       />
     </div>

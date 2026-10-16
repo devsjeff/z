@@ -239,7 +239,7 @@ describe("access control between staff", () => {
         p_full_name: "Manager",
         p_phone: null,
       }),
-      /permission/,
+      /cannot manage this account or assign that role/,
     );
   });
 
@@ -285,7 +285,7 @@ describe("staff administration", () => {
   it("lets the founder change roles but never removes the last founder", async () => {
     await expectDbError(
       t.rpc(founder, "admin_update_staff", { p_user_id: founder, p_role: "manager", p_is_active: true, p_full_name: "F", p_phone: null }),
-      /your own founder access/,
+      /your own role/,
     );
     const temp = await t.createStaff("sales");
     await t.rpc(founder, "admin_update_staff", { p_user_id: temp, p_role: "developer", p_is_active: false, p_full_name: "Temp", p_phone: "+91 90000 00000" });

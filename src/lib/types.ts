@@ -9,6 +9,7 @@ import type { BusinessCategory } from "@/lib/domain/page-templates";
 import type { IssueStatus, PaymentKind, PaymentStatus, RefundStatus } from "@/lib/domain/payments";
 import type { Priority } from "@/lib/validation/intake";
 import type { AssetKind } from "@/lib/domain/uploads";
+import type { TemplateSnapshot } from "@/lib/site-templates/types";
 
 export interface ProfileRow {
   id: string;
@@ -35,6 +36,9 @@ export interface ClientRow {
   email: string;
   category: BusinessCategory;
   city: string;
+  state: string;
+  pincode: string;
+  address: string;
   reference_url: string | null;
 }
 
@@ -50,6 +54,10 @@ export interface ProjectRow {
   page_mode: "default" | "custom";
   confirmed: boolean;
   original_submission: ProjectSnapshot | null;
+  design_mode: "template" | "custom" | null;
+  template_id: string | null;
+  template_version: number | null;
+  template_snapshot: TemplateSnapshot | null;
   sales_agent_id: string;
   developer_id: string | null;
   manager_id: string | null;
@@ -69,7 +77,8 @@ export interface ProjectRow {
 }
 
 export interface ProjectSnapshot {
-  client: Omit<ClientRow, "id">;
+  client: Omit<ClientRow, "id" | "state" | "pincode" | "address"> & Partial<Pick<ClientRow, "state" | "pincode" | "address">>;
+  design?: { mode: string | null; template_id: string | null; template_version: number | null; template_name: string | null };
   title: string;
   requirements: string;
   package_name: string;

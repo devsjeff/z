@@ -29,6 +29,9 @@ const validSubmission = {
   referenceUrls: [],
   requirements: "",
   confirmed: true,
+  designMode: "template",
+  templateId: "gym-dark-studio",
+  keepTemplateSnapshot: false,
 };
 
 describe("client details validation", () => {

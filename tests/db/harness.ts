@@ -139,6 +139,7 @@ export function intakePayload(overrides: { client?: object; project?: object; pa
       requirements: "Bright, energetic design.",
       page_mode: "default",
       confirmed: true,
+      design_mode: "custom",
       ...overrides.project,
     },
     p_pages: overrides.pages ?? [

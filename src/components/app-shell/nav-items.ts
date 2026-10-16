@@ -11,7 +11,11 @@ export type NavIcon =
   | "team"
   | "audit"
   | "settings"
-  | "help";
+  | "help"
+  | "templates"
+  | "support"
+  | "leads"
+  | "website";
 
 export interface NavItem {
   href: string;
@@ -26,13 +30,17 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: ALL },
   { href: "/projects", label: "Projects", icon: "projects", roles: ALL },
   { href: "/projects/new", label: "New request", icon: "new", roles: ["sales", "manager", "founder"] },
+  { href: "/templates", label: "Website templates", icon: "templates", roles: ALL },
+  { href: "/leads", label: "Enquiries", icon: "leads", roles: ["founder", "manager", "sales"] },
+  { href: "/support", label: "Support desk", icon: "support", roles: ALL },
   { href: "/payments", label: "Payment ledger", icon: "payments", roles: ["manager", "founder"] },
   { href: "/refunds", label: "Refunds", icon: "refunds", roles: ["manager", "founder"] },
   { href: "/issues", label: "Payment issues", icon: "issues", roles: ["manager", "founder", "developer"] },
   { href: "/reports", label: "Reports", icon: "reports", roles: ["manager", "founder"] },
-  { href: "/team", label: "Team", icon: "team", roles: ["founder"] },
+  { href: "/team", label: "Team & accounts", icon: "team", roles: ["founder", "manager"] },
   { href: "/audit", label: "Audit log", icon: "audit", roles: ["founder"] },
   { href: "/help", label: "Help & FAQ", icon: "help", roles: ALL },
+  { href: "/", label: "Public website", icon: "website", roles: ALL },
   { href: "/settings", label: "Settings", icon: "settings", roles: ALL },
 ];
 

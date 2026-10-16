@@ -5,10 +5,12 @@ import { PageHeader } from "@/components/page-header";
 import { EMPTY_INTAKE, IntakeWizard } from "../intake-wizard";
 import { PRIORITIES, type Priority } from "@/lib/validation/intake";
 import { isoDateFromToday } from "@/lib/format";
+import { applyTemplateChoice } from "@/lib/site-templates/apply";
 
 export const metadata: Metadata = { title: "New client request" };
 
-export default async function NewProjectPage() {
+export default async function NewProjectPage({ searchParams }: PageProps<"/projects/new">) {
+  const { template } = await searchParams;
   await requireCapability("project.create");
   const supabase = await createClient();
   const { data: settings } = await supabase
@@ -27,7 +29,7 @@ export default async function NewProjectPage() {
         description="Fill in what the client told you. You can save a draft at any time and finish later."
         back={{ href: "/projects", label: "Projects" }}
       />
-      <IntakeWizard mode="create" initialValues={{ ...EMPTY_INTAKE, deadline, priority }} />
+      <IntakeWizard mode="create" initialValues={applyTemplateChoice({ ...EMPTY_INTAKE, deadline, priority }, template)} />
     </div>
   );
 }

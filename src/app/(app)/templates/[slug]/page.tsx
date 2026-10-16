@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { can } from "@/lib/domain/roles";
+import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
+import { demoPath, getTemplateBySlug } from "@/lib/site-templates/catalog";
+import { returnableProject } from "@/lib/queries/projects";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DetailRow, PageHeader } from "@/components/page-header";
+import { readParam } from "@/components/pagination";
+import { PreviewFrame } from "@/components/site-templates/preview-frame";
+import { CopyDemoLinkButton } from "@/components/site-templates/template-actions";
+
+export async function generateMetadata({ params }: PageProps<"/templates/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: getTemplateBySlug(slug)?.name ?? "Template" };
+}
+
+export default async function TemplatePreviewPage({ params, searchParams }: PageProps<"/templates/[slug]">) {
+  const user = await requireUser();
+  const { slug } = await params;
+  const template = getTemplateBySlug(slug);
+  if (!template) notFound();
+  const project = await returnableProject(readParam((await searchParams).project), user);
+  const canSelect = can(user.role, "project.create");
+  const galleryHref = `/templates?category=${template.category}${project ? `&project=${project.id}` : ""}`;
+  const selectHref = project ? `/projects/${project.id}/edit?template=${template.id}` : `/projects/new?template=${template.id}`;
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        back={{ href: galleryHref, label: "All templates" }}
+        title={template.name}
+        description={`${CATEGORY_LABELS[template.category]} · ${template.style}`}
+        actions={
+          <>
+            {project && (
+              <Button variant="outline" asChild>
+                <Link href={`/projects/${project.id}/edit`}>
+                  <ArrowLeft /> Back to requirements
+                </Link>
+              </Button>
+            )}
+            {canSelect && (
+              <Button asChild>
+                <Link href={selectHref}>Select template</Link>
+              </Button>
+            )}
+          </>
+        }
+      />
+      <PreviewFrame
+        template={template}
+        toolbarEnd={
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <a href={demoPath(template.slug)} target="_blank" rel="noopener noreferrer">
+                <ExternalLink /> Open customer view
+              </a>
+            </Button>
+            <CopyDemoLinkButton slug={template.slug} />
+          </>
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>About this design</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-3">
+              <DetailRow label="Description">{template.description}</DetailRow>
+              <DetailRow label="Best for">{template.idealFor}</DetailRow>
+              <DetailRow label="Default pages">{template.pages.join(" · ")}</DetailRow>
+              <DetailRow label="Version">v{template.version}</DetailRow>
+            </dl>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Features</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <ul className="flex flex-wrap gap-2">
+              {template.features.map((f) => (
+                <li key={f} className="rounded-full bg-muted px-3 py-1 text-sm">
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              The business name, people, prices and reviews shown are fictional samples. The customer link shows only this
+              sample content and never any client, project or payment information.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Link2, Plus } from "lucide-react";
 import { requireUser, type CurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/domain/roles";
@@ -13,6 +13,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader, StatCard } from "@/components/page-header";
 import { PriorityBadge, ProjectStatusBadge } from "@/components/status-badges";
 import type { Priority } from "@/lib/validation/intake";
+import { getPublicEnv } from "@/lib/env";
+import { CopyTextButton } from "@/components/copy-text-button";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -70,12 +72,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
 async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
   const mine = () => supabase.from("projects").select("id", { count: "exact", head: true }).eq("sales_agent_id", user.id);
-  const [drafts, inProgress, delivered, recent] = await Promise.all([
+  const [drafts, inProgress, delivered, recent, profile, referred] = await Promise.all([
     count(mine().eq("status", "draft")),
     count(mine().not("status", "in", "(draft,delivered,completed,cancelled)")),
     count(mine().in("status", ["delivered", "completed"])),
     supabase.from("projects").select(MINI_SELECT).eq("sales_agent_id", user.id).order("updated_at", { ascending: false }).limit(8),
+    // referral_code / leads exist once the 20261018 migration is applied.
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
   ]);
+  const code = (profile.data as { referral_code?: string | null } | null)?.referral_code ?? null;
+  const referralLink = code ? `${getPublicEnv().appUrl}/?ref=${code}` : null;
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-3">
@@ -83,6 +90,31 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
         <StatCard label="In progress" value={inProgress} href="/projects?status=active" />
         <StatCard label="Delivered" value={delivered} href="/projects?status=delivered" />
       </div>
+      {referralLink && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Link2 className="size-4" /> Your referral link
+            </CardTitle>
+            <CardDescription>
+              Share this link with customers. Quote requests sent through it are credited to you for commission. Customers do not see anything about
+              commission.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg border bg-muted/40 px-3 py-2 text-sm">{referralLink}</code>
+              <CopyTextButton text={referralLink} label="Copy link" successMessage="Referral link copied" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Enquiries from your link so far: <strong className="text-foreground">{referred}</strong>.{" "}
+              <Link href="/leads" className="text-primary hover:underline">
+                See enquiries
+              </Link>
+            </p>
+          </CardContent>
+        </Card>
+      )}
       <ProjectListCard title="Your recent requests" description="Open a project to see its status, developer and website links." projects={(recent.data ?? []) as unknown as MiniProject[]} emptyText="You haven't created any requests yet." />
     </>
   );
@@ -118,7 +150,7 @@ async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user
 async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
   const p = () => supabase.from("projects").select("id", { count: "exact", head: true });
   const founder = user.role === "founder";
-  const [toReview, toAssign, inReview, revisions, overdue, openIssues, paymentsToApprove, refundsToApprove, failedEvents, attention] = await Promise.all([
+  const [toReview, toAssign, inReview, revisions, overdue, openIssues, paymentsToApprove, refundsToApprove, failedEvents, attention, newLeads, openTickets] = await Promise.all([
     count(p().in("status", ["submitted", "manager_review"])),
     count(p().eq("status", "awaiting_assignment")),
     count(p().eq("status", "internal_review")),
@@ -134,6 +166,9 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
       .in("status", ["submitted", "manager_review", "awaiting_assignment", "internal_review"])
       .order("submitted_at", { ascending: true })
       .limit(10),
+    // Count as 0 until the newer migrations are applied.
+    count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new")),
+    count(supabase.from("support_tickets").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"])),
   ]);
   return (
     <>
@@ -152,6 +187,8 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
           hint={founder ? "Needs your decision" : "Founder decides"}
         />
         <StatCard label="Refunds awaiting approval" value={refundsToApprove} href="/refunds" tone={founder && refundsToApprove ? "warning" : "default"} hint={founder ? "Needs your decision" : "Founder decides"} />
+        <StatCard label="New website enquiries" value={newLeads} href="/leads?status=new" tone={newLeads ? "warning" : "default"} hint="From the public quote form" />
+        <StatCard label="Open support requests" value={openTickets} href="/support" tone={openTickets ? "warning" : "default"} hint="Bugs, questions, remote help" />
       </div>
       {failedEvents > 0 && (
         <Alert variant="destructive">

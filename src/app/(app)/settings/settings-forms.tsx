@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/forms/native-select";
 import { useServerAction } from "@/components/forms/action-dialog";
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from "@/lib/validation/intake";
-import { markAllNotificationsReadAction, sendMyPasswordLinkAction, updateBusinessSettingsAction, updateProfileAction } from "./actions";
+import { changeOwnPasswordAction, markAllNotificationsReadAction, sendMyPasswordLinkAction, updateBusinessSettingsAction, updateProfileAction } from "./actions";
 
 export function ProfileForm({ fullName, phone }: { fullName: string; phone: string }) {
   const [name, setName] = useState(fullName);
@@ -48,8 +48,22 @@ export function PasswordLinkButton() {
   );
 }
 
-export function BusinessSettingsForm({ agencyName, defaultDeadlineDays, defaultPriority }: { agencyName: string; defaultDeadlineDays: number; defaultPriority: Priority }) {
+export function BusinessSettingsForm({
+  agencyName,
+  defaultDeadlineDays,
+  defaultPriority,
+  commissionPercent,
+  discountPercent,
+}: {
+  agencyName: string;
+  defaultDeadlineDays: number;
+  defaultPriority: Priority;
+  commissionPercent: number;
+  discountPercent: number;
+}) {
   const [name, setName] = useState(agencyName);
+  const [commission, setCommission] = useState(String(commissionPercent));
+  const [discount, setDiscount] = useState(String(discountPercent));
   const [days, setDays] = useState(String(defaultDeadlineDays));
   const [priority, setPriority] = useState<Priority>(defaultPriority);
   const { pending, run } = useServerAction();
@@ -58,7 +72,15 @@ export function BusinessSettingsForm({ agencyName, defaultDeadlineDays, defaultP
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => updateBusinessSettingsAction({ agencyName: name, defaultDeadlineDays: Number(days), defaultPriority: priority }));
+        run(() =>
+          updateBusinessSettingsAction({
+            agencyName: name,
+            defaultDeadlineDays: Number(days),
+            defaultPriority: priority,
+            commissionPercent: Number(commission),
+            discountPercent: Number(discount),
+          }),
+        );
       }}
     >
       <div className="grid gap-1.5">
@@ -81,6 +103,22 @@ export function BusinessSettingsForm({ agencyName, defaultDeadlineDays, defaultP
           </NativeSelect>
         </div>
       </div>
+      <fieldset className="grid gap-3 rounded-xl border border-dashed p-3">
+        <legend className="px-1 text-xs font-semibold text-muted-foreground">Internal only — never shown on the public website</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="commission">Agent commission (%)</Label>
+            <Input id="commission" type="number" min={0} max={50} step={0.5} value={commission} onChange={(e) => setCommission(e.target.value)} />
+            <p className="text-xs text-muted-foreground">For projects filed by a sales agent or via their referral link.</p>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="discount">Direct-customer discount (%)</Label>
+            <Input id="discount" type="number" min={0} max={50} step={0.5} value={discount} onChange={(e) => setDiscount(e.target.value)} />
+            <p className="text-xs text-muted-foreground">For customers who come to us directly (website or walk-in).</p>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">Changes apply to new projects. Existing projects keep the percentage they were created with.</p>
+      </fieldset>
       <Button type="submit" className="w-fit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
         Save business settings
@@ -96,5 +134,39 @@ export function MarkAllReadButton() {
       {pending && <Loader2 className="animate-spin" />}
       Mark all as read
     </Button>
+  );
+}
+
+export function ChangePasswordForm() {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const { pending, run } = useServerAction();
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => changeOwnPasswordAction(password, confirm), () => {
+          setPassword("");
+          setConfirm("");
+        });
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="own-new">New password</Label>
+          <Input id="own-new" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={10} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="own-confirm">Confirm new password</Label>
+          <Input id="own-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">At least 10 characters with a letter and a number.</p>
+      <Button type="submit" className="w-fit" disabled={pending || !password}>
+        {pending && <Loader2 className="animate-spin" />}
+        Change password
+      </Button>
+    </form>
   );
 }

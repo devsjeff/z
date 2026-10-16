@@ -1,28 +1,43 @@
-import { Building2 } from "lucide-react";
+import { Code2, LayoutTemplate, ShieldCheck } from "lucide-react";
+import { ZepLogo } from "@/components/brand/zep-logo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-6 p-6 md:p-10">
-        <div className="flex items-center gap-2 font-semibold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Building2 className="size-4" />
-          </span>
-          Agency Ops Portal
-        </div>
+        <ZepLogo />
         <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-sm">{children}</div>
+          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl shadow-black/30 sm:p-8">{children}</div>
         </div>
+        <p className="text-center text-xs text-muted-foreground">© ZEP Tech Solution · Accounts are created by the founder or a manager.</p>
       </div>
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-primary via-indigo-700 to-slate-900 lg:block">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.15),transparent_55%)]" />
-        <div className="relative flex h-full flex-col justify-end p-12 text-white">
-          <p className="max-w-md text-2xl font-semibold leading-snug">
-            From client brief to live website — one place for sales, delivery and payments.
+      <div className="relative hidden overflow-hidden bg-[#0d0719] lg:block">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(124,58,237,0.45),transparent_55%),radial-gradient(circle_at_85%_80%,rgba(47,107,255,0.35),transparent_50%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "36px 36px" }}
+        />
+        <div className="relative flex h-full flex-col justify-center gap-8 p-12 xl:p-16">
+          <p className="max-w-md text-4xl leading-tight font-black tracking-tight text-white">
+            From client brief to <span className="text-primary">live website</span> — one place for your whole team.
           </p>
-          <p className="mt-3 max-w-md text-sm text-white/70">
-            Staff accounts are created by invitation only. Ask your founder for access.
-          </p>
+          <ul className="grid max-w-md gap-4">
+            {[
+              { icon: LayoutTemplate, title: "Show designs to clients", text: "Template gallery with phone, tablet and desktop previews." },
+              { icon: Code2, title: "Track every build", text: "Requirements, developers, progress, links and support queries." },
+              { icon: ShieldCheck, title: "Founder-controlled access", text: "You decide who is a manager, developer, sales agent or client." },
+            ].map((f) => (
+              <li key={f.title} className="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#9d5cff] text-white shadow-lg shadow-violet-900/40">
+                  <f.icon className="size-5" />
+                </span>
+                <span>
+                  <span className="block font-semibold text-white">{f.title}</span>
+                  <span className="text-sm text-white/65">{f.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>

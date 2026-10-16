@@ -34,10 +34,16 @@ let projectUrl = "";
 test("1. sales agent submits a client request", async ({ page }) => {
   await signIn(page, env.sales!);
   await page.goto("/projects/new");
-  await page.getByRole("radio", { name: "Gym / Fitness" }).click();
-  await page.getByLabel("Business name").fill(business);
-  await page.getByLabel("Contact person's name").fill("Test Contact");
-  await page.getByLabel("Phone number").fill("+91 98765 43210");
+  await page.getByRole("radio", { name: /Gym \/ Fitness/ }).click();
+  await page.getByLabel(/Business name/).fill(business);
+  await page.getByLabel(/Contact person/).fill("Test Contact");
+  await page.getByLabel(/Phone \/ WhatsApp number/).fill("98765 43210");
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Design step: preview, then select the first gym design.
+  await page.getByRole("button", { name: /^Preview Forge/ }).click();
+  await page.getByRole("button", { name: "Mobile" }).click();
+  await page.getByRole("button", { name: "Select this design" }).click();
+  await expect(page.getByText("Selected design")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("7 pages selected")).toBeVisible();
   await page.getByRole("radio", { name: /Customize pages/ }).click();
@@ -52,6 +58,7 @@ test("1. sales agent submits a client request", async ({ page }) => {
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByText("Submitted").first()).toBeVisible();
   await expect(page.getByText("FAQ")).toBeVisible();
+  await expect(page.getByText("Forge — Dark Fitness Studio").first()).toBeVisible();
   projectUrl = new URL(page.url()).pathname;
 });
 
@@ -70,6 +77,7 @@ test("2. manager reviews and assigns a developer", async ({ page }) => {
 test("3. developer updates progress and shares URLs", async ({ page }) => {
   await signIn(page, env.developer!);
   await page.goto(projectUrl);
+  await expect(page.getByText(/agreed design reference/)).toBeVisible();
   await page.getByRole("button", { name: "Start work" }).click();
   await page.getByLabel("Preview URL").fill("https://preview.example.com");
   await page.getByLabel("Live URL").fill("https://e2e-gym.example.com");

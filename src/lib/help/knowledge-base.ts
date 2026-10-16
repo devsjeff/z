@@ -105,6 +105,34 @@ export const HELP_ENTRIES: HelpEntry[] = [
     link: { href: "/projects/new", label: "Start a new request" },
   },
   {
+    id: "templates-show-client",
+    question: "How do I show website designs to a client?",
+    answer:
+      "Open “Website templates” from the menu, or the Design step of a new request. Filter by the client's business type, tap a design to preview it, and switch between Desktop, Tablet and Mobile to show how it looks on each. Tap “Select template” to use it for the request, or choose “Custom design” if the client wants something different. Every design shows a fictional sample business — the real website uses the client's own name, photos and prices.",
+    keywords: ["template", "templates", "design", "designs", "show client", "gallery", "preview", "sample website", "look", "theme"],
+    roles: ["sales", "manager", "founder"],
+    related: ["templates-customer-link", "new-request"],
+    link: { href: "/templates", label: "Open website templates" },
+  },
+  {
+    id: "templates-customer-link",
+    question: "Can I send a design link to the client?",
+    answer:
+      "Yes. Use “Copy link” or “Open customer view” on any design. The customer link shows only the sample design with fictional content — never your client list, project details, prices you quoted, payments or staff information. It is safe to share on WhatsApp.",
+    keywords: ["customer link", "share design", "send design", "link to client", "whatsapp design", "demo link", "share"],
+    roles: ["sales", "manager", "founder"],
+    related: ["templates-show-client"],
+  },
+  {
+    id: "templates-developer",
+    question: "What does the selected template mean for my work?",
+    answer:
+      "It is the design reference agreed with the client: the look, colours and section layout. It is not a finished website and does not deploy anything. Build the site with the client's real details, photos and prices from the project page, then share your own preview and live URLs as usual. If the catalog design changed after it was chosen, follow the saved version shown on the project.",
+    keywords: ["template", "design reference", "selected template", "which design", "design", "version"],
+    roles: ["developer", "manager", "founder"],
+    related: ["dev-share-link"],
+  },
+  {
     id: "choose-pages",
     question: "How do I choose the website pages?",
     answer:
@@ -335,11 +363,114 @@ export const HELP_ENTRIES: HelpEntry[] = [
     roles: ["founder"],
     link: { href: "/audit", label: "Open audit log" },
   },
+  // ---------------------------------------------------------------- accounts & founder powers
+  {
+    id: "accounts-create",
+    question: "How do I add a manager, developer, sales agent or client login?",
+    answer:
+      "Open Team and press “Add account”. Enter the name, email and role, then either type a password (or press Generate) or choose to email an invitation link. The founder can create any role, including managers. Managers can create developer, sales and client accounts. Share the password privately — nobody can view it later, but it can always be changed.",
+    keywords: ["add account", "create account", "add user", "add manager", "add developer", "add sales", "email password", "login for", "new staff", "team"],
+    roles: ["founder", "manager"],
+    related: ["accounts-password", "founder-deactivate"],
+    link: { href: "/team", label: "Open team" },
+  },
+  {
+    id: "accounts-password",
+    question: "How do I change someone's password or email?",
+    answer:
+      "On the Team page use “Password” or “Email” next to the person. The founder can change anyone's; a manager can change developer, sales and client accounts. Every change is recorded in the audit log and the person is notified. Existing passwords are never shown to anyone.",
+    keywords: ["change password", "reset password", "set password", "change email", "forgot", "locked out", "new password"],
+    roles: ["founder", "manager"],
+    related: ["accounts-create"],
+  },
+  {
+    id: "founder-view-as",
+    question: "How do I see what a manager or developer sees?",
+    answer:
+      "Use “View as” at the top of the screen (or on the Team page) and pick a manager, developer or sales agent. The portal shows their dashboard, projects and menus exactly as they see them. It is read-only — nothing can be changed while viewing — and “Exit” returns you to your own founder view.",
+    keywords: ["view as", "switch profile", "switch", "impersonate", "see as", "manager view", "developer view", "login as"],
+    roles: ["founder"],
+    related: ["accounts-create"],
+  },
+  {
+    id: "client-access-grant",
+    question: "How do I give a customer access to follow their project?",
+    answer:
+      "Create a client account on the Team page (role “Client”), then press “Projects” next to that client and add their project. The customer signs in at the same login page and sees only their own projects: progress, preview and live links, and their support requests. Internal notes, prices you discussed internally and staff details stay hidden.",
+    keywords: ["client login", "customer login", "client access", "grant access", "customer portal", "customer account"],
+    roles: ["founder", "manager"],
+    related: ["support-desk"],
+  },
+  {
+    id: "support-desk",
+    question: "Where are customer bugs and questions?",
+    answer:
+      "Open Support. Every request from a client — bugs, questions, remote-support requests and change requests — is listed with its status and project. Assign it, reply (use “Internal note” for staff-only comments), and mark it resolved. The Support page also shows a summary report of open requests by type.",
+    keywords: ["support", "bug", "bugs", "query", "queries", "ticket", "remote", "customer request", "complaint"],
+    roles: ["founder", "manager", "developer", "sales"],
+    link: { href: "/support", label: "Open support" },
+  },
+  {
+    id: "leads-enquiries",
+    question: "Where do website enquiries go?",
+    answer:
+      "Enquiries from the public ZEP website appear under Enquiries. Managers assign and follow them up, then press “Convert to project” to start a request. Sales agents see enquiries that came through their personal referral link, which is credited to them automatically.",
+    keywords: ["enquiry", "enquiries", "lead", "leads", "website form", "quote request", "referral", "commission"],
+    roles: ["founder", "manager", "sales"],
+    link: { href: "/leads", label: "Open enquiries" },
+  },
+  {
+    id: "sales-referral",
+    question: "How do I get credit for customers I bring?",
+    answer:
+      "Requests you file yourself are credited to you automatically. You can also share your personal referral link from your dashboard — enquiries made through it are credited to you. Commission details are visible to you, managers and the founder only.",
+    keywords: ["commission", "referral", "referral link", "credit", "my link", "incentive"],
+    roles: ["sales"],
+    link: { href: "/dashboard", label: "Open dashboard" },
+  },
+  // ---------------------------------------------------------------- clients
+  {
+    id: "client-track",
+    question: "How do I follow my website project?",
+    answer:
+      "Open My projects. You will see the current stage, overall progress, the preview link while we build and the live link once your website is published, plus the design you chose.",
+    keywords: ["my project", "progress", "status", "track", "where is", "website ready", "preview", "live"],
+    roles: ["client"],
+    related: ["client-support", "client-pay"],
+    link: { href: "/portal", label: "Open my projects" },
+  },
+  {
+    id: "client-support",
+    question: "How do I report a bug or ask a question?",
+    answer:
+      "Press “New request”, choose Bug, Question, Remote support or Change request, and describe it. You can reply in the same request later. You will get a notification whenever the ZEP team replies.",
+    keywords: ["bug", "problem", "issue", "question", "query", "support", "help", "error", "not working", "change"],
+    roles: ["client"],
+    related: ["client-remote"],
+    link: { href: "/portal/support/new", label: "New request" },
+  },
+  {
+    id: "client-remote",
+    question: "Can someone help me remotely?",
+    answer:
+      "Yes. Raise a “Remote support” request and mention a time that suits you. The team will confirm the time and how to connect.",
+    keywords: ["remote", "screen share", "call me", "anydesk", "connect", "remote support"],
+    roles: ["client"],
+  },
+  {
+    id: "client-pay",
+    question: "How do I pay?",
+    answer:
+      "When a payment is due, it appears on your project page with a secure “Pay now” link from our payment provider. Never share card or UPI PIN details with anyone — ZEP staff will never ask for them.",
+    keywords: ["pay", "payment", "invoice", "amount due", "upi", "card"],
+    roles: ["client"],
+  },
 ];
 
 export const DEFAULT_SUGGESTIONS: Record<Role, string[]> = {
-  sales: ["new-request", "choose-pages", "track-status", "live-link", "change-requirements"],
-  developer: ["dev-my-work", "dev-share-link", "dev-progress", "dev-review", "dev-revisions"],
-  manager: ["mgr-review", "mgr-assign", "mgr-payment-request", "payment-confirmed", "mgr-workload"],
-  founder: ["founder-invite", "mgr-payment-request", "refund-how", "payment-failed", "founder-audit"],
+  sales: ["new-request", "templates-show-client", "sales-referral", "track-status", "live-link"],
+  developer: ["dev-my-work", "templates-developer", "dev-share-link", "dev-progress", "dev-review"],
+  manager: ["mgr-review", "mgr-assign", "accounts-create", "support-desk", "leads-enquiries"],
+  founder: ["accounts-create", "founder-view-as", "leads-enquiries", "refund-how", "founder-audit"],
+  client: ["client-track", "client-support", "client-remote", "client-pay"],
 };

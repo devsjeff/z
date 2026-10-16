@@ -1,7 +1,15 @@
 import { z } from "zod";
-import { BUSINESS_CATEGORIES, MAX_PAGE_NAME, MAX_PAGES } from "@/lib/domain/page-templates";
+import { BUSINESS_CATEGORIES, MAX_PAGE_NAME, MAX_PAGES, type BusinessCategory } from "@/lib/domain/page-templates";
 import { isSafeHttpsUrl } from "@/lib/domain/urls";
 import { MAX_AMOUNT_SUBUNITS } from "@/lib/domain/money";
+import { INDIAN_STATES, parsePhone, PHONE_HELP, PINCODE_PATTERN } from "@/lib/domain/contact";
+import {
+  buildTemplateSnapshot,
+  getTemplate,
+  isTemplateAllowedFor,
+  resolveTemplateSelection,
+  TEMPLATE_ID_PATTERN,
+} from "@/lib/site-templates/catalog";
 
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -31,7 +39,21 @@ export const phoneSchema = z
   .string()
   .trim()
   .min(1, "Phone number is required.")
-  .regex(/^\+?[0-9][0-9 ()-]{6,19}$/, "Enter a valid phone number (digits, spaces, + and - only).");
+  .refine((v) => parsePhone(v) !== null, PHONE_HELP);
+
+const stateSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v ?? "")
+  .refine((v) => v === "" || (INDIAN_STATES as readonly string[]).includes(v), "Choose a state from the list.");
+
+const pincodeSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v ?? "")
+  .refine((v) => v === "" || PINCODE_PATTERN.test(v), "Enter a valid 6-digit PIN code, or leave it empty.");
 
 export const clientSchema = z.object({
   contactName: z.string().trim().min(1, "Contact person's name is required.").max(120, "Name is too long."),
@@ -45,6 +67,9 @@ export const clientSchema = z.object({
   businessName: z.string().trim().min(1, "Business name is required.").max(160, "Business name is too long."),
   category: z.enum(BUSINESS_CATEGORIES, { error: "Choose a business category." }),
   city: optionalText(120, "City"),
+  state: stateSchema,
+  pincode: pincodeSchema,
+  address: optionalText(300, "Address"),
   referenceUrl: optionalHttpsUrl,
 });
 
@@ -94,46 +119,126 @@ export const confirmationSchema = z.object({
   confirmed: z.literal(true, { error: "Please confirm you have checked the required details." }),
 });
 
+// ---------------------------------------------------------------- design
+
+const designFields = {
+  designMode: z.enum(["template", "custom", ""]).default(""),
+  templateId: z.string().trim().max(80).default(""),
+  /** True when re-saving the template that is already stored on the project. */
+  keepTemplateSnapshot: z.boolean().default(false),
+};
+
+interface DesignInput {
+  category?: BusinessCategory | "";
+  designMode: "template" | "custom" | "";
+  templateId: string;
+  keepTemplateSnapshot: boolean;
+}
+
+/** Shared check used by the wizard step, drafts and full submissions. */
+export function checkDesign(v: DesignInput, ctx: z.RefinementCtx, required: boolean) {
+  if (!v.designMode) {
+    if (required) ctx.addIssue({ code: "custom", path: ["designMode"], message: "Choose a design template or “Custom design”." });
+    return;
+  }
+  if (v.designMode === "custom") return;
+  if (v.keepTemplateSnapshot) {
+    // The stored snapshot is kept; the database verifies it matches this project.
+    if (!TEMPLATE_ID_PATTERN.test(v.templateId)) ctx.addIssue({ code: "custom", path: ["templateId"], message: "Choose a design template." });
+    const t = getTemplate(v.templateId);
+    if (t && !isTemplateAllowedFor(t, v.category)) {
+      ctx.addIssue({ code: "custom", path: ["templateId"], message: "The chosen design is for a different business category. Choose a matching design." });
+    }
+    return;
+  }
+  const result = resolveTemplateSelection({ designMode: v.designMode, templateId: v.templateId, category: v.category });
+  if (!result.ok) ctx.addIssue({ code: "custom", path: ["templateId"], message: result.error });
+}
+
+export const designSchema = z
+  .object({ category: z.enum(BUSINESS_CATEGORIES).optional(), ...designFields })
+  .superRefine((v, ctx) => checkDesign(v, ctx, true));
+
+// ---------------------------------------------------------------- full / draft
+
+const submitBase = clientSchema
+  .extend(pagesSchema.shape)
+  .extend(detailsSchema.shape)
+  .extend(confirmationSchema.shape)
+  .extend(designFields);
+
 /** Full submission: every step must be valid. */
-export const intakeSubmitSchema = clientSchema.extend(pagesSchema.shape).extend(detailsSchema.shape).extend(confirmationSchema.shape);
+export const intakeSubmitSchema = submitBase.superRefine((v, ctx) => checkDesign(v, ctx, true));
 export type IntakeSubmit = z.infer<typeof intakeSubmitSchema>;
 
 /**
  * Drafts only need enough to identify the client; everything else may be
  * incomplete but must still be well-formed if present.
  */
-export const intakeDraftSchema = z.object({
-  contactName: z.string().trim().max(120).default(""),
-  phone: z.string().trim().max(25).default(""),
-  email: z.string().trim().max(254).default(""),
-  businessName: z.string().trim().min(1, "Enter at least the business name to save a draft.").max(160),
-  category: z.enum(BUSINESS_CATEGORIES, { error: "Choose a business category." }),
-  city: z.string().trim().max(120).default(""),
-  referenceUrl: z.string().trim().max(2048).default(""),
-  pageMode: z.enum(["default", "custom"]).default("default"),
-  pages: z.array(pageSchema).max(MAX_PAGES).default([]),
-  deadline: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
-  priority: z.enum(PRIORITIES).default("normal"),
-  packageName: z.string().trim().max(120).default(""),
-  budgetEstimate: z.number().int().min(0).max(MAX_AMOUNT_SUBUNITS).nullable().default(null),
-  referenceUrls: z.array(z.string().trim().max(2048)).max(10).default([]),
-  requirements: z.string().trim().max(5000).default(""),
-  confirmed: z.boolean().default(false),
-});
+export const intakeDraftSchema = z
+  .object({
+    contactName: z.string().trim().max(120).default(""),
+    phone: z.string().trim().max(25).default(""),
+    email: z.string().trim().max(254).default(""),
+    businessName: z.string().trim().min(1, "Enter at least the business name to save a draft.").max(160),
+    category: z.enum(BUSINESS_CATEGORIES, { error: "Choose a business category." }),
+    city: z.string().trim().max(120).default(""),
+    state: z
+      .string()
+      .trim()
+      .default("")
+      .refine((v) => v === "" || (INDIAN_STATES as readonly string[]).includes(v), "Choose a state from the list."),
+    pincode: z
+      .string()
+      .trim()
+      .default("")
+      .refine((v) => v === "" || PINCODE_PATTERN.test(v), "Enter a valid 6-digit PIN code, or leave it empty."),
+    address: z.string().trim().max(300, "Address must be 300 characters or fewer.").default(""),
+    referenceUrl: z.string().trim().max(2048).default(""),
+    pageMode: z.enum(["default", "custom"]).default("default"),
+    pages: z.array(pageSchema).max(MAX_PAGES).default([]),
+    deadline: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
+    priority: z.enum(PRIORITIES).default("normal"),
+    packageName: z.string().trim().max(120).default(""),
+    budgetEstimate: z.number().int().min(0).max(MAX_AMOUNT_SUBUNITS).nullable().default(null),
+    referenceUrls: z.array(z.string().trim().max(2048)).max(10).default([]),
+    requirements: z.string().trim().max(5000).default(""),
+    confirmed: z.boolean().default(false),
+    ...designFields,
+  })
+  .superRefine((v, ctx) => checkDesign(v, ctx, false));
 export type IntakeDraft = z.infer<typeof intakeDraftSchema>;
 
 export const STEP_SCHEMAS = [clientSchema, pagesSchema, detailsSchema] as const;
+
+/** Design fields for the database. Snapshots are always built here, from the catalog. */
+function designPayload(input: IntakeDraft) {
+  if (input.designMode === "custom") return { design_mode: "custom" };
+  if (input.designMode !== "template") return { design_mode: null };
+  if (input.keepTemplateSnapshot) return { design_mode: "template", template_id: input.templateId, template_keep: true };
+  const template = getTemplate(input.templateId);
+  if (!template) throw new Error("Unknown template — validate with intakeDraftSchema first");
+  return {
+    design_mode: "template",
+    template_id: template.id,
+    template_version: template.version,
+    template_snapshot: buildTemplateSnapshot(template),
+  };
+}
 
 /** Turn a validated intake payload into the JSON shape the database RPCs expect. */
 export function toRpcPayload(input: IntakeDraft) {
   return {
     client: {
       contact_name: input.contactName,
-      phone: input.phone,
+      phone: parsePhone(input.phone)?.display ?? input.phone,
       email: input.email,
       business_name: input.businessName,
       category: input.category,
       city: input.city,
+      state: input.state,
+      pincode: input.pincode,
+      address: input.address,
       reference_url: input.referenceUrl,
     },
     project: {
@@ -145,6 +250,7 @@ export function toRpcPayload(input: IntakeDraft) {
       requirements: input.requirements,
       page_mode: input.pageMode,
       confirmed: input.confirmed,
+      ...designPayload(input),
     },
     pages: input.pages.map((p) => ({ name: p.name, is_default: p.isDefault })),
   };

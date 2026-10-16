@@ -70,6 +70,9 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
        sales:profiles!projects_sales_agent_id_fkey(full_name)`,
       { count: "exact" },
     );
+  // Explicit scoping (RLS already does this for real users; needed for the founder's read-only "view as").
+  if (user.role === "sales") query = query.eq("sales_agent_id", user.id);
+  if (user.role === "developer") query = query.eq("developer_id", user.id);
   if (q) query = query.or(`title.ilike.%${q}%,reference.ilike.%${q}%`);
   if (status && (PROJECT_STATUSES as readonly string[]).includes(status)) query = query.eq("status", status);
   else if (status === "active") query = query.not("status", "in", "(completed,cancelled,draft)");

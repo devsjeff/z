@@ -1,0 +1,110 @@
+import { BUSINESS_CATEGORIES, CATEGORY_LABELS, type BusinessCategory, type PageEntry } from "@/lib/domain/page-templates";
+import { CATERING_TEMPLATES, CLINIC_TEMPLATES, GYM_TEMPLATES, RESTAURANT_TEMPLATES } from "./catalog/core";
+import { EDUCATION_TEMPLATES, HOTEL_TEMPLATES, RETAIL_TEMPLATES, SALON_TEMPLATES, SERVICES_TEMPLATES } from "./catalog/extended";
+import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_TEMPLATES, REAL_ESTATE_TEMPLATES } from "./catalog/more";
+import type { SiteTemplate, TemplateCategory, TemplateSnapshot } from "./types";
+
+/** The curated catalog. Add new designs to the category files; ids must never change. */
+export const SITE_TEMPLATES: readonly SiteTemplate[] = [
+  ...GYM_TEMPLATES,
+  ...RESTAURANT_TEMPLATES,
+  ...CLINIC_TEMPLATES,
+  ...CATERING_TEMPLATES,
+  ...SALON_TEMPLATES,
+  ...EDUCATION_TEMPLATES,
+  ...HOTEL_TEMPLATES,
+  ...RETAIL_TEMPLATES,
+  ...SERVICES_TEMPLATES,
+  ...REAL_ESTATE_TEMPLATES,
+  ...PHOTOGRAPHY_TEMPLATES,
+  ...AUTOMOBILE_TEMPLATES,
+  ...INTERIOR_TEMPLATES,
+  ...EVENT_TEMPLATES,
+];
+
+export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
+
+/** Same rule as the database CHECK on projects.template_id. */
+export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]{3,80}$/;
+
+export const DESIGN_MODES = ["template", "custom"] as const;
+export type DesignMode = (typeof DESIGN_MODES)[number];
+
+const BY_ID = new Map(SITE_TEMPLATES.map((t) => [t.id, t]));
+const BY_SLUG = new Map(SITE_TEMPLATES.map((t) => [t.slug, t]));
+
+export function getTemplate(id: string | null | undefined): SiteTemplate | undefined {
+  return id ? BY_ID.get(id) : undefined;
+}
+
+export function getTemplateBySlug(slug: string | null | undefined): SiteTemplate | undefined {
+  return slug ? BY_SLUG.get(slug) : undefined;
+}
+
+/** A template may be used for its own category; "Other" businesses may use any design. */
+export function isTemplateAllowedFor(template: SiteTemplate, category: BusinessCategory | "" | null | undefined): boolean {
+  return !category || category === "other" || template.category === category;
+}
+
+export function templatesForCategory(category: BusinessCategory | "" | null | undefined): SiteTemplate[] {
+  return SITE_TEMPLATES.filter((t) => category && category !== "other" ? t.category === category : true);
+}
+
+/** Case-insensitive search over name, style, audience, features and category label. */
+export function searchTemplates(query: string, category?: BusinessCategory | "" | null): SiteTemplate[] {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return templatesForCategory(category).filter((t) => {
+    if (terms.length === 0) return true;
+    const haystack = [t.name, t.style, t.description, t.idealFor, CATEGORY_LABELS[t.category], ...t.features, ...t.pages]
+      .join(" ")
+      .toLowerCase();
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+export function templatePageEntries(template: SiteTemplate): PageEntry[] {
+  return template.pages.map((name) => ({ name, isDefault: true }));
+}
+
+export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot {
+  return {
+    id: template.id,
+    slug: template.slug,
+    version: template.version,
+    name: template.name,
+    category: template.category,
+    style: template.style,
+    pages: [...template.pages],
+    features: [...template.features],
+  };
+}
+
+export function demoPath(slug: string): string {
+  return `/demo/${slug}`;
+}
+
+export type TemplateSelectionResult =
+  | { ok: true; designMode: DesignMode | null; template: SiteTemplate | null }
+  | { ok: false; error: string };
+
+/**
+ * Validate a design choice coming from the browser against the curated
+ * catalog. The browser only ever sends an id; snapshots are built on the server.
+ */
+export function resolveTemplateSelection(input: {
+  designMode: string | null | undefined;
+  templateId: string | null | undefined;
+  category: BusinessCategory | "" | null | undefined;
+}): TemplateSelectionResult {
+  const mode = input.designMode || null;
+  if (mode === null) return { ok: true, designMode: null, template: null };
+  if (mode === "custom") return { ok: true, designMode: "custom", template: null };
+  if (mode !== "template") return { ok: false, error: "Choose a design template or custom design." };
+  if (!input.templateId || !TEMPLATE_ID_PATTERN.test(input.templateId)) return { ok: false, error: "Choose a design template." };
+  const template = getTemplate(input.templateId);
+  if (!template) return { ok: false, error: "That design template is not available. Choose another one." };
+  if (!isTemplateAllowedFor(template, input.category)) {
+    return { ok: false, error: `“${template.name}” is for a different business category. Choose a matching design.` };
+  }
+  return { ok: true, designMode: "template", template };
+}

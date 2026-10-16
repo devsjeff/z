@@ -2,10 +2,30 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Paths that work without a session. Everything else requires sign-in. */
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/", "/pay/", "/api/", "/forbidden"];
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/", "/pay/", "/api/", "/forbidden", "/demo/", "/designs", "/support-centre"];
 
 function isPublic(pathname: string) {
   return pathname === "/" || PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));
+}
+
+const REFERRAL_COOKIE = "zep_ref";
+
+/**
+ * Remember a sales agent's referral code (?ref=ABCD1234) for 30 days so a
+ * later quote request is credited to them. Silent: nothing is shown to visitors.
+ */
+function withReferral(request: NextRequest, response: NextResponse) {
+  const ref = request.nextUrl.searchParams.get("ref")?.toUpperCase();
+  if (ref && /^[A-Z0-9]{8}$/.test(ref)) {
+    response.cookies.set(REFERRAL_COOKIE, ref, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  return response;
 }
 
 /**
@@ -20,7 +40,7 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (!url || !key) {
-    if (isPublic(pathname)) return response;
+    if (isPublic(pathname)) return withReferral(request, response);
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";
@@ -51,13 +71,13 @@ export async function proxy(request: NextRequest) {
     login.search = `?next=${encodeURIComponent(pathname + search)}`;
     return NextResponse.redirect(login);
   }
-  if (signedIn && (pathname === "/login" || pathname === "/")) {
+  if (signedIn && pathname === "/login") {
     const dashboard = request.nextUrl.clone();
     dashboard.pathname = "/dashboard";
     dashboard.search = "";
     return NextResponse.redirect(dashboard);
   }
-  return response;
+  return withReferral(request, response);
 }
 
 export const config = {

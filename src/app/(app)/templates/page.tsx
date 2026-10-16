@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { can } from "@/lib/domain/roles";
+import { isCategory } from "@/lib/domain/page-templates";
+import { returnableProject } from "@/lib/queries/projects";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
+import { readParam } from "@/components/pagination";
+import { TemplateGallery } from "@/components/site-templates/template-gallery";
+
+export const metadata: Metadata = { title: "Website templates" };
+
+export default async function TemplatesPage({ searchParams }: PageProps<"/templates">) {
+  const user = await requireUser();
+  const sp = await searchParams;
+  const category = readParam(sp.category);
+  const project = await returnableProject(readParam(sp.project), user);
+  const canSelect = can(user.role, "project.create");
+  const backHref = project ? `/projects/${project.id}/edit` : canSelect ? "/projects/new" : null;
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        title="Website templates"
+        description="Show clients real design options on your phone or laptop. Every design uses fictional sample content, so the customer link is safe to share."
+        actions={
+          backHref && (
+            <Button variant="outline" asChild>
+              <Link href={backHref}>
+                <ArrowLeft /> Back to requirements
+              </Link>
+            </Button>
+          )
+        }
+      />
+      {user.role === "developer" && (
+        <p className="rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
+          Templates are design references agreed with clients. They are not built client websites.
+        </p>
+      )}
+      <TemplateGallery
+        mode="browse"
+        initialCategory={category && isCategory(category) && category !== "other" ? category : ""}
+        canSelect={canSelect}
+        returnProjectId={project?.id ?? null}
+      />
+    </div>
+  );
+}

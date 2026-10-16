@@ -1,12 +1,19 @@
-# Agency Ops Portal
+# ZEP — Agency Ops Portal
 
-An internal operating system for a web development agency. It runs the whole path from the first client conversation to a live website and payment:
+The website and operating system for **ZEP Tech Solution**, a web development agency. It runs the whole path from a visitor's first enquiry to a live website, payment and after-sales support:
 
-- **Sales agents** fill in a guided client request (pages, deadline, logo/photos) and track their projects.
-- **Managers** review requests, assign developers, review the work and request payments.
+- **Public website** (`/`, `/designs`, `/support-centre`): services, 42 live sample designs across 14 business types, FAQ, and a **free-quote form** that lands in the team's Enquiries inbox.
+- **Sales agents** show clients designs, fill in a guided request and track their projects. Each agent has a private **referral link**; enquiries that arrive through it are credited to them.
+- **Managers** review requests, assign developers, handle enquiries and support, request payments, and **create developer, sales and client accounts** (email + password).
 - **Developers** see only their assigned projects, post progress and share preview/live links.
-- **The founder** controls staff access and approves payments and refunds. There is also an audit log.
+- **The founder (CEO)** has full control: creates and removes managers and anyone else, sets emails and passwords, approves payments and refunds, sets commission/discount rates, sees the audit log, and can **view the portal as any manager, sales agent or developer** (read-only).
+- **Clients** log in to a separate **client portal** to follow progress, see payments, and raise bug reports, questions, change requests or remote-support requests.
 - A built-in **Help assistant** (bottom-right) answers common questions from a hand-written FAQ. It uses **no AI and no external service**.
+
+> **Two database updates are waiting.** If you set the portal up before these changes, run `npx supabase db push` to apply
+> `20261017000100_accounts_clients_support.sql` (client accounts, support desk, account hierarchy, 5 new business types) and
+> `20261018000100_leads_referrals.sql` (public enquiries, referral links, commission/discount). Until then those screens show a
+> "needs the latest database update" note instead of failing.
 
 > **Status at a glance**
 >
@@ -14,6 +21,7 @@ An internal operating system for a web development agency. It runs the whole pat
 > |---|---|
 > | App, UI, business rules, migrations, RLS policies | Implemented. Unit and database tests pass locally. |
 > | Database security (RLS, functions, storage policy) | Verified against real PostgreSQL in-process (PGlite) with Supabase-like roles. |
+> | Website template gallery and public demo previews | Implemented. Rendering, catalog rules, selection storage and access rules are covered by tests; demo pages checked in a browser. The signed-in gallery screens need a Supabase project to view. |
 > | Supabase Auth / Storage / email delivery | Implemented. **Not yet verified against a live Supabase project** (none was connected during development). |
 > | Razorpay | Implemented (Payment Links, webhooks, refunds, reconciliation). **Not verified against Razorpay.** Default mode is **SIMULATED** (no real money; clearly labelled). |
 > | Scheduled cleanup | Implemented (dry-run by default). **Not scheduled** until you deploy and set `CRON_SECRET`. |
@@ -165,11 +173,53 @@ Set `DEMO_USER_PASSWORD` in `.env.local` (12+ characters with letters and digits
 npm run seed:demo
 ```
 
-This creates demo staff (`demo.founder@example.test`, `demo.manager@…`, `demo.sales@…`, `demo.sales2@…`, `demo.dev@…`, `demo.dev2@…`) and three projects named "[DEMO] …". It refuses to run in production, and refuses non-local Supabase projects unless you add `--allow-remote`.
+This creates demo staff (`demo.founder@example.test`, `demo.manager@…`, `demo.sales@…`, `demo.sales2@…`, `demo.dev@…`, `demo.dev2@…`) and three projects named "[DEMO] …", each with a design template selected. It refuses to run in production, and refuses non-local Supabase projects unless you add `--allow-remote`.
+
+### 2.8 Updating an existing installation
+
+The template gallery adds one migration, `supabase/migrations/20261016000100_site_templates.sql`. It adds the five new business categories, optional state/PIN/address fields, and the project's design selection. Existing projects are untouched and show "No design recorded". Apply it like any other migration:
+
+```bash
+npx supabase db push
+```
+
+No new environment variables or external services are needed.
 
 ---
 
-## 3. Payments (Razorpay)
+## 3. ZEP website, accounts and client portal
+
+**Public website.** `/` (home), `/designs` (gallery with category filter and search) and `/support-centre` are public. Every design opens a live sample at `/demo/<design>`. "I like this design" and "Ask for a quote" pre-fill the **free-quote form**. The form is protected by a hidden honeypot field, a minimum fill time and database rate limits (3 per phone per day, 5 per network per hour). Submissions are stored by the server with the service role (`submit_public_lead`) and appear under **Enquiries** (`/leads`).
+
+**Commission and direct-customer discount (internal only).** Nothing about this appears on public pages or in the client portal, and client accounts cannot read the rates.
+- A project created by a sales agent, or an enquiry that came through an agent's referral link (`/?ref=CODE`, remembered for 30 days in an http-only cookie), is marked **agent** / **agent referral** and earns that agent the commission rate.
+- A customer who comes directly (website without a referral, or a request created by a manager/founder) is marked **direct** and gets the direct-customer discount rate.
+- The founder sets both rates (0–50%) in **Settings → Business settings**. Each project keeps the rate it was created with; founders and managers can correct the source on the project page ("Source & commission"). **Reports → Agent commission** totals commission on money actually received after refunds.
+
+**Accounts.** Founder → managers → everyone else. **Team & accounts** (`/team`) lets the founder create, edit, deactivate or reactivate any account and change emails/passwords; managers can do the same for developer, sales and client accounts only. Accounts can be created with a password you set (shared privately) or with an emailed invitation. Client accounts are linked to their projects with **Projects access**.
+
+**View as.** The founder can open the portal as any active manager, sales agent or developer from the "View as" menu. It is **read-only**: every action is refused until you press **Exit**.
+
+**Client portal** (`/portal`): progress, stage timeline, preview/live links, payment links and receipts, support requests (bug, question, remote support, change request) with replies from the team, notifications and password change. Staff handle requests in **Support desk** (`/support`); internal notes there are never shown to clients.
+
+## 4. Website template gallery
+
+Sales agents can show clients real website designs on a phone or laptop, then send the exact choice to developers.
+
+- **Where:** "Website templates" in the menu (`/templates`), and the **Design** step of every new request.
+- **What's included:** 42 designs, 3 for each business type: Gym / Fitness, Restaurant / Café, Hospital / Clinic, Catering, Salon / Spa, Coaching / Education, Hotel / Travel, Local shop / Retail, Professional / Home services, Real estate / Builder, Photography / Studio, Automobile / Garage, Interior design, and Events / Wedding planner. The last five need the `20261017` database update before they can be saved on a request. "Other business" can use any design, or **Custom design / No template**.
+- **Preview:** each design renders live (not a screenshot) at **Desktop, Tablet and Mobile** widths. Cards show the design itself, its style, who it suits, its default pages and features. Search by name, style or feature (e.g. "dark", "menu", "WhatsApp").
+- **Customer link:** "Copy link" or "Open customer view" gives a public page at `/demo/<design>`. It contains **only fixed sample content** (a fictional business, labelled "SAMPLE DESIGN"), with no client, project, payment or staff information and no working phone numbers. It is safe to send on WhatsApp.
+- **Selecting:** choosing a design fills the request's recommended pages from that design (still fully editable). The project stores the design id, version and a **snapshot**, so later catalog changes never silently change an agreed request.
+- **Managers** see the chosen design on the project and can change it with **Correct requirements**. The change is recorded in the requirement history, the activity feed and the audit log.
+- **Developers** see the design, version, pages and a preview, with a clear note that it is a **design reference, not a built website**. The portal does not generate or deploy client websites; developers still share their own preview and live URLs.
+- **India-friendly details:** bilingual (English + Hindi) labels on key intake fields and sample content; prices in ₹; Indian mobile/landline validation; optional state, city and PIN code; and on the project page, click-to-call, WhatsApp click-to-chat and Google Maps directions links built from the client's real number and address. These are plain links: no API key or paid service.
+
+To add or change designs, see [docs/TEMPLATE_SOURCES.md](docs/TEMPLATE_SOURCES.md#adding-a-new-design).
+
+---
+
+## 5. Payments (Razorpay)
 
 The app starts in **simulated mode**. Payment links are fake, pages carry a "SIMULATED — no real money" label, and staff can press "Simulate: customer pays". Simulation is switched off automatically in production builds.
 
@@ -183,7 +233,7 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 
 ---
 
-## 4. Testing
+## 6. Testing
 
 | Command | What it covers |
 |---|---|
@@ -204,7 +254,7 @@ E2E_PASSWORD=<same as DEMO_USER_PASSWORD>
 
 ---
 
-## 5. Project structure
+## 7. Project structure
 
 ```
 .
@@ -215,16 +265,20 @@ E2E_PASSWORD=<same as DEMO_USER_PASSWORD>
 │   │   │   ├── dashboard/     role-specific dashboards (live counts only)
 │   │   │   ├── projects/      list, new (intake wizard), [id] detail, [id]/edit, actions
 │   │   │   ├── payments/      ledger, [id] detail, payment/refund/issue actions
+│   │   │   ├── templates/     template gallery + [slug] full-size preview (signed in)
 │   │   │   ├── refunds/  issues/  reports/  team/  audit/  settings/  notifications/  help/
 │   │   ├── api/               webhooks/razorpay, cron/cleanup, health, assets/[id]
 │   │   ├── auth/confirm/      verifies invite/recovery tokens
+│   │   ├── demo/[slug]/       PUBLIC customer-safe design previews (static sample content only)
 │   │   ├── pay/               payment callback, status and simulated pages (public)
 │   │   └── forbidden/, not-found.tsx, error.tsx
-│   ├── components/            app shell, badges, dialogs, help assistant, shadcn/ui
+│   ├── components/            app shell, badges, dialogs, help assistant, shadcn/ui,
+│   │                          site-templates/ (shared design renderer, gallery, preview frame)
 │   ├── lib/
 │   │   ├── domain/            roles, project status rules, page templates, money, uploads, urls
 │   │   ├── payments/          Razorpay client, signatures, webhook parsing, payment service
 │   │   ├── maintenance/       cleanup job, cron auth
+│   │   ├── site-templates/    template catalog (27 designs), types, selection rules
 │   │   ├── help/              Q&A knowledge base + matcher (no AI)
 │   │   ├── supabase/          server / browser / admin clients
 │   │   ├── auth/session.ts    data-access layer (who is signed in, role checks)
@@ -237,19 +291,21 @@ E2E_PASSWORD=<same as DEMO_USER_PASSWORD>
 ├── scripts/                   bootstrap-founder, seed-demo, cleanup
 ├── tests/                     unit/ and db/ (PGlite) Vitest suites
 ├── e2e/                       Playwright smoke + workflow tests
-├── docs/                      ARCHITECTURE, PAYMENTS, DEPLOYMENT, OPERATIONS
+├── docs/                      ARCHITECTURE, PAYMENTS, DEPLOYMENT, OPERATIONS, TEMPLATE_SOURCES
 └── .github/workflows/ci.yml   lint, typecheck, tests, audit, build, e2e
 ```
 
-## 6. More documentation
+## 8. More documentation
 
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: technology choices, security model, tables and relationships, role matrix, project lifecycle
 - **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: Razorpay test and live setup, webhooks, event → status mapping, refunds
 - **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: Vercel deployment, production checklist, backups, rollback
+- **[docs/TEMPLATE_SOURCES.md](docs/TEMPLATE_SOURCES.md)**: where the template designs come from, licences, adding new designs
 - **[docs/OPERATIONS.md](docs/OPERATIONS.md)**: cleanup and retention, scheduling, health checks, troubleshooting
 
-## 7. Assumptions made
+## 9. Assumptions made
 
+- Template designs live in TypeScript (`src/lib/site-templates/`), not in database tables; projects store a snapshot of the chosen design. Photo areas in designs are stylised artwork labelled "Sample photo"; real photos come from the client.
 - Currency is INR. Amounts are stored as integer paise; the schema accepts any 3-letter currency for future use.
 - Customer-facing payments use **Razorpay Payment Links**: no checkout page to host, and the link can be shared on WhatsApp. Order signature verification is also implemented for a future Standard Checkout flow.
 - Allowed uploads: PNG, JPG, WebP, GIF, PDF, at most 10 MB each and 20 per project. SVG is refused because it can contain scripts.

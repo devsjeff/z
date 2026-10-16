@@ -39,9 +39,9 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 
 | Table | Purpose | Key relationships |
 |---|---|---|
-| `profiles` | Staff: name, email, role, phone, active flag | `id` → `auth.users` (restrict delete; deactivate instead) |
-| `clients` | Business and contact details | `created_by` → profiles |
-| `projects` | Request, status, priority, deadline, progress, links, frozen `original_submission` | → clients, sales agent / developer / manager → profiles |
+| `profiles` | Staff and client accounts: name, email, role (`founder`, `manager`, `sales`, `developer`, `client`), phone, active flag, 8-character `referral_code` for sales/manager/founder | `id` → `auth.users` (restrict delete; deactivate instead) |
+| `clients` | Business and contact details, category (10 types), optional state / PIN code / address (for Maps links) | `created_by` → profiles |
+| `projects` | Request, status, priority, deadline, progress, links, frozen `original_submission`; internal attribution: `acquisition` (`agent` / `agent_referral` / `direct`), `referral_agent_id`, `commission_percent`, `discount_percent`, `lead_id`; design choice: `design_mode` (`template` / `custom` / NULL for older requests), `template_id`, `template_version`, `template_snapshot` (a CHECK keeps them consistent) | → clients, sales agent / developer / manager → profiles |
 | `project_pages` | Selected pages with order, slug and default flag | → projects (cascade) |
 | `project_assets` | Storage path and metadata of uploaded files | → projects, clients |
 | `project_updates` | Comments, progress, blockers, revision requests; visibility `everyone` / `internal` | → projects, author → profiles |
@@ -54,10 +54,29 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 | `payment_issue_notes` | *Extra table:* investigation notes with authorship and the "technical part resolved" marker | → payment_issues |
 | `notifications` | In-app notifications with read status | → profiles |
 | `audit_logs` | Append-only actor / action / entity / metadata | → profiles |
-| `app_settings` | *Extra table:* founder-editable defaults (agency name, default deadline, priority, currency) | |
+| `app_settings` | *Extra table:* founder-editable defaults (agency name, default deadline, priority, currency) and the internal commission / direct-discount rates. Clients can read only `agency_name` and `default_currency`. | |
+| `client_project_access` | Which client accounts may see which projects (granted by founder/manager) | → profiles (client), projects |
+| `support_tickets`, `support_ticket_messages` | Client and staff support requests (bug, query, remote support, change request) with `internal` staff-only notes | → projects, profiles |
+| `leads` | Public quote-form enquiries: contact details, service, liked design, source (`direct` / `agent_link`), referring agent, status, converted project. Inserted only by `submit_public_lead` (service role, rate limited). | → profiles, projects |
 | `maintenance_runs` | *Extra table:* log of each cleanup run (dry-run flag, summary, errors) | |
 
 Indexes cover status, assignee, sales agent, client, deadline (open projects only), payment status, issue status and assignee, and audit time and entity.
+
+## Website templates
+
+```
+src/lib/site-templates/catalog/*.ts   27 template definitions (theme tokens, layout variants, sections, pages, features, demo content)
+src/lib/site-templates/catalog.ts     lookup, category filter, search, selection rules, snapshot builder
+src/components/site-templates/        one shared renderer + gallery, scaled live thumbnails, device preview frame
+/templates, /templates/[slug]         signed-in gallery and full-size preview
+/demo/[slug]                          public, statically generated preview of fixed sample content
+```
+
+- **Catalog in code, not tables.** Designs are curated, versioned with the app and reviewed in pull requests. No template-management tables or services were added.
+- **One renderer.** Every design uses the same section components (hero, highlights, services, pricing, menu, team, schedule, gallery, testimonials, FAQ, CTA, contact) with layout variants and theme tokens. CSS container queries (not viewport breakpoints) make the same markup correct inside thumbnails, preview frames and full pages.
+- **Storing a choice.** The browser sends only a template id. The Server Action validates it against the catalog and the business category, then builds the snapshot on the server. `write_project_fields` (used by `save_project_draft` and `update_project_requirements`) checks the format, version, snapshot/id match and size. Re-saving an unchanged template sends `template_keep`, which the database honours only when it matches the stored id, so earlier snapshots are preserved. `submit_project` requires a design choice. Only the draft owner (before submission) or a manager/founder (as a recorded correction) can change it, and there are no direct column grants. A forged id can at most label the caller's own draft as an unknown design.
+- **History.** `project_snapshot()` includes the design, so `original_submission`, requirement-change before/after records and audit metadata all capture it, and a "Design changed from X to Y" update is posted on corrections.
+- **Public demo safety.** `/demo/[slug]` imports only the static catalog and renderer (no Supabase, session or project modules), so it cannot expose private data. All links inside a demo are in-page anchors.
 
 ## Role matrix (enforced in the database)
 
@@ -65,6 +84,7 @@ Indexes cover status, assignee, sales agent, client, deadline (open projects onl
 |---|---|---|---|---|
 | See projects | all | all | own | assigned |
 | Create / edit draft, submit | ✔ | ✔ | own | — |
+| Choose / change the design template | ✔ (as correction) | ✔ (as correction) | own draft | view only |
 | Review, assign, set priority/deadline, correct requirements | ✔ | ✔ | — | — |
 | Start work, progress, links, send for review | ✔ | ✔ | — | assigned |
 | Approve delivery, deliver, complete, hold, cancel | ✔ | ✔ | own draft only | — |
@@ -74,6 +94,15 @@ Indexes cover status, assignee, sales agent, client, deadline (open projects onl
 | Approve payment / refund | ✔ | — | — | — |
 | Payment issues | ✔ | ✔ | — | assigned (notes, investigating, technical resolution) |
 | Staff, audit log, business settings | ✔ | — | — | — |
+| Create/edit accounts, set passwords | all roles | developer, sales, client | — | — |
+| View the portal as another staff member (read-only) | ✔ | — | — | — |
+| Enquiries (leads) | ✔ | ✔ | own referrals (read) | — |
+| Project source & commission | ✔ (edit) | ✔ (edit) | own commission (read) | — |
+| Support desk | ✔ | ✔ | read | read |
+
+Client accounts have no access to staff tables. They read their projects only through `get_client_projects()` / `get_client_project(id)`, which return a curated summary (no internal notes, attribution, staff contact details or audit data), and they can create and reply to their own support requests.
+
+**Founder "view as".** A `zep_view_as` http-only cookie is honoured only when the real signed-in user is an active founder and the target is an active manager, sales agent or developer. Pages render with the target's role and apply the same ownership filters as RLS; `actionUser()` refuses every write while the cookie is active.
 
 ## Project lifecycle
 

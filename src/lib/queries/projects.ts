@@ -72,6 +72,12 @@ export async function getProjectRelations(id: string) {
   };
 }
 
+export async function getActiveSalesAgents(): Promise<PersonRef[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, full_name").eq("role", "sales").eq("is_active", true).order("full_name");
+  return data ?? [];
+}
+
 export async function getActiveDevelopers(): Promise<PersonRef[]> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -91,6 +97,9 @@ export function toFormValues(project: ProjectDetail, pages: ProjectPageRow[]): I
     businessName: project.client.business_name,
     category: project.client.category,
     city: project.client.city,
+    state: project.client.state ?? "",
+    pincode: project.client.pincode ?? "",
+    address: project.client.address ?? "",
     referenceUrl: project.client.reference_url ?? "",
     pageMode: project.page_mode,
     pages: pages.map((p) => ({ name: p.name, isDefault: p.is_default })),
@@ -101,5 +110,22 @@ export function toFormValues(project: ProjectDetail, pages: ProjectPageRow[]): I
     referenceUrlsText: project.reference_urls.join("\n"),
     requirements: project.requirements,
     confirmed: project.confirmed,
+    designMode: project.design_mode ?? "",
+    templateId: project.template_id ?? "",
   };
+}
+
+/**
+ * Validates an optional "return to this project" id from the URL: only projects
+ * the user may currently edit (own drafts, or a manager correcting an active project).
+ */
+export async function returnableProject(projectParam: string | undefined, user: { id: string; role: string }) {
+  if (!projectParam) return null;
+  const project = await getProject(projectParam);
+  if (!project) return null;
+  const staff = user.role === "manager" || user.role === "founder";
+  const editable =
+    (project.status === "draft" && (project.sales_agent_id === user.id || staff)) ||
+    (project.status !== "draft" && !["completed", "cancelled"].includes(project.status) && staff);
+  return editable ? project : null;
 }

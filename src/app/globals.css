@@ -48,73 +48,51 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(0.99 0.002 264);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.48 0.2 270);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.62 0.17 270);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.975 0.006 264);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.48 0.2 270);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
+/*
+ * ZEP theme — deep purple surfaces, lime call-to-action, violet / electric-blue accents
+ * (matches the ZEP Tech Solution website and logo). The portal is dark-first;
+ * :root and .dark share the same palette so it looks identical either way.
+ */
+:root,
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.68 0.16 270);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: #120a22;
+  --foreground: #f5f3fb;
+  --card: #1c1331;
+  --card-foreground: #f5f3fb;
+  --popover: #1f1536;
+  --popover-foreground: #f5f3fb;
+  --primary: #c6f432;
+  --primary-foreground: #150b26;
+  --primary-shadow: #7fa31a;
+  --secondary: #2a1e43;
+  --secondary-foreground: #f5f3fb;
+  --muted: #221836;
+  --muted-foreground: #b4aacb;
+  --accent: #2c2047;
+  --accent-foreground: #f5f3fb;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 13%);
+  --ring: #8b5cf6;
+  --brand-violet: #7c3aed;
+  --brand-blue: #2f6bff;
+  --brand-cyan: #22d3ee;
+  --brand-navy: #0b1640;
+  --chart-1: #c6f432;
+  --chart-2: #8b5cf6;
+  --chart-3: #2f6bff;
+  --chart-4: #22d3ee;
+  --chart-5: #f472b6;
+  --radius: 0.875rem;
+  --sidebar: #0d0719;
+  --sidebar-foreground: #e9e4f6;
+  --sidebar-primary: #c6f432;
+  --sidebar-primary-foreground: #150b26;
+  --sidebar-accent: #221836;
+  --sidebar-accent-foreground: #f5f3fb;
+  --sidebar-border: rgb(255 255 255 / 7%);
+  --sidebar-ring: #8b5cf6;
 }
 
 @layer base {
@@ -129,5 +107,8 @@
   }
   html {
     @apply font-sans;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
   }
 }

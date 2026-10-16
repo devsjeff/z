@@ -1,11 +1,14 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { ROLES } from "@/lib/domain/roles";
 import { getPublicEnv } from "@/lib/env";
+import { VIEW_AS_COOKIE } from "@/lib/auth/session";
 
 const phone = z
   .string()
@@ -13,42 +16,78 @@ const phone = z
   .max(25)
   .refine((v) => v === "" || /^\+?[0-9][0-9 ()-]{6,19}$/.test(v), "Enter a valid phone number or leave it empty.");
 
-const inviteSchema = z.object({
-  email: z.email("Enter a valid email address.").transform((v) => v.toLowerCase()),
+const passwordSchema = z
+  .string()
+  .min(10, "Use at least 10 characters.")
+  .max(72, "Use at most 72 characters.")
+  .regex(/[A-Za-z]/, "Include at least one letter.")
+  .regex(/[0-9]/, "Include at least one number.");
+
+const uuid = z.uuid();
+
+/**
+ * Confirms — in the database, as the signed-in person — that they may manage
+ * this role / account. Always called before any Auth admin (service-role) call.
+ */
+async function assertCanManage(targetRole: string | null, userId: string | null): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("assert_can_manage_account", { p_target_role: targetRole, p_user_id: userId });
+  return error ? dbErrorMessage(error, "assert_can_manage_account") : null;
+}
+
+async function logAccountAction(userId: string, action: string, metadata: Record<string, unknown> = {}) {
+  const supabase = await createClient();
+  await supabase.rpc("log_account_action", { p_user_id: userId, p_action: action, p_metadata: metadata });
+}
+
+const createSchema = z.object({
   fullName: z.string().trim().min(1, "Enter the person's name.").max(120),
+  email: z.email("Enter a valid email address.").transform((v) => v.toLowerCase()),
   role: z.enum(ROLES),
   phone,
+  mode: z.enum(["password", "invite"]),
+  password: z.string().optional(),
 });
 
 /**
- * Founder-only: create an auth account via an email invitation and attach a
- * staff profile with the chosen role. The person sets their own password from
- * the email link; nobody else ever sees it.
+ * Founder: any role. Manager: developer, sales or client.
+ * "password" mode creates a ready-to-use login with the password you choose;
+ * "invite" mode emails a link so the person sets their own password.
  */
-export async function inviteStaffAction(input: unknown): Promise<ActionResult> {
-  const auth = await actionUser("staff.manage");
+export async function createAccountAction(input: unknown): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
   if (auth.error) return auth.error;
-  const parsed = inviteSchema.safeParse(input);
+  const parsed = createSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
-  const { email, fullName, role, phone: phoneValue } = parsed.data;
+  const { fullName, email, role, phone: phoneValue, mode, password } = parsed.data;
+  if (mode === "password") {
+    const pw = passwordSchema.safeParse(password ?? "");
+    if (!pw.success) return fail(pw.error.issues[0].message);
+  }
+  const denied = await assertCanManage(role, null);
+  if (denied) return fail(denied);
 
   const admin = createAdminClient();
   const { data: existing } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle();
-  if (existing) return fail("A staff member with this email already exists.");
+  if (existing) return fail("An account with this email already exists.");
 
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
-    data: { full_name: fullName },
-  });
-  if (error || !data.user) {
-    const msg = error?.message?.toLowerCase() ?? "";
-    if (msg.includes("already") || error?.status === 422) return fail("An account with this email already exists in Supabase Auth.");
-    console.error("[team] invite failed", { status: error?.status });
-    return fail("The invitation email could not be sent. Check the Supabase email (SMTP) settings.");
+  const created =
+    mode === "password"
+      ? await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName } })
+      : await admin.auth.admin.inviteUserByEmail(email, {
+          redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
+          data: { full_name: fullName },
+        });
+  if (created.error || !created.data.user) {
+    const msg = created.error?.message?.toLowerCase() ?? "";
+    if (msg.includes("already") || created.error?.status === 422) return fail("An account with this email already exists in Supabase Auth.");
+    if (msg.includes("password")) return fail("Supabase rejected the password. Use a longer password with letters and numbers.");
+    console.error("[team] create account failed", { status: created.error?.status });
+    return fail(mode === "invite" ? "The invitation email could not be sent. Check the Supabase email (SMTP) settings, or set a password instead." : "The account could not be created.");
   }
 
   const { error: profileError } = await admin.rpc("create_staff_profile", {
-    p_user_id: data.user.id,
+    p_user_id: created.data.user.id,
     p_email: email,
     p_full_name: fullName,
     p_role: role,
@@ -56,11 +95,46 @@ export async function inviteStaffAction(input: unknown): Promise<ActionResult> {
     p_created_by: auth.user.id,
   });
   if (profileError) {
-    // Roll back the just-created, never-used auth account so no orphan login exists.
-    await admin.auth.admin.deleteUser(data.user.id);
+    await admin.auth.admin.deleteUser(created.data.user.id);
     return fail(dbErrorMessage(profileError, "create_staff_profile"));
   }
-  return ok(undefined, `Invitation sent to ${email}`);
+  return ok(undefined, mode === "password" ? `Account created. ${email} can sign in now with the password you set.` : `Invitation sent to ${email}.`);
+}
+
+export async function setPasswordAction(userId: string, password: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success) return fail("Invalid account.");
+  const pw = passwordSchema.safeParse(password);
+  if (!pw.success) return fail(pw.error.issues[0].message);
+  const denied = await assertCanManage(null, userId);
+  if (denied) return fail(denied);
+
+  const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: pw.data });
+  if (error) {
+    console.error("[team] set password failed", { status: error.status });
+    return fail("Supabase rejected the new password. Try a longer one.");
+  }
+  await logAccountAction(userId, "account.password_set");
+  return ok(undefined, "Password changed. Share it with the person privately.");
+}
+
+export async function changeEmailAction(userId: string, email: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  const parsed = z.email().safeParse(email.trim().toLowerCase());
+  if (!uuid.safeParse(userId).success || !parsed.success) return fail("Enter a valid email address.");
+  const denied = await assertCanManage(null, userId);
+  if (denied) return fail(denied);
+
+  const admin = createAdminClient();
+  const { data: taken } = await admin.from("profiles").select("id").ilike("email", parsed.data).maybeSingle();
+  if (taken && taken.id !== userId) return fail("Another account already uses this email.");
+  const { error } = await admin.auth.admin.updateUserById(userId, { email: parsed.data, email_confirm: true });
+  if (error) return fail("The email could not be changed. It may already be used in Supabase Auth.");
+  await admin.rpc("sync_profile_email", { p_user_id: userId, p_email: parsed.data });
+  await logAccountAction(userId, "account.email_changed", { email: parsed.data });
+  return ok(undefined, `Sign-in email changed to ${parsed.data}.`);
 }
 
 const updateSchema = z.object({
@@ -71,12 +145,12 @@ const updateSchema = z.object({
 });
 
 export async function updateStaffAction(userId: string, input: unknown): Promise<ActionResult> {
-  const auth = await actionUser("staff.manage");
+  const auth = await actionUser("accounts.manage");
   if (auth.error) return auth.error;
   const parsed = updateSchema.safeParse(input);
-  if (!z.uuid().safeParse(userId).success || !parsed.success) return fail(parsed.success ? "Invalid staff member." : parsed.error.issues[0].message);
+  if (!uuid.safeParse(userId).success || !parsed.success) return fail(parsed.success ? "Invalid account." : parsed.error.issues[0].message);
 
-  // Role and status change through a founder-checked database function.
+  // Role and status change through a database function that enforces the hierarchy.
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_update_staff", {
     p_user_id: userId,
@@ -87,10 +161,8 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
   });
   if (error) return fail(dbErrorMessage(error, "admin_update_staff"));
 
-  // Also block (or unblock) sign-in at the Auth level. Data access is already
-  // blocked by RLS the moment is_active is false.
-  const admin = createAdminClient();
-  const { error: banError } = await admin.auth.admin.updateUserById(userId, {
+  // The database accepted the change, so the caller is authorised: also block or unblock sign-in.
+  const { error: banError } = await createAdminClient().auth.admin.updateUserById(userId, {
     ban_duration: parsed.data.isActive ? "none" : "876000h",
   });
   if (banError) console.error("[team] could not update auth ban state", { status: banError.status });
@@ -100,24 +172,69 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
   return ok(undefined, `Saved.${note}`);
 }
 
-/** Email a secure "set your password" link. Works for locked-out staff and unaccepted invites. */
+/** Email a secure "set your password" link. */
 export async function sendAccessLinkAction(userId: string): Promise<ActionResult> {
-  const auth = await actionUser("staff.manage");
+  const auth = await actionUser("accounts.manage");
   if (auth.error) return auth.error;
-  if (!z.uuid().safeParse(userId).success) return fail("Invalid staff member.");
+  if (!uuid.safeParse(userId).success) return fail("Invalid account.");
+  const denied = await assertCanManage(null, userId);
+  if (denied) return fail(denied);
   const supabase = await createClient();
   const { data: profile } = await supabase.from("profiles").select("email, is_active").eq("id", userId).maybeSingle();
-  if (!profile) return fail("Staff member not found.");
+  if (!profile) return fail("Account not found.");
   if (!profile.is_active) return fail("Reactivate this person before sending an access link.");
 
   const admin = createAdminClient();
   const { error } = await admin.auth.resetPasswordForEmail(profile.email, {
     redirectTo: `${getPublicEnv().appUrl}/auth/confirm?next=/update-password`,
   });
-  if (error) {
-    console.error("[team] access link failed", { status: error.status });
-    return fail("The email could not be sent. Check the Supabase email (SMTP) settings or try again later.");
-  }
+  if (error) return fail("The email could not be sent. Check the Supabase email (SMTP) settings, or set a password instead.");
   await admin.rpc("mark_staff_invited", { p_user_id: userId, p_actor: auth.user.id });
   return ok(undefined, `Access link sent to ${profile.email}`);
+}
+
+export async function grantClientAccessAction(userId: string, projectId: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success || !uuid.safeParse(projectId).success) return fail("Choose a project.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("grant_client_project_access", { p_user_id: userId, p_project_id: projectId });
+  if (error) return fail(dbErrorMessage(error, "grant_client_project_access"));
+  return ok(undefined, "Access granted — the client can now follow this project.");
+}
+
+export async function revokeClientAccessAction(userId: string, projectId: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success || !uuid.safeParse(projectId).success) return fail("Invalid request.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("revoke_client_project_access", { p_user_id: userId, p_project_id: projectId });
+  if (error) return fail(dbErrorMessage(error, "revoke_client_project_access"));
+  return ok(undefined, "Access removed.");
+}
+
+// ---------------------------------------------------------------- founder "view as"
+
+export async function startViewAsAction(userId: string): Promise<ActionResult> {
+  const auth = await actionUser("staff.viewAs", { allowWhileViewing: true });
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success || userId === auth.user.id) return fail("Choose a manager, developer or sales agent.");
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("role, is_active, full_name").eq("id", userId).maybeSingle();
+  if (!data || !data.is_active || !["manager", "developer", "sales"].includes(data.role)) {
+    return fail("You can view as active managers, developers and sales agents.");
+  }
+  (await cookies()).set(VIEW_AS_COOKIE, userId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 4,
+  });
+  return ok(undefined, `Now viewing as ${data.full_name} (read-only).`);
+}
+
+export async function stopViewAsAction(): Promise<void> {
+  (await cookies()).delete(VIEW_AS_COOKIE);
+  redirect("/dashboard");
 }

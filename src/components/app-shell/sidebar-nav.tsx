@@ -7,7 +7,11 @@ import {
   BookOpen,
   CircleAlert,
   FolderKanban,
+  Globe,
+  Headset,
+  Inbox,
   LayoutDashboard,
+  LayoutTemplate,
   type LucideIcon,
   PlusCircle,
   ReceiptText,
@@ -31,13 +35,17 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   audit: ScrollText,
   settings: Settings,
   help: BookOpen,
+  templates: LayoutTemplate,
+  support: Headset,
+  leads: Inbox,
+  website: Globe,
 };
 
 export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
   const pathname = usePathname();
   // Pick the most specific matching item so /projects/new does not also highlight /projects.
   const active = items
-    .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
+    .filter((i) => i.href !== "/" && (pathname === i.href || pathname.startsWith(`${i.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (

@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("public ZEP website (no Supabase required)", () => {
+  test("home page shows services, designs, FAQ and the quote form", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("more customers");
+    await expect(page.getByRole("heading", { name: "Everything your business needs online" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Tell us about your business" })).toBeVisible();
+    await expect(page.getByLabel("Full name")).toBeVisible();
+    await expect(page.getByLabel("Phone / WhatsApp number")).toBeVisible();
+    // Commission and discount are internal and never appear publicly.
+    await expect(page.getByText(/commission|discount/i)).toHaveCount(0);
+  });
+
+  test("quote form presets come from links and validation errors are shown", async ({ page }) => {
+    await page.goto("/?service=ecommerce&design=cafe-casual#quote");
+    await expect(page.getByLabel("Service required")).toHaveValue("ecommerce");
+    await expect(page.getByLabel(/Design you liked/)).toHaveValue("cafe-casual");
+    await page.waitForTimeout(2600); // the form ignores instant (bot) submissions
+    await page.getByRole("button", { name: /get my free quote/i }).click();
+    await expect(page.getByText("Please check the highlighted fields.")).toBeVisible();
+    await expect(page.getByText("Please enter your name.")).toBeVisible();
+  });
+
+  test("a referral link sets a silent cookie and shows nothing about it", async ({ page, context }) => {
+    await page.goto("/?ref=ABCD2345");
+    const cookie = (await context.cookies()).find((c) => c.name === "zep_ref");
+    expect(cookie?.value).toBe("ABCD2345");
+    expect(cookie?.httpOnly).toBe(true);
+    await expect(page.getByText(/ABCD2345|referral|commission/i)).toHaveCount(0);
+  });
+
+  test("designs gallery filters by category and links to live demos", async ({ page }) => {
+    await page.goto("/designs?category=real_estate");
+    await expect(page.getByRole("heading", { name: "Find a design you love" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /Skyline Estates/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /Frames & Vows/ })).toHaveCount(0);
+    const res = await page.request.get("/demo/realestate-premium");
+    expect(res.status()).toBe(200);
+  });
+
+  test("support centre is public", async ({ page }) => {
+    await page.goto("/support-centre");
+    await expect(page.getByRole("heading", { name: "We are here to help" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /raise a support request/i })).toHaveAttribute("href", /\/login/);
+  });
+});

@@ -7,7 +7,7 @@ import { PRIORITIES, type Priority } from "@/lib/validation/intake";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
-import { BusinessSettingsForm, PasswordLinkButton, ProfileForm } from "./settings-forms";
+import { BusinessSettingsForm, ChangePasswordForm, PasswordLinkButton, ProfileForm } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -36,9 +36,10 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Password</CardTitle>
-          <CardDescription>For security, password changes are confirmed through a link sent to your email.</CardDescription>
+          <CardDescription>Change it here, or get a secure link by email if you prefer.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid gap-4">
+          <ChangePasswordForm />
           <PasswordLinkButton />
         </CardContent>
       </Card>
@@ -47,13 +48,15 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Business settings</CardTitle>
-              <CardDescription>Defaults used when sales agents create new requests.</CardDescription>
+              <CardDescription>Defaults for new requests, plus internal commission and discount rates.</CardDescription>
             </CardHeader>
             <CardContent>
               <BusinessSettingsForm
                 agencyName={typeof map.agency_name === "string" ? map.agency_name : "Our Agency"}
                 defaultDeadlineDays={typeof map.default_deadline_days === "number" ? map.default_deadline_days : 21}
                 defaultPriority={(PRIORITIES as readonly string[]).includes(map.default_priority) ? (map.default_priority as Priority) : "normal"}
+                commissionPercent={Number(map.agent_commission_percent ?? 10) || 0}
+                discountPercent={Number(map.direct_discount_percent ?? 10) || 0}
               />
             </CardContent>
           </Card>

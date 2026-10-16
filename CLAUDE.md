@@ -37,5 +37,20 @@ Internal operations app for a web agency: sales intake → manager review/assign
 - `npm run seed:demo` — demo users/projects (local/staging only)
 - `npm run cleanup` — maintenance dry run (`-- --execute` needs CLEANUP_ALLOW_DESTRUCTIVE=true)
 
+## Website templates
+- Catalog: `src/lib/site-templates/catalog/*.ts` (data only). Renderer: `src/components/site-templates/site-renderer.tsx` (pure, container queries, no hooks).
+- Never rename or reuse a template `id`; bump `version` for meaningful design/page changes. Keep >= 3 designs per category (tests enforce it).
+- Demo content stays fictional and labelled: no real phone numbers, emails, external URLs or images; no medical qualifications or reviews in clinic designs.
+- `/demo/[slug]` is public: it must never import Supabase, auth, queries or env-dependent modules (`tests/unit/renderer.test.tsx` checks this).
+- Template snapshots are built on the server (`toRpcPayload`), never accepted from the browser.
+- Reference sources and licences: `docs/TEMPLATE_SOURCES.md`.
+
+## ZEP public site, accounts and referrals
+- Public pages live in `src/app/(site)/` (`/`, `/designs`, `/support-centre`) and must stay usable without a session. Quote form → `submitEnquiryAction` → service-role `submit_public_lead`.
+- Commission and direct-customer discount are INTERNAL. Never show them on public pages or in `/portal`; never return them from `get_client_project*`.
+- Referral cookie `zep_ref` is set silently by `src/proxy.ts`. View-as cookie `zep_view_as` is founder-only and read-only (`actionUser` refuses writes).
+- Client accounts (`role = 'client'`) use `/portal`; `requireUser()` redirects them there and `actionUser()` refuses them unless `allowClient` is passed.
+- Pages that read tables from newer migrations must degrade gracefully (`isMissingSchema` / `DbUpdateNotice`), because production may not have run `npx supabase db push` yet.
+
 ## Help assistant
 `src/lib/help/knowledge-base.ts` holds the hand-written Q&A (no AI). Add entries there; `tests/unit/help.test.ts` checks ids, links and matching.

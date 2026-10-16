@@ -28,7 +28,7 @@ import { ASSET_KIND_LABELS } from "@/lib/domain/uploads";
 import { formatMoney } from "@/lib/domain/money";
 import { PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
 import { formatBytes, formatDate, formatDateTime, formatRelative, isOverdue } from "@/lib/format";
-import { getActiveDevelopers, getProject, getProjectRelations } from "@/lib/queries/projects";
+import { getActiveDevelopers, getActiveSalesAgents, getProject, getProjectRelations } from "@/lib/queries/projects";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -48,6 +48,9 @@ import {
 import { RequestPaymentDialog } from "../../payments/payment-controls";
 import { NewIssueDialog } from "../../issues/issue-controls";
 import type { ProjectSnapshot } from "@/lib/types";
+import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
+import { DesignCard } from "./design-card";
+import { AttributionDialog } from "../../leads/lead-controls";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -66,6 +69,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const user = await requireUser();
   const project = await getProject(id);
   if (!project) notFound();
+  // Mirror RLS for the founder's read-only "view as" mode.
+  if (user.role === "sales" && project.sales_agent_id !== user.id) notFound();
+  if (user.role === "developer" && project.developer_id !== user.id) notFound();
   const rel = await getProjectRelations(id);
 
   const actor: TransitionActor | null =
@@ -97,6 +103,25 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         ? ["progress", "comment", "blocker"]
         : ["comment", "review_note", "blocker", "requirement_change"];
   const original = project.original_submission as ProjectSnapshot | null;
+  const directions = mapsDirectionsLink(project.client);
+  // Internal attribution (commission / direct discount). Columns exist once the
+  // 20261018 migration is applied; until then the card is simply not shown.
+  const attribution = project as typeof project & {
+    acquisition?: string | null;
+    referral_agent_id?: string | null;
+    commission_percent?: number | string | null;
+    discount_percent?: number | string | null;
+    lead_id?: string | null;
+  };
+  const showAttribution = Boolean(attribution.acquisition) && (isStaff || (actor === "sales_owner" && attribution.referral_agent_id === user.id));
+  const salesAgents = isStaff && showAttribution ? await getActiveSalesAgents() : [];
+  const netReceived = rel.payments.reduce((sum, p) => sum + Math.max(0, (p.amount_paid ?? 0) - (p.amount_refunded ?? 0)), 0);
+  const commissionPct = attribution.commission_percent == null ? null : Number(attribution.commission_percent);
+  const discountPct = attribution.discount_percent == null ? null : Number(attribution.discount_percent);
+  const referralAgentName =
+    attribution.referral_agent_id === project.sales_agent_id
+      ? project.sales?.full_name
+      : salesAgents.find((a) => a.id === attribution.referral_agent_id)?.full_name;
   const issueAssignees = [
     ...developers.filter((d) => d.id === project.developer_id),
     ...(project.manager ? [project.manager] : []),
@@ -199,12 +224,19 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               <dl className="grid gap-3">
                 <DetailRow label="Contact person">{project.client.contact_name || "—"}</DetailRow>
                 <DetailRow label="Phone">
-                  {project.client.phone ? <a className="hover:underline" href={`tel:${project.client.phone.replace(/[^\d+]/g, "")}`}>{project.client.phone}</a> : "—"}
+                  {project.client.phone ? <ContactLinks phone={project.client.phone} businessName={project.client.business_name} /> : "—"}
                 </DetailRow>
                 <DetailRow label="Email">
                   {project.client.email ? <a className="hover:underline" href={`mailto:${project.client.email}`}>{project.client.email}</a> : "—"}
                 </DetailRow>
-                <DetailRow label="City">{project.client.city || "—"}</DetailRow>
+                <DetailRow label="Location">
+                  {[project.client.address, project.client.city, project.client.state, project.client.pincode].filter(Boolean).join(", ") || "—"}
+                  {directions && (
+                    <a href={directions} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 text-primary hover:underline">
+                      Directions <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </DetailRow>
                 <DetailRow label="Existing website">
                   {project.client.reference_url ? <SafeLink url={project.client.reference_url} /> : "—"}
                 </DetailRow>
@@ -263,6 +295,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               )}
             </CardContent>
           </Card>
+
+          <DesignCard
+            project={project}
+            canChange={(can(user.role, "project.correct") && !isClosed) || (project.status === "draft" && actor === "sales_owner")}
+            isDeveloperView={isDeveloper || isStaff}
+          />
 
           {/* Files */}
           <Card>
@@ -400,6 +438,73 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               {isStaff && !isClosed && <PlanForm projectId={id} priority={project.priority} deadline={project.deadline} />}
             </CardContent>
           </Card>
+
+          {showAttribution && (
+            <Card className="border-dashed">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between gap-2">
+                  <span>Source & commission</span>
+                  {isStaff && (
+                    <AttributionDialog
+                      projectId={id}
+                      acquisition={attribution.acquisition ?? "direct"}
+                      agentId={attribution.referral_agent_id ?? null}
+                      agents={salesAgents}
+                    />
+                  )}
+                </CardTitle>
+                <CardDescription>Internal only. Never shown to the client or on the website.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <dl className="grid gap-2 text-sm">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-muted-foreground">Source</dt>
+                    <dd>
+                      {attribution.acquisition === "direct" ? (
+                        <ToneBadge tone="info">Direct customer</ToneBadge>
+                      ) : attribution.acquisition === "agent_referral" ? (
+                        <ToneBadge tone="success">Agent referral link</ToneBadge>
+                      ) : (
+                        <ToneBadge tone="success">Filed by agent</ToneBadge>
+                      )}
+                    </dd>
+                  </div>
+                  {attribution.acquisition !== "direct" && (
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Agent</dt>
+                      <dd>{referralAgentName ?? "—"}</dd>
+                    </div>
+                  )}
+                  {commissionPct != null && (
+                    <>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Commission rate</dt>
+                        <dd className="tabular-nums">{commissionPct}%</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Commission earned so far</dt>
+                        <dd className="font-medium tabular-nums">{formatMoney(Math.round((netReceived * commissionPct) / 100), "INR")}</dd>
+                      </div>
+                    </>
+                  )}
+                  {discountPct != null && (
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Direct-customer discount</dt>
+                      <dd className="tabular-nums">{discountPct}%</dd>
+                    </div>
+                  )}
+                  {attribution.lead_id && isStaff && (
+                    <Link href={`/leads/${attribution.lead_id}`} className="text-xs text-primary hover:underline">
+                      Open the original enquiry
+                    </Link>
+                  )}
+                </dl>
+                {discountPct != null && discountPct > 0 && isStaff && (
+                  <p className="mt-3 text-xs text-muted-foreground">Apply the discount when you set the quoted amount or request payments.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {(canProgress || project.progress_percent > 0) && (
             <Card>
@@ -544,5 +649,26 @@ function ChangeDiff({ before, after }: { before: Record<string, unknown>; after:
         </li>
       ))}
     </ul>
+  );
+}
+
+function ContactLinks({ phone, businessName }: { phone: string; businessName: string }) {
+  const tel = telLink(phone);
+  const wa = whatsappLink(phone, `Hello ${businessName}, this is regarding your website project.`);
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {tel ? (
+        <a className="hover:underline" href={tel}>
+          {phone}
+        </a>
+      ) : (
+        phone
+      )}
+      {wa && (
+        <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#128C7E] hover:underline">
+          WhatsApp <ExternalLink className="size-3" />
+        </a>
+      )}
+    </span>
   );
 }

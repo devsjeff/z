@@ -10,7 +10,13 @@ import {
   Check,
   ChefHat,
   Dumbbell,
+  ExternalLink,
   FileText,
+  GraduationCap,
+  BedDouble,
+  ShoppingBag,
+  Wrench,
+  Scissors,
   ImagePlus,
   Loader2,
   Plus,
@@ -20,6 +26,11 @@ import {
   Trash2,
   UtensilsCrossed,
   X,
+  Building2,
+  Camera,
+  Car,
+  Sofa,
+  PartyPopper,
 } from "lucide-react";
 import { cn } from "cn";
 import type { z } from "zod";
@@ -35,6 +46,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   BUSINESS_CATEGORIES,
   CATEGORY_LABELS,
+  CATEGORY_LABELS_HI,
   defaultPagesFor,
   MAX_PAGES,
   type BusinessCategory,
@@ -48,8 +60,14 @@ import {
   validateUploadMeta,
   type AssetKind,
 } from "@/lib/domain/uploads";
+import { INDIAN_STATES, PHONE_HELP } from "@/lib/domain/contact";
+import { demoPath, getTemplate, isTemplateAllowedFor, templatePageEntries } from "@/lib/site-templates/catalog";
+import type { SiteTemplate } from "@/lib/site-templates/types";
+import { TemplateGallery } from "@/components/site-templates/template-gallery";
+import { ScaledPreview } from "@/components/site-templates/scaled-preview";
 import {
   clientSchema,
+  designSchema,
   detailsSchema,
   pagesSchema,
   PRIORITIES,
@@ -74,7 +92,12 @@ export interface IntakeFormValues {
   businessName: string;
   category: BusinessCategory | "";
   city: string;
+  state: string;
+  pincode: string;
+  address: string;
   referenceUrl: string;
+  designMode: "template" | "custom" | "";
+  templateId: string;
   pageMode: "default" | "custom";
   pages: PageEntry[];
   deadline: string;
@@ -108,11 +131,22 @@ const CATEGORY_ICONS: Record<BusinessCategory, React.ComponentType<{ className?:
   hospital_clinic: Stethoscope,
   restaurant: UtensilsCrossed,
   catering: ChefHat,
+  salon_spa: Scissors,
+  coaching_education: GraduationCap,
+  hotel_travel: BedDouble,
+  retail_shop: ShoppingBag,
+  home_services: Wrench,
+  real_estate: Building2,
+  photography: Camera,
+  automobile: Car,
+  interior_design: Sofa,
+  event_planner: PartyPopper,
   other: Store,
 };
 
 const STEPS = [
   { title: "Client", description: "Who is the client?" },
+  { title: "Design", description: "Choose a website design with the client" },
   { title: "Pages", description: "Which pages does the website need?" },
   { title: "Details", description: "Deadline, priority and budget" },
   { title: "Files", description: "Logo and reference photos" },
@@ -126,7 +160,12 @@ export const EMPTY_INTAKE: IntakeFormValues = {
   businessName: "",
   category: "",
   city: "",
+  state: "",
+  pincode: "",
+  address: "",
   referenceUrl: "",
+  designMode: "",
+  templateId: "",
   pageMode: "default",
   pages: [],
   deadline: "",
@@ -139,7 +178,7 @@ export const EMPTY_INTAKE: IntakeFormValues = {
 };
 
 /** Map form values to the draft payload validated on the server. */
-function toDraft(v: IntakeFormValues): IntakeDraft {
+function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): IntakeDraft {
   const budget = v.budgetText.trim() === "" ? null : parseMajorToSubunits(v.budgetText);
   return {
     contactName: v.contactName,
@@ -148,7 +187,14 @@ function toDraft(v: IntakeFormValues): IntakeDraft {
     businessName: v.businessName,
     category: v.category as BusinessCategory,
     city: v.city,
+    state: v.state,
+    pincode: v.pincode,
+    address: v.address,
     referenceUrl: v.referenceUrl,
+    designMode: v.designMode,
+    templateId: v.designMode === "template" ? v.templateId : "",
+    // Re-saving the template already stored on the project keeps its saved snapshot.
+    keepTemplateSnapshot: v.designMode === "template" && savedTemplateId !== null && v.templateId === savedTemplateId,
     pageMode: v.pageMode,
     pages: v.pages.map((p) => ({ name: p.name.trim(), isDefault: p.isDefault })),
     deadline: v.deadline,
@@ -174,11 +220,14 @@ export function IntakeWizard({
   projectId: initialProjectId = null,
   initialValues = EMPTY_INTAKE,
   existingAssets = [],
+  savedTemplateId = null,
 }: {
   mode: Mode;
   projectId?: string | null;
   initialValues?: IntakeFormValues;
   existingAssets?: ExistingAsset[];
+  /** Template id currently stored on the project (its snapshot is preserved when unchanged). */
+  savedTemplateId?: string | null;
 }) {
   const router = useRouter();
   const steps = mode === "correct" ? STEPS.filter((s) => s.title !== "Files") : STEPS;
@@ -216,6 +265,15 @@ export function IntakeWizard({
       const r = clientSchema.safeParse(draft);
       if (!r.success) return applyIssues(r.error.issues), false;
     }
+    if (title === "Design") {
+      const r = designSchema.safeParse({ ...draft, category: draft.category || undefined });
+      if (!r.success) {
+        applyIssues(r.error.issues);
+        const first = r.error.issues[0];
+        if (first) toast.error(first.message);
+        return false;
+      }
+    }
     if (title === "Pages") {
       const r = pagesSchema.safeParse(draft);
       if (!r.success) return applyIssues(r.error.issues), false;
@@ -249,18 +307,46 @@ export function IntakeWizard({
     if (validateStep(stepTitle)) goTo(step + 1);
   }
 
+  /** Recommended pages: the chosen template's pages, otherwise the category defaults. */
+  function recommendedPages(): PageEntry[] {
+    const template = getValues("designMode") === "template" ? getTemplate(getValues("templateId")) : undefined;
+    if (template) return templatePageEntries(template);
+    const category = getValues("category");
+    return category ? defaultPagesFor(category) : [];
+  }
+
   function changeCategory(category: BusinessCategory) {
     setValue("category", category, { shouldDirty: true });
     clearErrors("category");
-    if (getValues("pageMode") === "default" || getValues("pages").length === 0) {
-      pages.replace(defaultPagesFor(category));
+    const current = getValues("designMode") === "template" ? getTemplate(getValues("templateId")) : undefined;
+    if (current && !isTemplateAllowedFor(current, category)) {
+      setValue("designMode", "", { shouldDirty: true });
+      setValue("templateId", "", { shouldDirty: true });
+      toast.info("The selected design was for a different category, so it was cleared. Choose a new design on the next step.");
     }
+    if (getValues("pageMode") === "default" || getValues("pages").length === 0) {
+      pages.replace(recommendedPages());
+    }
+  }
+
+  function selectTemplate(template: SiteTemplate) {
+    setValue("designMode", "template", { shouldDirty: true });
+    setValue("templateId", template.id, { shouldDirty: true });
+    clearErrors(["designMode", "templateId"]);
+    if (getValues("pageMode") === "default" || getValues("pages").length === 0) pages.replace(templatePageEntries(template));
+    toast.success(`Selected “${template.name}”. Its pages are now the recommended page list.`);
+  }
+
+  function selectCustomDesign() {
+    setValue("designMode", "custom", { shouldDirty: true });
+    setValue("templateId", "", { shouldDirty: true });
+    clearErrors(["designMode", "templateId"]);
+    if (getValues("pageMode") === "default") pages.replace(recommendedPages());
   }
 
   function setPageMode(modeValue: "default" | "custom") {
     setValue("pageMode", modeValue, { shouldDirty: true });
-    const category = getValues("category");
-    if (modeValue === "default" && category) pages.replace(defaultPagesFor(category));
+    if (modeValue === "default") pages.replace(recommendedPages());
   }
 
   // ------------------------------------------------------------------ files
@@ -336,7 +422,7 @@ export function IntakeWizard({
 
   // ------------------------------------------------------------- persisting
   async function persistDraft(): Promise<string | null> {
-    const result = await saveDraftAction(projectId, toDraft(getValues()));
+    const result = await saveDraftAction(projectId, toDraft(getValues(), savedTemplateId));
     if (!result.ok) {
       if (result.fieldErrors) {
         for (const [key, message] of Object.entries(result.fieldErrors)) {
@@ -382,7 +468,7 @@ export function IntakeWizard({
       }
       startBusy(async () => {
         setBusyLabel("Saving corrections…");
-        const result = await correctRequirementsAction(projectId!, toDraft(getValues()), reason);
+        const result = await correctRequirementsAction(projectId!, toDraft(getValues(), savedTemplateId), reason);
         if (!result.ok) return void toast.error(result.error);
         toast.success(result.message ?? "Saved");
         router.push(`/projects/${projectId}`);
@@ -408,6 +494,7 @@ export function IntakeWizard({
   }
 
   const pageCount = values.pages.length;
+  const selectedTemplate = values.designMode === "template" ? getTemplate(values.templateId) : undefined;
   const budgetPreview = useMemo(() => {
     const parsed = values.budgetText.trim() ? parseMajorToSubunits(values.budgetText) : null;
     return parsed ? formatMoney(parsed) : null;
@@ -460,7 +547,8 @@ export function IntakeWizard({
             <div className="grid gap-5">
               <fieldset className="grid gap-2">
                 <legend className="mb-2 text-sm font-medium">
-                  Business category <span className="text-destructive">*</span>
+                  Business category <span lang="hi" className="font-normal text-muted-foreground">· व्यवसाय का प्रकार</span>{" "}
+                  <span className="text-destructive">*</span>
                 </legend>
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-5" role="radiogroup" aria-invalid={!!errors.category}>
                   {BUSINESS_CATEGORIES.map((c) => {
@@ -479,7 +567,10 @@ export function IntakeWizard({
                         )}
                       >
                         <Icon className="size-5" />
-                        {CATEGORY_LABELS[c]}
+                        <span>{CATEGORY_LABELS[c]}</span>
+                        <span lang="hi" className="text-xs text-muted-foreground">
+                          {CATEGORY_LABELS_HI[c]}
+                        </span>
                       </button>
                     );
                   })}
@@ -487,25 +578,95 @@ export function IntakeWizard({
                 <FieldError message={errors.category?.message} />
               </fieldset>
               <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Business name" required error={errors.businessName?.message} htmlFor="businessName">
+                <Field label="Business name" hi="व्यवसाय का नाम" required error={errors.businessName?.message} htmlFor="businessName">
                   <Input id="businessName" {...register("businessName")} placeholder="e.g. Iron Temple Gym" maxLength={160} />
                 </Field>
-                <Field label="Contact person's name" required error={errors.contactName?.message} htmlFor="contactName">
+                <Field label="Contact person's name" hi="संपर्क व्यक्ति का नाम" required error={errors.contactName?.message} htmlFor="contactName">
                   <Input id="contactName" {...register("contactName")} autoComplete="off" maxLength={120} />
                 </Field>
-                <Field label="Phone number" required error={errors.phone?.message} htmlFor="phone" hint="Include the country code if outside India, e.g. +44 …">
-                  <Input id="phone" type="tel" inputMode="tel" {...register("phone")} placeholder="+91 98765 43210" maxLength={25} />
+                <Field label="Phone / WhatsApp number" hi="फ़ोन / व्हाट्सऐप नंबर" required error={errors.phone?.message} htmlFor="phone" hint={PHONE_HELP}>
+                  <Input id="phone" type="tel" inputMode="tel" autoComplete="off" {...register("phone")} placeholder="98765 43210" maxLength={25} className="h-11 text-base" />
                 </Field>
-                <Field label="Email" error={errors.email?.message} htmlFor="email">
+                <Field label="Email" hi="ईमेल" error={errors.email?.message} htmlFor="email">
                   <Input id="email" type="email" {...register("email")} placeholder="Optional" maxLength={254} />
                 </Field>
-                <Field label="City / location" error={errors.city?.message} htmlFor="city">
+                <Field label="City / town" hi="शहर" error={errors.city?.message} htmlFor="city">
                   <Input id="city" {...register("city")} placeholder="Optional" maxLength={120} />
+                </Field>
+                <Field label="State" hi="राज्य" error={errors.state?.message} htmlFor="state">
+                  <NativeSelect id="state" {...register("state")}>
+                    <option value="">Choose (optional)</option>
+                    {INDIAN_STATES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                <Field label="PIN code" hi="पिन कोड" error={errors.pincode?.message} htmlFor="pincode">
+                  <Input id="pincode" inputMode="numeric" autoComplete="off" {...register("pincode")} placeholder="Optional, e.g. 411001" maxLength={6} />
+                </Field>
+                <Field
+                  label="Shop / business address"
+                  hi="दुकान / व्यवसाय का पता"
+                  error={errors.address?.message}
+                  htmlFor="address"
+                  hint="Optional. Used for the Google Maps directions button on the website."
+                  className="md:col-span-2"
+                >
+                  <Textarea id="address" rows={2} {...register("address")} maxLength={300} />
                 </Field>
                 <Field label="Existing website or reference" error={errors.referenceUrl?.message} htmlFor="referenceUrl">
                   <Input id="referenceUrl" type="url" {...register("referenceUrl")} placeholder="https://… (optional)" />
                 </Field>
               </div>
+            </div>
+          )}
+
+          {stepTitle === "Design" && (
+            <div className="grid gap-5">
+              <div className="grid gap-1">
+                <h2 className="text-lg font-semibold">
+                  Choose a design with the client <span lang="hi" className="text-base font-normal text-muted-foreground">· डिज़ाइन चुनें</span>
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Tap a design to preview it on desktop, tablet or phone. You can also send the client the customer link — it only shows sample content.
+                </p>
+              </div>
+              {selectedTemplate ? (
+                <div className="grid items-center gap-4 rounded-xl border border-primary/40 bg-primary/5 p-4 sm:grid-cols-[200px_1fr]">
+                  <div className="overflow-hidden rounded-lg border">
+                    <ScaledPreview template={selectedTemplate} />
+                  </div>
+                  <div className="grid gap-1">
+                    <p className="text-xs font-semibold tracking-wide text-primary uppercase">Selected design</p>
+                    <p className="font-semibold">{selectedTemplate.name}</p>
+                    <p className="text-sm text-muted-foreground">{selectedTemplate.style}</p>
+                    <a href={demoPath(selectedTemplate.slug)} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
+                      Open customer view <ExternalLink className="size-3.5" />
+                    </a>
+                  </div>
+                </div>
+              ) : values.designMode === "template" && values.templateId ? (
+                <p className="rounded-xl border bg-muted/40 p-3 text-sm">
+                  The saved design ({values.templateId}) is no longer in the catalog. Its saved details are kept unless you choose another design.
+                </p>
+              ) : values.designMode === "custom" ? (
+                <p className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm font-medium">Custom design selected — no template.</p>
+              ) : null}
+              <FieldError message={errors.designMode?.message ?? errors.templateId?.message} />
+              {!values.category ? (
+                <p className="text-sm text-muted-foreground">Choose a business category on the first step to see matching designs.</p>
+              ) : (
+                <TemplateGallery
+                  mode="pick"
+                  category={values.category}
+                  designMode={values.designMode}
+                  selectedId={values.templateId || null}
+                  onSelectTemplate={selectTemplate}
+                  onSelectCustom={selectCustomDesign}
+                />
+              )}
             </div>
           )}
 
@@ -519,7 +680,13 @@ export function IntakeWizard({
                     <legend className="sr-only">Page selection</legend>
                     {(
                       [
-                        ["default", "Use recommended pages", `The standard set for a ${CATEGORY_LABELS[values.category].toLowerCase()}.`],
+                        [
+                          "default",
+                          "Use recommended pages",
+                          selectedTemplate
+                            ? `The pages of the “${selectedTemplate.name}” design.`
+                            : `The standard set for a ${CATEGORY_LABELS[values.category].toLowerCase()}.`,
+                        ],
                         ["custom", "Customize pages", "Add, remove, rename or reorder pages."],
                       ] as const
                     ).map(([value, title, body]) => (
@@ -545,7 +712,7 @@ export function IntakeWizard({
                       {pageCount} {pageCount === 1 ? "page" : "pages"} selected
                     </p>
                     {values.pageMode === "custom" && (
-                      <Button type="button" variant="outline" size="sm" onClick={() => values.category && pages.replace(defaultPagesFor(values.category))}>
+                      <Button type="button" variant="outline" size="sm" onClick={() => pages.replace(recommendedPages())}>
                         <RotateCcw />
                         Restore defaults
                       </Button>
@@ -721,13 +888,25 @@ export function IntakeWizard({
                 <ReviewItem label="Contact">{values.contactName}</ReviewItem>
                 <ReviewItem label="Phone">{values.phone}</ReviewItem>
                 <ReviewItem label="Email">{values.email || "—"}</ReviewItem>
-                <ReviewItem label="City">{values.city || "—"}</ReviewItem>
+                <ReviewItem label="City / State / PIN">{[values.city, values.state, values.pincode].filter(Boolean).join(", ") || "—"}</ReviewItem>
+                <ReviewItem label="Address">{values.address || "—"}</ReviewItem>
                 <ReviewItem label="Existing website">{values.referenceUrl || "—"}</ReviewItem>
               </ReviewSection>
-              <ReviewSection title={`Pages (${pageCount})`} onEdit={() => goTo(1)}>
+              <ReviewSection title="Design" onEdit={() => goTo(1)}>
+                <p className="text-sm sm:col-span-2">
+                  {selectedTemplate
+                    ? `${selectedTemplate.name} (v${selectedTemplate.version})`
+                    : values.designMode === "custom"
+                      ? "Custom design — no template"
+                      : values.designMode === "template"
+                        ? `Saved design ${values.templateId}`
+                        : "Not chosen yet"}
+                </p>
+              </ReviewSection>
+              <ReviewSection title={`Pages (${pageCount})`} onEdit={() => goTo(2)}>
                 <p className="text-sm sm:col-span-2">{values.pages.map((p) => p.name).join(" · ") || "—"}</p>
               </ReviewSection>
-              <ReviewSection title="Details" onEdit={() => goTo(2)}>
+              <ReviewSection title="Details" onEdit={() => goTo(3)}>
                 <ReviewItem label="Deadline">{formatDate(values.deadline)}</ReviewItem>
                 <ReviewItem label="Priority">{PRIORITY_LABELS[values.priority]}</ReviewItem>
                 <ReviewItem label="Package">{values.packageName || "—"}</ReviewItem>
@@ -736,7 +915,7 @@ export function IntakeWizard({
                 <ReviewItem label="Notes">{values.requirements ? `${values.requirements.slice(0, 120)}${values.requirements.length > 120 ? "…" : ""}` : "—"}</ReviewItem>
               </ReviewSection>
               {mode !== "correct" && (
-                <ReviewSection title="Files" onEdit={() => goTo(3)}>
+                <ReviewSection title="Files" onEdit={() => goTo(4)}>
                   <p className="text-sm sm:col-span-2">
                     {assets.length} uploaded{files.length ? `, ${files.length} waiting to upload` : ""}
                   </p>
@@ -807,6 +986,7 @@ export function IntakeWizard({
 
 function Field({
   label,
+  hi,
   htmlFor,
   required,
   error,
@@ -815,6 +995,7 @@ function Field({
   children,
 }: {
   label: string;
+  hi?: string;
   htmlFor: string;
   required?: boolean;
   error?: string;
@@ -824,8 +1005,13 @@ function Field({
 }) {
   return (
     <div className={cn("grid gap-1.5", className)}>
-      <Label htmlFor={htmlFor}>
+      <Label htmlFor={htmlFor} className="flex-wrap">
         {label}
+        {hi && (
+          <span lang="hi" className="font-normal text-muted-foreground">
+            · {hi}
+          </span>
+        )}
         {required && <span className="text-destructive">*</span>}
       </Label>
       {children}

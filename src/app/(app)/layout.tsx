@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { Bell, Building2 } from "lucide-react";
-import { requireUser } from "@/lib/auth/session";
+import { Bell } from "lucide-react";
+import { ZepLogo } from "@/components/brand/zep-logo";
+import { requireRealUser, requireUser } from "@/lib/auth/session";
+import { ViewAsBanner, ViewAsSwitcher, type ViewAsOption } from "@/components/app-shell/view-as";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/domain/roles";
 import { getServerEnv } from "@/lib/env";
@@ -14,23 +16,25 @@ import { Button } from "@/components/ui/button";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const realUser = await requireRealUser();
   const supabase = await createClient();
-  const [{ count: unread }, { data: agency }] = await Promise.all([
+  const [{ count: unread }, { data: agency }, viewAsPeople] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase.from("app_settings").select("value").eq("key", "agency_name").maybeSingle(),
+    realUser.role === "founder"
+      ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).in("role", ["manager", "developer", "sales"]).order("full_name")
+      : Promise.resolve({ data: [] as { id: string; full_name: string; role: string }[] }),
   ]);
-  const agencyName = typeof agency?.value === "string" ? agency.value : "Agency Ops";
+  const viewOptions: ViewAsOption[] = (viewAsPeople.data ?? []).map((p) => ({ id: p.id, fullName: p.full_name, role: p.role as ViewAsOption["role"] }));
+  const agencyName = typeof agency?.value === "string" ? agency.value : "ZEP Tech Solution";
   const items = navFor(user.role);
   const simulated = getServerEnv().paymentsMode === "simulated" && (user.role === "founder" || user.role === "manager");
 
   return (
     <div className="flex min-h-svh">
       <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
-        <Link href="/dashboard" className="flex h-14 items-center gap-2 border-b px-5 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Building2 className="size-4" />
-          </span>
-          <span className="truncate">{agencyName}</span>
+        <Link href="/dashboard" className="flex h-16 items-center border-b px-5" aria-label="ZEP home">
+          <ZepLogo />
         </Link>
         <div className="flex-1 overflow-y-auto p-3">
           <SidebarNav items={items} />
@@ -41,10 +45,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:px-6">
           <MobileNav items={items} agencyName={agencyName} />
-          <span className="font-semibold lg:hidden">{agencyName}</span>
+          <Link href="/dashboard" className="lg:hidden" aria-label="ZEP home">
+            <ZepLogo subtitle={null} />
+          </Link>
+          <span className="hidden truncate text-sm text-muted-foreground lg:block">{agencyName}</span>
           <div className="ml-auto flex items-center gap-1">
+            {realUser.role === "founder" && <ViewAsSwitcher people={viewOptions} currentId={user.viewedBy ? user.id : null} />}
             <Button variant="ghost" size="icon" asChild aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`}>
               <Link href="/notifications" className="relative">
                 <Bell />
@@ -55,9 +63,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 ) : null}
               </Link>
             </Button>
-            <UserMenu name={user.fullName} email={user.email} roleLabel={ROLE_LABELS[user.role]} initials={initials(user.fullName)} />
+            <UserMenu name={realUser.fullName} email={realUser.email} roleLabel={ROLE_LABELS[realUser.role]} initials={initials(realUser.fullName)} />
           </div>
         </header>
+        {user.viewedBy && <ViewAsBanner name={user.fullName} role={user.role} />}
         {simulated && (
           <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900 md:px-6 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
             Payments are in <strong>SIMULATED</strong> mode — no real money moves. Configure Razorpay to collect real payments.

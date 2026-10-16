@@ -41,6 +41,10 @@ export default async function IssuesPage({ searchParams }: PageProps<"/issues">)
   if (status === "open_all") query = query.not("status", "in", "(resolved,closed)");
   else if ((ISSUE_STATUSES as readonly string[]).includes(status)) query = query.eq("status", status);
   if (mine) query = query.eq("assigned_to", user.id);
+  if (user.role === "developer") {
+    const { data: mineProjects } = await supabase.from("projects").select("id").eq("developer_id", user.id);
+    query = query.in("project_id", (mineProjects ?? []).map((p) => p.id).concat("00000000-0000-0000-0000-000000000000"));
+  }
   query = query
     .order("priority", { ascending: false })
     .order("created_at", { ascending: false })

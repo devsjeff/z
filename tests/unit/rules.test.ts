@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { availableTransitions, isTransitionAllowed, statusProgressIndex } from "@/lib/domain/project-status";
+import { availableTransitions, isTransitionAllowed, projectNextStep, statusProgressIndex } from "@/lib/domain/project-status";
 import { can, CAPABILITIES, ROLES } from "@/lib/domain/roles";
 import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
 import { isSafeHttpsUrl, safeRedirectPath } from "@/lib/domain/urls";
 import { navFor } from "@/components/app-shell/nav-items";
 
 describe("project transitions", () => {
+  it("explains the current project stage and next action for each role", () => {
+    expect(projectNextStep("awaiting_assignment", "manager").title).toBe("Assign a developer");
+    expect(projectNextStep("awaiting_assignment", "client").title).toBe("Waiting for a developer");
+    expect(projectNextStep("in_progress", "developer").body).toMatch(/preview link/);
+    expect(projectNextStep("ready_for_delivery", "manager").body).toMatch(/live URL/);
+  });
+
   it("lets only the right people move work forward", () => {
     expect(isTransitionAllowed("assigned", "in_progress", "developer_assignee")).toBe(true);
     expect(isTransitionAllowed("internal_review", "ready_for_delivery", "developer_assignee")).toBe(false);

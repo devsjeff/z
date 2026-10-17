@@ -68,6 +68,11 @@ export function initials(name: string): string {
     .join("");
 }
 
+/** First 8 characters of a UUID, for people to read aloud without the full id. */
+export function shortId(id: string | null | undefined): string {
+  return (id ?? "").replace(/-/g, "").slice(0, 8).toUpperCase() || "—";
+}
+
 /** Remove LIKE wildcards and characters that break PostgREST filter syntax. */
 export function sanitizeSearch(input: string): string {
   return input

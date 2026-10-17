@@ -115,7 +115,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
     if (cityFilter && norm(p.city) !== norm(cityFilter)) return false;
     if (districtFilter && norm(p.district) !== norm(districtFilter)) return false;
     if (q) {
-      const hay = `${p.full_name} ${p.email} ${p.phone ?? ""} ${p.city ?? ""} ${p.district ?? ""}`.toLowerCase();
+      const hay = `${p.full_name} ${p.email} ${p.phone ?? ""} ${p.id} ${p.city ?? ""} ${p.district ?? ""}`.toLowerCase();
       if (!hay.includes(q.toLowerCase())) return false;
     }
     return true;
@@ -251,6 +251,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                       {isSelf && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}
                     </p>
                     <p className="text-xs text-muted-foreground">{s.email}</p>
+                    <p className="font-mono text-[10px] text-muted-foreground" title={s.id}>
+                      ID {s.id}
+                    </p>
                     {s.phone ? (
                       <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
                         <a href={telLink(s.phone) ?? undefined} className="inline-flex items-center gap-1 hover:underline">

@@ -14,6 +14,7 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutTemplate,
+  PanelLeft,
   type LucideIcon,
   PlusCircle,
   ReceiptText,
@@ -43,6 +44,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   website: Globe,
   shield: ShieldAlert,
   quotes: FileText,
+  control: PanelLeft,
 };
 
 export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {

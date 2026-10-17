@@ -53,6 +53,7 @@ describe("team page", () => {
     expect(html).toContain("1 customers");
     expect(html).toMatch(/25,000/); // collected ₹25,000
     expect(html).toContain("missing a phone number or city / district");
+    expect(html).toContain("ID d1");
   });
 
   it("filters by city and district", async () => {
@@ -65,5 +66,8 @@ describe("team page", () => {
     const search = await render({ q: "sita" });
     expect(search).toContain("Sita Sales");
     expect(search).not.toContain("Dev Nophone");
+    const byId = await render({ q: "d1" });
+    expect(byId).toContain("Dev Blocked");
+    expect(byId).not.toContain("Sita Sales");
   });
 });

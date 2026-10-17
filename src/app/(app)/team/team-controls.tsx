@@ -405,12 +405,16 @@ export function ViewAsButton({ userId, name }: { userId: string; name: string })
       disabled={pending}
       onClick={() =>
         start(async () => {
-          const r = await startViewAsAction(userId);
-          if (r.ok) {
-            toast.success(r.message ?? "Viewing");
-            router.push("/dashboard");
-            router.refresh();
-          } else toast.error(r.error);
+          try {
+            const r = await startViewAsAction(userId);
+            if (r.ok) {
+              router.push("/dashboard");
+              return;
+            }
+            toast.error(r.error);
+          } catch {
+            toast.error("Could not switch views. Try Control panel.");
+          }
         })
       }
       aria-label={`View the portal as ${name}`}

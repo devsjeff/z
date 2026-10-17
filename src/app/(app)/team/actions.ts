@@ -312,13 +312,17 @@ export async function startViewAsAction(userId: string): Promise<ActionResult> {
   if (!data || !data.is_active || !["manager", "developer", "sales"].includes(data.role)) {
     return fail("You can view as active managers, developers and sales agents.");
   }
-  (await cookies()).set(VIEW_AS_COOKIE, userId, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 4,
-  });
+  try {
+    (await cookies()).set(VIEW_AS_COOKIE, userId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 4,
+    });
+  } catch {
+    return fail("Could not start view mode. Please try again.");
+  }
   return ok(undefined, `Now viewing as ${data.full_name} (read-only).`);
 }
 

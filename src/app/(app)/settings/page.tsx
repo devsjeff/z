@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can, ROLE_LABELS } from "@/lib/domain/roles";
@@ -7,6 +8,7 @@ import { PRIORITIES, type Priority } from "@/lib/validation/intake";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
+import { Button } from "@/components/ui/button";
 import { BusinessSettingsForm, ChangePasswordForm, PasswordLinkButton, ProfileForm } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -69,6 +71,17 @@ export default async function SettingsPage() {
                 discountPercent={Number(map.direct_discount_percent ?? 10) || 0}
                 developerCapacity={Number(map.developer_capacity ?? 2) || 2}
               />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Packages</CardTitle>
+              <CardDescription>Service packages, add-on prices, GST and which packages customers can buy online.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/settings/packages">Manage packages</Link>
+              </Button>
             </CardContent>
           </Card>
           <Card>

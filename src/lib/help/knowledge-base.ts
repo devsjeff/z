@@ -544,6 +544,36 @@ export const HELP_ENTRIES: HelpEntry[] = [
     roles: ["client"],
   },
   {
+    id: "packages-manage",
+    question: "How do I set package prices and online checkout?",
+    answer:
+      "Go to Settings → Packages. Each package has a base price, included pages, optional add-ons and an extra-page price (all in rupees), how GST applies, a delivery estimate and whether customers buy it instantly online or ask for a quote. Every quote and online order is priced by the server from these records. Tick “Pre-approve online payments” only if customers should get a payment link straight away at that price; otherwise you approve each online order in the payment ledger. Changing a price records a new approval; quotes already issued keep their price.",
+    keywords: ["package", "packages", "price", "pricing", "gst", "add-on", "addon", "checkout", "buy online", "instant"],
+    roles: ["founder"],
+    related: ["quotes-how"],
+    link: { href: "/settings/packages", label: "Packages" },
+  },
+  {
+    id: "quotes-how",
+    question: "How do I send a quote to a customer?",
+    answer:
+      "Open the enquiry or project and choose “Prepare quote”. Pick a package, extra pages and add-ons; a discount or extra charge needs a reason, which is recorded with your name. A manager or the founder approves the price, then “Create customer link” gives a private link that expires — send it by WhatsApp or email. The customer can accept or decline there. Changing the price creates a new version (with a reason) and the old link stops working. Once accepted the quote is locked; use “Request payment” to send a normal payment request for founder approval. Accepting a quote is never treated as a payment.",
+    keywords: ["quote", "quotation", "proposal", "estimate", "send price", "customer link", "accept", "version", "revise"],
+    roles: ["founder", "manager"],
+    related: ["packages-manage", "online-orders"],
+    link: { href: "/quotes", label: "Quotes" },
+  },
+  {
+    id: "online-orders",
+    question: "What happens when a customer buys a package on the website?",
+    answer:
+      "The website re-prices the order on the server, then creates an enquiry, a submitted project, an accepted (locked) quote and a payment request. If the founder pre-approved online payments for that package, a secure payment link is created immediately; otherwise the founder approves it in the payment ledger first. The order is marked paid only when Razorpay confirms the payment. Online orders show as “Online order” under Quotes and notify managers.",
+    keywords: ["online order", "website order", "bought", "purchase", "checkout", "instant"],
+    roles: ["founder", "manager"],
+    related: ["quotes-how"],
+    link: { href: "/quotes", label: "Quotes" },
+  },
+  {
     id: "client-pay",
     question: "How do I pay?",
     answer:

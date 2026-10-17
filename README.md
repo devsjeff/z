@@ -225,11 +225,17 @@ The app starts in **simulated mode**. Payment links are fake, pages carry a "SIM
 
 To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test mode first, then live mode. Key rules the code enforces:
 
-- The founder approves every payment request before a link is created.
+- The founder approves every payment request before a link is created. The only standing approval is a package the founder explicitly marks **"Pre-approve online payments"** (see 5.1); it is recorded on each payment and in the audit log.
 - A payment is marked **Paid** only from a **signature-verified webhook**, or from a server-to-server check against Razorpay's API, and only if the amount and currency match. Browser redirects and screenshots are never trusted.
 - Duplicate and out-of-order webhook events are handled safely. Each event id is processed once.
 - Refunds need founder approval and count only after Razorpay confirms them. Only one open refund request is allowed per payment.
 - Failures, mismatches and disputes automatically open a **Payment issue**.
+
+### 5.1 Packages, quotes and online checkout
+
+- **Settings → Packages** (founder only): base price, included pages and features, add-ons, extra-page price, GST (added on top / included / none, rate in %), delivery estimate, terms, active flag, and mode **Instant checkout** or **Quote on request**. Prices are stored in paise; any price change bumps the package's price version and records which founder approved it.
+- **Quotes** (founder/manager prepare and approve; sales can read quotes for their own enquiries/projects): every quote is priced by the database (`private.price_package`) from the package record. Discounts or extra charges need a reason. Each change is a new, immutable **version** recording who set the price and why. An approved quote gets a private customer link (`/proposal/<token>`, 64 random hex characters, expires after 1–60 days, only its SHA-256 hash is stored). The customer accepts (typing their name) or declines there; internal notes and reasons are never shown. **Accepted quotes are locked** by a trigger. "Request payment" then creates a normal payment request for founder approval.
+- **Public checkout** (`/pricing` → `/checkout/<package>` → `/proposal/<token>`): the customer chooses an instant package, extra pages, add-ons and a design, fills in the quote-form details and reviews the price calculated by the server. On confirm the server re-prices the order (a changed price is refused, never silently charged) and creates an enquiry, a submitted project, an accepted quote and a **payment request**. If the package is pre-approved, the payment link is created at once and the customer sees "Pay securely"; otherwise the founder approves it in the payment ledger first. Nothing is marked paid until a verified Razorpay event (or the labelled simulation outside production).
 
 ---
 
@@ -240,6 +246,8 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 | `npm test` | Unit tests (validation, transitions, permissions, money, URLs, uploads, signatures, webhooks, help bot) **and** database tests. The database tests apply the real migrations to in-memory PostgreSQL and check RLS, cross-role denial, privilege escalation, idempotent payments, refunds, storage access and cleanup safety. |
 | `npm run test:e2e` | Playwright. **Smoke tests** always run (auth redirects, webhook signature rejection, security headers). **Workflow tests** (sales → manager → developer → delivery, access denial, staff management, simulated payment and refund) run only when the `E2E_*` variables point at demo users in a non-production Supabase project; otherwise they are skipped. |
 | `npm run check` | Lint + type check + all Vitest tests |
+
+`e2e/checkout.spec.ts` checks the public pricing, checkout and quote pages without Supabase. Its full purchase test (package → design → server price → payment page, never marked paid) also runs when `E2E_CHECKOUT=1` is set against a seeded, simulated-mode test project (`npm run seed:demo` creates the pre-approved "Starter Website" package).
 
 To run the workflow tests: complete setup steps 2.2–2.7 against a **test** Supabase project with `PAYMENTS_MODE=simulated`. Then set in `.env.local`, or export in your shell:
 

@@ -52,6 +52,7 @@ import type { ProjectSnapshot } from "@/lib/types";
 import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
 import { DesignCard } from "./design-card";
 import { AttributionDialog } from "../../leads/lead-controls";
+import { QuotesCard } from "../../quotes/quotes-card";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -550,6 +551,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               </CardContent>
             </Card>
           )}
+
+          {can(user.role, "quotes.manage") && <QuotesCard projectId={id} leadId={project.lead_id ?? null} canCreate={!isClosed} />}
 
           <Card>
             <CardHeader>

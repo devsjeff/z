@@ -28,7 +28,7 @@ function Field({ label, error, children, optional }: { label: string; error?: st
 export function QuoteForm({ designs }: { designs: { id: string; name: string }[] }) {
   const params = useSearchParams();
   // Re-mount when "Ask for a quote" / "I like this" links change the presets.
-  const key = ["service", "design", "category"].map((k) => params.get(k) ?? "").join("|");
+  const key = ["service", "design", "category", "package"].map((k) => params.get(k) ?? "").join("|");
   return <QuoteFormInner key={key} designs={designs} params={params} />;
 }
 
@@ -61,6 +61,7 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
   return (
     <form action={action} className="grid gap-5 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl shadow-black/40 sm:p-8" noValidate>
       <input type="hidden" name="startedAt" value={startedAt} />
+      <input type="hidden" name="packageSlug" value={params.get("package") ?? ""} />
       {/* Honeypot: hidden from people, filled by bots. */}
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>

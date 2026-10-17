@@ -76,6 +76,9 @@ export const CAPABILITIES = {
   "support.manage": ["founder", "manager"],
   "leads.view": ["founder", "manager", "sales"],
   "leads.manage": ["founder", "manager"],
+  "packages.manage": ["founder"],
+  "quotes.view": ["founder", "manager", "sales"],
+  "quotes.manage": ["founder", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

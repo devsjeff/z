@@ -16,6 +16,7 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import { ConvertLeadButton, LeadActivityForm, LeadFollowUpForm, LeadOwnerForm, LeadStatusForm } from "../lead-controls";
+import { QuotesCard } from "../../quotes/quotes-card";
 import {
   ACTIVITY_LABELS,
   LEAD_STATUS_LABELS,
@@ -225,6 +226,9 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 {!lead.project_id && <LeadStatusForm key={lead.status} leadId={lead.id} status={lead.status} />}
               </CardContent>
             </Card>
+          )}
+          {can(user.role, "quotes.view") && (
+            <QuotesCard leadId={lead.id} projectId={lead.project_id} canCreate={can(user.role, "quotes.manage") && lead.status !== "lost"} />
           )}
           <Card>
             <CardHeader>

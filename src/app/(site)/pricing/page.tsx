@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { ArrowRight, CheckCircle2, Clock, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/domain/money";
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
 };
 
 export default async function PricingPage() {
+  // Prices change in Settings → Packages: always render per request, never at build time.
+  await connection();
   const packages = await getPublicPackages();
 
   return (

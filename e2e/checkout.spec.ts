@@ -50,7 +50,7 @@ test.describe("instant purchase (needs seeded Supabase)", () => {
     await page.getByLabel("Full name").fill("E2E Checkout Customer");
     await page.getByLabel("Phone / WhatsApp number").fill(`9${String(Date.now()).slice(-9)}`);
     await page.getByRole("checkbox", { name: /may call, WhatsApp or email me/ }).check();
-    await page.waitForTimeout(3200); // the order is refused if submitted instantly (bot protection)
+    await page.waitForTimeout(3500); // the order is refused if submitted instantly (bot protection)
 
     await page.getByRole("button", { name: /review price/i }).click();
     const total = page.getByTestId("price-total");

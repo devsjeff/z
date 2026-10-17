@@ -33,7 +33,6 @@ const schema = z.object({
 export async function submitEnquiryAction(_prev: EnquiryState, formData: FormData): Promise<EnquiryState> {
   // Bots usually fill every field (honeypot) or submit instantly.
   const startedAt = Number(formData.get("startedAt"));
-  console.log("[DEBUG-ENQ]", JSON.stringify([...formData.entries()].map(([k, v]) => [k, String(v).slice(0, 20)])), Date.now());
   if (String(formData.get("website") ?? "") !== "" || !Number.isFinite(startedAt) || Date.now() - startedAt < 2500) {
     return { ok: true, reference: "RECEIVED" };
   }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ScaledPreview } from "@/components/site-templates/scaled-preview";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
+import { latestTemplates } from "@/lib/site-templates/tiers";
 import { ABOUT_IMAGES, FACTS, FACTS_NOTE, FAQS, PROCESS, SERVICES, siteContact, SUPPORT_OPTIONS, TEAM, TECH, WHY_US } from "./content";
 import { QuoteForm } from "./quote-form";
 import { PackageCards } from "./package-cards";
@@ -207,21 +208,20 @@ export function ProjectsSection() {
 }
 
 export function ShowcaseSection() {
-  const showcase = TEMPLATE_CATEGORIES.map((c) => SITE_TEMPLATES.find((t) => t.category === c))
-    .filter((t) => t !== undefined)
-    .slice(4, 10);
+  const showcase = TEMPLATE_CATEGORIES.map((c) => latestTemplates(SITE_TEMPLATES.filter((t) => t.category === c), 1)[0])
+    .filter((t) => t !== undefined);
   return (
     <Section id="designs" tone="deep">
       <SectionHeading
-        eyebrow="Website designs"
+        eyebrow="Latest website designs"
         title={
           <>
-            Pick a design. <Hl>We make it yours.</Hl>
+            Fresh ideas for <Hl>every industry.</Hl>
           </>
         }
-        text={`${SITE_TEMPLATES.length} ready designs across ${TEMPLATE_CATEGORIES.length} industries. Open any live demo, then apply directly — no login needed.`}
+        text={`New, premium multi-page concepts for all ${TEMPLATE_CATEGORIES.length} business categories, inspired by modern restaurant, retail and portfolio websites. Open a live demo to explore the pages and sample pricing.`}
       />
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         {showcase.map((t) => (
           <article key={t.id} className="group overflow-hidden rounded-3xl border border-white/10 bg-[#1c1331] transition hover:border-[#8b5cf6]/60">
             <div className="overflow-hidden">
@@ -234,6 +234,7 @@ export function ShowcaseSection() {
                 <p className="text-xs font-semibold text-primary">{CATEGORY_LABELS[t.category]}</p>
                 <h3 className="text-lg font-bold">{t.name}</h3>
                 <p className="line-clamp-2 text-sm text-white/60">{t.style}</p>
+                <p className="text-xs font-semibold text-amber-300">Premium · newest design</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="outline" className={cn(outlineBtn, "bg-transparent")}>

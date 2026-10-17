@@ -14,7 +14,22 @@ const phone = z
   .string()
   .trim()
   .max(25)
-  .refine((v) => v === "" || /^\+?[0-9][0-9 ()-]{6,19}$/.test(v), "Enter a valid phone number or leave it empty.");
+  .refine((v) => v === "" || /^\+?[0-9][0-9 ()-]{6,19}$/.test(v), "Enter a valid phone number.");
+const place = z.string().trim().max(80);
+
+/**
+ * Same rules as private.check_account_contact: phone for every non-founder
+ * account, city + district for developers and sales agents. Checked here too
+ * so no login is created (or invitation sent) for an incomplete account.
+ */
+function contactIssue(v: { role: string; phone: string; city: string; district: string; active?: boolean }): string | null {
+  if (v.active === false) return null;
+  if (v.role !== "founder" && v.phone === "") return "A phone number is required.";
+  if ((v.role === "developer" || v.role === "sales") && (v.city.length < 2 || v.district.length < 2)) {
+    return "City and district are required for developers and sales agents.";
+  }
+  return null;
+}
 
 const passwordSchema = z
   .string()
@@ -45,6 +60,8 @@ const createSchema = z.object({
   email: z.email("Enter a valid email address.").transform((v) => v.toLowerCase()),
   role: z.enum(ROLES),
   phone,
+  city: place.default(""),
+  district: place.default(""),
   mode: z.enum(["password", "invite"]),
   password: z.string().optional(),
 });
@@ -59,18 +76,19 @@ export async function createAccountAction(input: unknown): Promise<ActionResult>
   if (auth.error) return auth.error;
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
-  const { fullName, email, role, phone: phoneValue, mode, password } = parsed.data;
+  const { fullName, email, role, phone: phoneValue, city, district, mode, password } = parsed.data;
+  const missing = contactIssue({ role, phone: phoneValue, city, district });
+  if (missing) return fail(missing);
   if (mode === "password") {
     const pw = passwordSchema.safeParse(password ?? "");
     if (!pw.success) return fail(pw.error.issues[0].message);
   }
-  const denied = await assertCanManage(role, null);
-  if (denied) return fail(denied);
+  // Role hierarchy + one account (and one invitation) per email, checked as the signed-in caller.
+  const supabase = await createClient();
+  const { error: denied } = await supabase.rpc("assert_can_create_account", { p_target_role: role, p_email: email });
+  if (denied) return fail(dbErrorMessage(denied, "assert_can_create_account"));
 
   const admin = createAdminClient();
-  const { data: existing } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle();
-  if (existing) return fail("An account with this email already exists.");
-
   const created =
     mode === "password"
       ? await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName } })
@@ -93,10 +111,14 @@ export async function createAccountAction(input: unknown): Promise<ActionResult>
     p_role: role,
     p_phone: phoneValue || null,
     p_created_by: auth.user.id,
+    p_city: city || null,
+    p_district: district || null,
   });
   if (profileError) {
-    await admin.auth.admin.deleteUser(created.data.user.id);
-    return fail(dbErrorMessage(profileError, "create_staff_profile"));
+    // Roll back the new login — unless a concurrent request already attached a profile to it.
+    const { data: attached } = await admin.from("profiles").select("id").eq("id", created.data.user.id).maybeSingle();
+    if (!attached) await admin.auth.admin.deleteUser(created.data.user.id);
+    return fail(profileError.code === "23505" ? "An account with this email already exists." : dbErrorMessage(profileError, "create_staff_profile"));
   }
   return ok(undefined, mode === "password" ? `Account created. ${email} can sign in now with the password you set.` : `Invitation sent to ${email}.`);
 }
@@ -142,6 +164,8 @@ const updateSchema = z.object({
   isActive: z.boolean(),
   fullName: z.string().trim().min(1).max(120),
   phone,
+  city: place.default(""),
+  district: place.default(""),
 });
 
 export async function updateStaffAction(userId: string, input: unknown): Promise<ActionResult> {
@@ -149,6 +173,9 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
   if (auth.error) return auth.error;
   const parsed = updateSchema.safeParse(input);
   if (!uuid.safeParse(userId).success || !parsed.success) return fail(parsed.success ? "Invalid account." : parsed.error.issues[0].message);
+
+  const missing = contactIssue({ ...parsed.data, active: parsed.data.isActive });
+  if (missing) return fail(missing);
 
   // Role and status change through a database function that enforces the hierarchy.
   const supabase = await createClient();
@@ -158,6 +185,8 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
     p_is_active: parsed.data.isActive,
     p_full_name: parsed.data.fullName,
     p_phone: parsed.data.phone || null,
+    p_city: parsed.data.city || null,
+    p_district: parsed.data.district || null,
   });
   if (error) return fail(dbErrorMessage(error, "admin_update_staff"));
 
@@ -191,6 +220,65 @@ export async function sendAccessLinkAction(userId: string): Promise<ActionResult
   if (error) return fail("The email could not be sent. Check the Supabase email (SMTP) settings, or set a password instead.");
   await admin.rpc("mark_staff_invited", { p_user_id: userId, p_actor: auth.user.id });
   return ok(undefined, `Access link sent to ${profile.email}`);
+}
+
+/**
+ * Re-send the onboarding email to an account that has never signed in.
+ * Invited accounts get a fresh invitation; accounts created with a password
+ * get a "choose your password" link. Nobody's password is ever emailed.
+ */
+export async function resendInvitationAction(userId: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success) return fail("Invalid account.");
+
+  // Hierarchy, active, never signed in and a short cooldown — checked as the signed-in caller.
+  const supabase = await createClient();
+  const { data: target, error: denied } = await supabase.rpc("assert_can_resend_invitation", { p_user_id: userId });
+  if (denied) return fail(dbErrorMessage(denied, "assert_can_resend_invitation"));
+  const { email, full_name: fullName } = target as { email: string; full_name: string };
+
+  const admin = createAdminClient();
+  const { data: authUser, error: lookupError } = await admin.auth.admin.getUserById(userId);
+  if (lookupError || !authUser.user) return fail("This login was not found in Supabase Auth.");
+  if (authUser.user.last_sign_in_at) return fail(`${fullName} has already signed in. Use “Link” to send a password link instead.`);
+
+  const redirectTo = await authEmailRedirect();
+  const { error: sendError } = authUser.user.email_confirmed_at
+    ? await admin.auth.resetPasswordForEmail(email, { redirectTo })
+    : await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name: fullName } });
+  if (sendError) {
+    console.error("[team] resend invitation failed", { status: sendError.status });
+    return fail("The email could not be sent. Check the Supabase email (SMTP) settings, or set a password instead.");
+  }
+
+  const { error: recordError } = await supabase.rpc("record_invitation_resent", { p_user_id: userId });
+  if (recordError) console.error("[team] could not record resent invitation", { code: recordError.code });
+  return ok(undefined, `Invitation re-sent to ${email}.`);
+}
+
+/**
+ * Revoke an invitation that was never accepted: the account is deactivated
+ * (audited, in the database) and its Auth login is banned, so the emailed
+ * link can no longer be used to sign in.
+ */
+export async function revokeInvitationAction(userId: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success) return fail("Invalid account.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("revoke_account_invitation", { p_user_id: userId });
+  if (error) return fail(dbErrorMessage(error, "revoke_account_invitation"));
+  const { email } = data as { email: string };
+
+  // The database accepted the revoke, so the caller is authorised: invalidate the login too.
+  const { error: banError } = await createAdminClient().auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+  if (banError) {
+    console.error("[team] could not ban revoked invitation", { status: banError.status });
+    return ok(undefined, `Invitation to ${email} revoked. The account is deactivated, but Supabase Auth could not be updated — try again later.`);
+  }
+  return ok(undefined, `Invitation to ${email} revoked.`);
 }
 
 export async function grantClientAccessAction(userId: string, projectId: string): Promise<ActionResult> {

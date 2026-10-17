@@ -196,7 +196,7 @@ as $$
       and (
         private.is_manager_or_founder()
         or (private.current_app_role()::text = 'sales'
-            and (l.referred_by = auth.uid() or l.assigned_to = auth.uid() or p.sales_agent_id = auth.uid()))
+            and (auth.uid() in (l.referred_by, l.assigned_to, l.created_by) or p.sales_agent_id = auth.uid()))
       )
   );
 $$;
@@ -775,6 +775,7 @@ declare
   v_quote public.quotes;
   v_version public.quote_versions;
   v_token text := private.new_quote_token();
+  v_lead_status text;
 begin
   perform private.require_role(array['founder', 'manager']::public.app_role[]);
   select * into v_quote from public.quotes where id = p_quote_id for update;
@@ -797,6 +798,15 @@ begin
     status = case when status = 'approved' then 'sent' else status end,
     sent_at = coalesce(sent_at, now())
   where id = p_quote_id;
+  -- CRM: an open enquiry moves to "quote sent" when its first link goes out.
+  if v_quote.status = 'approved' and v_quote.lead_id is not null then
+    select status into v_lead_status from public.leads where id = v_quote.lead_id for update;
+    if v_lead_status in ('new', 'contacted', 'qualified') then
+      update public.leads set status = 'quote_sent', status_changed_at = now() where id = v_quote.lead_id;
+      perform private.add_lead_activity(v_quote.lead_id, 'status_change', 'Quote ' || v_quote.reference || ' sent to the customer',
+        v_lead_status, 'quote_sent');
+    end if;
+  end if;
   perform private.audit('quote.link_issued', 'quote', p_quote_id, jsonb_build_object('days', p_days, 'version', v_quote.current_version));
   return v_token;
 end;
@@ -1105,7 +1115,7 @@ begin
     v_name, v_phone, lower(trim(coalesce(p_customer ->> 'email', ''))), v_business,
     v_category::public.business_category, trim(coalesce(p_customer ->> 'city', '')), 'website', v_template_id,
     trim(coalesce(p_customer ->> 'message', '')),
-    case when v_agent is null then 'direct' else 'agent_link' end, v_agent, v_agent, p_ip_hash, v_package.id, 'converted'
+    case when v_agent is null then 'direct' else 'agent_link' end, v_agent, v_agent, p_ip_hash, v_package.id, 'won'
   )
   returning * into v_lead;
 
@@ -1190,6 +1200,7 @@ begin
   returning id into v_payment_id;
 
   update public.leads set project_id = v_project_id where id = v_lead.id;
+  perform private.add_lead_activity(v_lead.id, 'converted', 'Online order ' || v_quote_ref || ' (' || v_package.name || ') — payment pending', null, 'won');
 
   perform private.audit_as(null, 'order.created', 'quote', v_quote_id, jsonb_build_object(
     'package_id', v_package.id, 'price_version', v_package.price_version, 'total', v_total,

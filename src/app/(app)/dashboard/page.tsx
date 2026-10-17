@@ -16,6 +16,7 @@ import type { Priority } from "@/lib/validation/intake";
 import { getAppOrigin } from "@/lib/app-url";
 import { developerProjectIds } from "@/lib/queries/projects";
 import { CopyTextButton } from "@/components/copy-text-button";
+import { FollowUpsCard, loadDueFollowUps } from "@/components/leads/follow-ups-card";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -73,7 +74,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
 async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
   const mine = () => supabase.from("projects").select("id", { count: "exact", head: true }).eq("sales_agent_id", user.id);
-  const [drafts, inProgress, delivered, recent, profile, referred] = await Promise.all([
+  const [drafts, inProgress, delivered, recent, profile, referred, followUps] = await Promise.all([
     count(mine().eq("status", "draft")),
     count(mine().not("status", "in", "(draft,delivered,completed,cancelled)")),
     count(mine().in("status", ["delivered", "completed"])),
@@ -81,6 +82,7 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
     // referral_code / leads exist once the 20261018 migration is applied.
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
+    loadDueFollowUps(supabase, user.id),
   ]);
   const code = (profile.data as { referral_code?: string | null } | null)?.referral_code ?? null;
   const referralLink = code ? `${await getAppOrigin()}/?ref=${code}` : null;
@@ -91,6 +93,7 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
         <StatCard label="In progress" value={inProgress} href="/projects?status=active" />
         <StatCard label="Delivered" value={delivered} href="/projects?status=delivered" />
       </div>
+      <FollowUpsCard leads={followUps} showOwner={false} href="/leads?due=overdue&owner=me" />
       {referralLink && (
         <Card>
           <CardHeader>
@@ -152,7 +155,7 @@ async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user
 async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
   const p = () => supabase.from("projects").select("id", { count: "exact", head: true });
   const founder = user.role === "founder";
-  const [toReview, toAssign, inReview, revisions, overdue, openIssues, paymentsToApprove, refundsToApprove, failedEvents, attention, newLeads, openTickets] = await Promise.all([
+  const [toReview, toAssign, inReview, revisions, overdue, openIssues, paymentsToApprove, refundsToApprove, failedEvents, attention, newLeads, openTickets, followUps] = await Promise.all([
     count(p().in("status", ["submitted", "manager_review"])),
     count(p().eq("status", "awaiting_assignment")),
     count(p().eq("status", "internal_review")),
@@ -171,6 +174,7 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
     // Count as 0 until the newer migrations are applied.
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new")),
     count(supabase.from("support_tickets").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"])),
+    loadDueFollowUps(supabase),
   ]);
   return (
     <>
@@ -199,6 +203,7 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
           </AlertDescription>
         </Alert>
       )}
+      <FollowUpsCard leads={followUps} showOwner href="/leads?due=overdue" />
       <ProjectListCard title="Needs your attention" description="Oldest first." projects={(attention.data ?? []) as unknown as MiniProject[]} emptyText="Nothing waiting on managers right now." />
     </>
   );

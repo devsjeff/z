@@ -18,6 +18,9 @@ export default async function SettingsPage() {
   const isFounder = can(user.role, "settings.manage");
   const supabase = await createClient();
   const { data: settings } = await supabase.from("app_settings").select("key, value");
+  // select("*") keeps working before the city/district migration is applied.
+  const { data: meRow } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  const me = meRow as { city?: string | null; district?: string | null } | null;
   const map = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value]));
   const env = getServerEnv();
 
@@ -32,7 +35,14 @@ export default async function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ProfileForm fullName={user.fullName} phone={user.phone ?? ""} />
+          <ProfileForm
+            fullName={user.fullName}
+            phone={user.phone ?? ""}
+            city={me?.city ?? ""}
+            district={me?.district ?? ""}
+            needsArea={user.role === "developer" || user.role === "sales"}
+            phoneRequired={user.role !== "founder"}
+          />
         </CardContent>
       </Card>
       <Card>

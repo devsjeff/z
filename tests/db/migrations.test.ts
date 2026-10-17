@@ -47,6 +47,7 @@ describe("migrations", () => {
       "sync_profile_email",
       "submit_public_lead",
       "create_instant_order",
+      "send_lead_follow_up_reminders",
     ];
     for (const fn of serviceOnly) {
       const [row] = await t.admin<{ allowed: boolean }>(

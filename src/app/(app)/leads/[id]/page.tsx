@@ -1,40 +1,66 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
+import { cn } from "cn";
 import { requireCapability } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { telLink, whatsappLink } from "@/lib/domain/contact";
 import { getTemplate } from "@/lib/site-templates/catalog";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatRelative, todayIso } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
-import { ConvertLeadButton, LeadUpdateForm } from "../lead-controls";
+import { ConvertLeadButton, LeadActivityForm, LeadFollowUpForm, LeadOwnerForm, LeadStatusForm } from "../lead-controls";
 import { QuotesCard } from "../../quotes/quotes-card";
-import { LEAD_STATUS_LABELS, SERVICE_LABELS, type LeadRow } from "@/lib/domain/leads";
+import {
+  ACTIVITY_LABELS,
+  LEAD_STATUS_LABELS,
+  LEAD_STATUS_TONE,
+  SERVICE_LABELS,
+  SOURCE_LABELS,
+  followUpState,
+  isOpenLead,
+  type LeadActivityRow,
+  type LeadDuplicate,
+  type LeadRow,
+} from "@/lib/domain/leads";
 
 export const metadata: Metadata = { title: "Enquiry" };
+
+const LEAD_SELECT =
+  "*, agent:profiles!leads_referred_by_fkey(full_name), assignee:profiles!leads_assigned_to_fkey(full_name), creator:profiles!leads_created_by_fkey(full_name)";
+const ACTIVITY_SELECT =
+  "id, kind, body, from_status, to_status, follow_up_on, created_at, actor:profiles!lead_activities_actor_id_fkey(full_name), from_owner_profile:profiles!lead_activities_from_owner_fkey(full_name), to_owner_profile:profiles!lead_activities_to_owner_fkey(full_name)";
+const PIPELINE = ["new", "contacted", "qualified", "quote_sent", "won"] as const;
 
 export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const { id } = await params;
   const user = await requireCapability("leads.view");
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("leads")
-    .select("*, agent:profiles!leads_referred_by_fkey(full_name), assignee:profiles!leads_assigned_to_fkey(full_name)")
-    .eq("id", id)
-    .maybeSingle();
-  if (isMissingSchema(error)) return <DbUpdateNotice feature="Website enquiries" />;
+  const { data, error } = await supabase.from("leads").select(LEAD_SELECT).eq("id", id).maybeSingle();
+  if (isMissingSchema(error) || error?.code === "PGRST200") return <DbUpdateNotice feature="Enquiry follow-ups" />;
   const lead = data as unknown as LeadRow | null;
   if (!lead) notFound();
-  if (user.role === "sales" && lead.referred_by !== user.id && lead.assigned_to !== user.id) notFound();
-  const { data: staff } = await supabase.from("profiles").select("id, full_name").eq("is_active", true).in("role", ["sales", "manager", "founder"]).order("full_name");
+
+  const [{ data: staff }, { data: activityData }, { data: dupData }] = await Promise.all([
+    supabase.from("profiles").select("id, full_name").eq("is_active", true).in("role", ["sales", "manager", "founder"]).order("full_name"),
+    supabase.from("lead_activities").select(ACTIVITY_SELECT).eq("lead_id", id).order("created_at", { ascending: false }).limit(200),
+    supabase.rpc("find_lead_duplicates", { p_phone: lead.phone, p_exclude: lead.id }),
+  ]);
+  const activity = (activityData ?? []) as unknown as LeadActivityRow[];
+  const duplicates = (dupData ?? []) as LeadDuplicate[];
+
+  const manager = can(user.role, "leads.manage");
+  const canWork = manager || lead.assigned_to === user.id || (!lead.assigned_to && (lead.referred_by === user.id || lead.created_by === user.id));
+  const today = todayIso();
+  const closed = !isOpenLead(lead.status);
+  const due = followUpState(lead.follow_up_on, lead.status, today);
   const template = getTemplate(lead.template_id);
   const wa = whatsappLink(lead.phone, `Hello ${lead.name}, this is ZEP Tech Solution about your website enquiry (${lead.reference}).`);
   const tel = telLink(lead.phone);
@@ -46,7 +72,9 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         title={
           <span className="flex flex-wrap items-center gap-2">
             {lead.name}
-            <ToneBadge tone={lead.status === "converted" ? "success" : "info"}>{LEAD_STATUS_LABELS[lead.status] ?? lead.status}</ToneBadge>
+            <ToneBadge tone={LEAD_STATUS_TONE[lead.status] ?? "muted"}>{LEAD_STATUS_LABELS[lead.status] ?? lead.status}</ToneBadge>
+            {due === "overdue" && <ToneBadge tone="danger">Follow-up overdue</ToneBadge>}
+            {due === "today" && <ToneBadge tone="warning">Follow up today</ToneBadge>}
           </span>
         }
         description={`${lead.reference} · received ${formatDateTime(lead.created_at)}`}
@@ -56,10 +84,50 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               <Link href={`/projects/${lead.project_id}`}>Open project</Link>
             </Button>
           ) : (
-            <ConvertLeadButton leadId={lead.id} templateId={template ? template.id : null} />
+            canWork && <ConvertLeadButton leadId={lead.id} templateId={template ? template.id : null} />
           )
         }
       />
+
+      <PipelineSteps status={lead.status} />
+      {lead.status === "lost" && lead.lost_reason && (
+        <p className="-mt-3 text-sm text-muted-foreground">
+          Lost: <span className="text-foreground">{lead.lost_reason}</span>
+        </p>
+      )}
+
+      {duplicates.length > 0 && (
+        <Card className="border-amber-300 dark:border-amber-800">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AlertTriangle className="size-4 text-amber-600" /> Same phone number as {duplicates.length} other enquir{duplicates.length === 1 ? "y" : "ies"}
+            </CardTitle>
+            <CardDescription>Check before calling so the customer is not contacted twice.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              {duplicates.map((d, i) => (
+                <li key={d.id ?? `hidden-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                  {d.visible && d.id ? (
+                    <>
+                      <Link href={`/leads/${d.id}`} className="font-medium hover:underline">
+                        {d.name}
+                      </Link>
+                      <span className="text-muted-foreground">{d.reference}</span>
+                      {d.status && <ToneBadge tone={LEAD_STATUS_TONE[d.status] ?? "muted"}>{LEAD_STATUS_LABELS[d.status] ?? d.status}</ToneBadge>}
+                      <span className="text-muted-foreground">Owner: {d.owner_name ?? "unassigned"}</span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">Handled by another team member — ask a manager before contacting.</span>
+                  )}
+                  <span className="ml-auto text-xs text-muted-foreground">{formatDate(d.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="grid content-start gap-6">
           <Card>
@@ -110,49 +178,140 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               </dl>
             </CardContent>
           </Card>
-        </div>
-        <div className="grid content-start gap-6">
+
           <Card>
             <CardHeader>
-              <CardTitle>Source (internal)</CardTitle>
-              <CardDescription>Never shown to the customer.</CardDescription>
+              <CardTitle>Activity</CardTitle>
+              <CardDescription>Calls, messages, notes and every change, newest first. History cannot be edited.</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-2 text-sm">
-              {lead.source === "agent_link" ? (
-                <>
-                  <ToneBadge tone="info">Agent referral</ToneBadge>
-                  <p>
-                    Came through <strong>{lead.agent?.full_name ?? "an agent"}</strong>&apos;s referral link — the agent earns commission when it converts.
-                  </p>
-                </>
+            <CardContent className="grid gap-6">
+              {canWork && <LeadActivityForm leadId={lead.id} today={today} closed={closed} />}
+              {activity.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No activity yet.</p>
               ) : (
-                <>
-                  <ToneBadge tone="success">Direct customer</ToneBadge>
-                  <p>Came to ZEP directly — eligible for the direct-customer discount (see Settings).</p>
-                </>
+                <ol className="grid gap-4 border-l pl-4">
+                  {activity.map((a) => (
+                    <li key={a.id} className="relative grid gap-0.5">
+                      <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background bg-primary" />
+                      <p className="text-sm">
+                        <span className="font-medium">{ACTIVITY_LABELS[a.kind] ?? a.kind}</span>
+                        <ActivitySummary a={a} />
+                      </p>
+                      {a.body && <p className="text-sm whitespace-pre-wrap text-muted-foreground">{a.body}</p>}
+                      <p className="text-xs text-muted-foreground" title={formatDateTime(a.created_at)}>
+                        {a.actor?.full_name ?? "System"} · {formatRelative(a.created_at)}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
               )}
             </CardContent>
           </Card>
+        </div>
+
+        <div className="grid content-start gap-6">
+          {canWork && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Follow-up</CardTitle>
+                {lead.follow_up_on && (
+                  <CardDescription className={cn(due === "overdue" && "font-medium text-destructive")}>
+                    Planned for {formatDate(lead.follow_up_on)}
+                    {due === "overdue" ? " — overdue" : due === "today" ? " — today" : ""}
+                  </CardDescription>
+                )}
+              </CardHeader>
+              <CardContent className="grid gap-6">
+                <LeadFollowUpForm key={lead.follow_up_on ?? "none"} leadId={lead.id} followUpOn={lead.follow_up_on ?? null} today={today} closed={closed} />
+                {!lead.project_id && <LeadStatusForm key={lead.status} leadId={lead.id} status={lead.status} />}
+              </CardContent>
+            </Card>
+          )}
           {can(user.role, "quotes.view") && (
             <QuotesCard leadId={lead.id} projectId={lead.project_id} canCreate={can(user.role, "quotes.manage") && lead.status !== "lost"} />
           )}
           <Card>
             <CardHeader>
-              <CardTitle>Follow-up</CardTitle>
+              <CardTitle>Owner and source</CardTitle>
+              <CardDescription>Internal — never shown to the customer. The source and referrer never change, even when the owner does.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <LeadUpdateForm
-                leadId={lead.id}
-                status={lead.status}
-                assignedTo={lead.assigned_to}
-                note={lead.internal_note}
-                assignees={staff ?? []}
-                canAssign={can(user.role, "leads.manage")}
-              />
+            <CardContent className="grid gap-4 text-sm">
+              <dl className="grid gap-3">
+                <DetailRow label="Came from">
+                  <ToneBadge tone={lead.source === "direct" ? "success" : "info"}>{SOURCE_LABELS[lead.source] ?? lead.source}</ToneBadge>
+                </DetailRow>
+                <DetailRow label="Referred by">{lead.agent?.full_name ?? "—"}</DetailRow>
+                {lead.source === "staff_entry" && <DetailRow label="Added by">{lead.creator?.full_name ?? "—"}</DetailRow>}
+                {!manager && <DetailRow label="Current owner">{lead.assignee?.full_name ?? "Unassigned"}</DetailRow>}
+              </dl>
+              <p className="text-muted-foreground">
+                {lead.referred_by
+                  ? `${lead.agent?.full_name ?? "The referring agent"} earns the commission when this converts.`
+                  : "Direct customer — eligible for the direct-customer discount (see Settings)."}
+              </p>
+              {manager && <LeadOwnerForm key={lead.assigned_to ?? "none"} leadId={lead.id} ownerId={lead.assigned_to} assignees={staff ?? []} />}
+              {!canWork && <p className="text-muted-foreground">Another team member owns this enquiry now. Ask a manager if you need to work on it.</p>}
             </CardContent>
           </Card>
         </div>
       </div>
     </div>
+  );
+}
+
+function ActivitySummary({ a }: { a: LeadActivityRow }) {
+  if (a.kind === "status_change" || a.kind === "converted") {
+    return (
+      <span className="text-muted-foreground">
+        {" "}
+        · {LEAD_STATUS_LABELS[a.from_status ?? ""] ?? a.from_status} → {LEAD_STATUS_LABELS[a.to_status ?? ""] ?? a.to_status}
+      </span>
+    );
+  }
+  if (a.kind === "assignment") {
+    return (
+      <span className="text-muted-foreground">
+        {" "}
+        · {a.from_owner_profile?.full_name ?? "Unassigned"} → {a.to_owner_profile?.full_name ?? "Unassigned"}
+      </span>
+    );
+  }
+  if (a.follow_up_on) return <span className="text-muted-foreground"> · next follow-up {formatDate(a.follow_up_on)}</span>;
+  if (a.kind === "follow_up") return <span className="text-muted-foreground"> · cleared</span>;
+  return null;
+}
+
+function PipelineSteps({ status }: { status: string }) {
+  const lost = status === "lost";
+  const current = PIPELINE.indexOf(status as (typeof PIPELINE)[number]);
+  return (
+    <ol className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Pipeline">
+      {PIPELINE.map((s, i) => {
+        const done = !lost && current >= 0 && i < current;
+        const active = !lost && i === current;
+        return (
+          <li key={s} className="flex items-center gap-1.5">
+            <span
+              aria-current={active ? "step" : undefined}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium",
+                active && "border-primary bg-primary text-primary-foreground",
+                done && "border-primary/40 text-primary",
+                !active && !done && "text-muted-foreground",
+              )}
+            >
+              {done && <Check className="size-3" />}
+              {LEAD_STATUS_LABELS[s]}
+            </span>
+            {i < PIPELINE.length - 1 && <span className="h-px w-3 bg-border" />}
+          </li>
+        );
+      })}
+      <li className="ml-2">
+        <span className={cn("inline-flex rounded-full border px-2.5 py-1 font-medium", lost ? "border-destructive bg-destructive/10 text-destructive" : "text-muted-foreground")}>
+          {LEAD_STATUS_LABELS.lost}
+        </span>
+      </li>
+    </ol>
   );
 }

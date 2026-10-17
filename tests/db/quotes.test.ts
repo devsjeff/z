@@ -270,6 +270,12 @@ describe("quotes", () => {
     const [stored] = await t.admin<{ token_hash: string }>("select token_hash from quotes where id = $1", [quoteId]);
     expect(stored.token_hash).not.toBe(token1);
 
+    // CRM: the enquiry moves to "quote sent" with a history entry.
+    const [crm] = await t.admin<{ status: string }>("select status from leads where id = $1", [leadId]);
+    expect(crm.status).toBe("quote_sent");
+    const sentLog = await t.admin("select id from lead_activities where lead_id = $1 and to_status = 'quote_sent' and from_status = 'new'", [leadId]);
+    expect(sentLog).toHaveLength(1);
+
     const view1 = await t.rpc<Record<string, unknown>>("anon", "get_public_quote", { p_token: token1 });
     expect(view1).toMatchObject({ status: "sent", version: 1, customer_name: "Meera Shah" });
 
@@ -477,6 +483,10 @@ describe("instant purchase", () => {
       [order.quote_id],
     );
     expect(quote).toEqual({ status: "accepted", source: "instant", package_id: packageId });
+    const [lead] = await t.admin<{ status: string; project_id: string }>("select l.status, l.project_id from leads l join quotes q on q.lead_id = l.id where q.id = $1", [order.quote_id]);
+    expect(lead).toEqual({ status: "won", project_id: order.project_id });
+    const activity = await t.admin<{ kind: string }>("select kind from lead_activities la join quotes q on q.lead_id = la.lead_id where q.id = $1", [order.quote_id]);
+    expect(activity.map((a) => a.kind)).toEqual(expect.arrayContaining(["created", "converted"]));
     await expectDbError(t.admin("update quotes set status = 'declined' where id = $1", [order.quote_id]), /locked/);
     const audit = await t.admin<{ action: string }>("select action from audit_logs where entity_id in ($1, $2) order by created_at", [order.quote_id, order.payment_id]);
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["order.created", "payment.requested", "payment.preapproved"]));

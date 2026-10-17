@@ -10,16 +10,33 @@ import { useServerAction } from "@/components/forms/action-dialog";
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from "@/lib/validation/intake";
 import { changeOwnPasswordAction, markAllNotificationsReadAction, sendMyPasswordLinkAction, updateBusinessSettingsAction, updateProfileAction } from "./actions";
 
-export function ProfileForm({ fullName, phone }: { fullName: string; phone: string }) {
+export function ProfileForm({
+  fullName,
+  phone,
+  city = "",
+  district = "",
+  needsArea = false,
+  phoneRequired = true,
+}: {
+  fullName: string;
+  phone: string;
+  city?: string;
+  district?: string;
+  /** Developers and sales agents must give a city and district. */
+  needsArea?: boolean;
+  phoneRequired?: boolean;
+}) {
   const [name, setName] = useState(fullName);
   const [tel, setTel] = useState(phone);
+  const [town, setTown] = useState(city);
+  const [dist, setDist] = useState(district);
   const { pending, run } = useServerAction();
   return (
     <form
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => updateProfileAction(name, tel));
+        run(() => updateProfileAction(name, tel, town, dist));
       }}
     >
       <div className="grid gap-1.5">
@@ -27,8 +44,18 @@ export function ProfileForm({ fullName, phone }: { fullName: string; phone: stri
         <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="profile-phone">Phone</Label>
-        <Input id="profile-phone" type="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="Optional" />
+        <Label htmlFor="profile-phone">Phone / WhatsApp{phoneRequired ? "" : " (optional)"}</Label>
+        <Input id="profile-phone" type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="98765 43210" required={phoneRequired} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="profile-city">City / town{needsArea ? "" : " (optional)"}</Label>
+          <Input id="profile-city" value={town} onChange={(e) => setTown(e.target.value)} maxLength={80} required={needsArea} autoComplete="address-level2" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="profile-district">District{needsArea ? "" : " (optional)"}</Label>
+          <Input id="profile-district" value={dist} onChange={(e) => setDist(e.target.value)} maxLength={80} required={needsArea} />
+        </div>
       </div>
       <Button type="submit" className="w-fit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}

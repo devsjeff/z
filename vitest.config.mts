@@ -14,5 +14,8 @@ export default defineConfig({
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     testTimeout: 60_000,
     hookTimeout: 120_000,
+    // Each database test file boots its own PGlite (WASM) instance; too many at
+    // once can exhaust memory ("Fatal process out of memory: Zone").
+    maxWorkers: 6,
   },
 });

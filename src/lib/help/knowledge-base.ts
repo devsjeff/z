@@ -441,10 +441,68 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "leads-enquiries",
     question: "Where do website enquiries go?",
     answer:
-      "Enquiries from the public ZEP website appear under Enquiries. Managers assign and follow them up, then press “Convert to project” to start a request. Sales agents see enquiries that came through their personal referral link, which is credited to them automatically.",
-    keywords: ["enquiry", "enquiries", "lead", "leads", "website form", "quote request", "referral", "commission"],
+      "Every quote request from the public ZEP website appears under Enquiries, along with enquiries the team adds by hand. Each one has a current owner who follows it up, a pipeline stage, a next follow-up date and a full activity history. Managers and the founder see every enquiry; sales agents see the ones they referred, added or now own. When the customer agrees, press “Convert to project” to start a request.",
+    keywords: ["enquiry", "enquiries", "lead", "leads", "website form", "quote request", "crm", "pipeline"],
     roles: ["founder", "manager", "sales"],
+    related: ["lead-pipeline", "lead-follow-up", "lead-add"],
     link: { href: "/leads", label: "Open enquiries" },
+  },
+  {
+    id: "lead-pipeline",
+    question: "What do the enquiry stages mean?",
+    answer:
+      "New → Contacted → Qualified → Quote sent → Won, or Lost. New means nobody has spoken to the customer yet; logging a call, WhatsApp, email or meeting moves it to Contacted automatically. Qualified means they have a real need and budget, Quote sent means they have our price, and Won means they agreed (converting to a project also marks it Won). Marking an enquiry Lost needs a short reason, and a lost enquiry can be reopened later. Won is final.",
+    keywords: ["stage", "stages", "pipeline", "status", "qualified", "quote sent", "won", "lost", "reopen", "contacted"],
+    roles: ["founder", "manager", "sales"],
+    related: ["lead-follow-up", "leads-enquiries"],
+    link: { href: "/leads", label: "Open enquiries" },
+  },
+  {
+    id: "lead-follow-up",
+    question: "How do follow-up reminders work?",
+    answer:
+      "Give every open enquiry a next follow-up date — on the enquiry page, or when you log a call or note. Overdue and due-today follow-ups are listed on your dashboard and under Enquiries → Follow-up → Overdue, and the owner gets one notification each morning. Logging a call, WhatsApp, email or meeting clears a follow-up that was due, unless you set a new date at the same time.",
+    keywords: ["follow up", "follow-up", "followup", "reminder", "reminders", "overdue", "due today", "call back", "next date", "remind"],
+    roles: ["founder", "manager", "sales"],
+    related: ["lead-activity", "lead-pipeline"],
+    link: { href: "/leads?due=overdue", label: "Overdue follow-ups" },
+  },
+  {
+    id: "lead-activity",
+    question: "How do I record a call or note on an enquiry?",
+    answer:
+      "Open the enquiry and use the Activity box: choose Call, WhatsApp, Email, Meeting or Note, write what was discussed and optionally pick the next follow-up date. Status changes, owner changes and follow-up dates are added to the history automatically. The history cannot be edited or deleted, so the whole team sees exactly what happened.",
+    keywords: ["call", "note", "notes", "activity", "history", "log", "record", "whatsapp", "meeting", "discussed"],
+    roles: ["founder", "manager", "sales"],
+    related: ["lead-follow-up"],
+  },
+  {
+    id: "lead-owner",
+    question: "If an enquiry is reassigned, who gets the credit?",
+    answer:
+      "The credit never moves. How an enquiry arrived (website, an agent's referral link, or added by staff) and who referred or added it are recorded once and cannot be changed by anyone. A manager can change the current owner — the person who follows it up — and the change is written to the history and the new owner is notified. When it converts, the commission still goes to the original referring agent.",
+    keywords: ["reassign", "assign", "owner", "transfer", "credit", "commission", "attribution", "referral", "who owns", "hand over"],
+    roles: ["founder", "manager", "sales"],
+    related: ["sales-referral", "leads-enquiries"],
+  },
+  {
+    id: "lead-add",
+    question: "How do I add an enquiry from a phone call or walk-in?",
+    answer:
+      "Open Enquiries and press “Add enquiry”. Enter the customer's name, phone and what they need, and plan the first follow-up. You are recorded as the person who added it; if you are a sales agent it is also credited to you. Managers can choose who owns it.",
+    keywords: ["add enquiry", "new enquiry", "phone call", "walk in", "walk-in", "manual", "create lead", "add lead"],
+    roles: ["founder", "manager", "sales"],
+    related: ["lead-duplicates"],
+    link: { href: "/leads/new", label: "Add enquiry" },
+  },
+  {
+    id: "lead-duplicates",
+    question: "What does “Same phone” on an enquiry mean?",
+    answer:
+      "The portal compares phone numbers (the last 10 digits, so +91 98765 43210 and 098765 43210 match). If another enquiry has the same number you see a warning on the list, on the enquiry page and while adding one, with a link to the other enquiry. If it belongs to another team member you only see that one exists — ask a manager before contacting the customer so they are not called twice.",
+    keywords: ["duplicate", "duplicates", "same phone", "same number", "already exists", "twice", "repeat customer"],
+    roles: ["founder", "manager", "sales"],
+    related: ["lead-add"],
   },
   {
     id: "sales-referral",
@@ -452,6 +510,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     answer:
       "Requests you file yourself are credited to you automatically. You can also share your personal referral link from your dashboard — enquiries made through it are credited to you. Commission details are visible to you, managers and the founder only.",
     keywords: ["commission", "referral", "referral link", "credit", "my link", "incentive"],
+    related: ["lead-owner"],
     roles: ["sales"],
     link: { href: "/dashboard", label: "Open dashboard" },
   },

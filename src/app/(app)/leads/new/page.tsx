@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { requireCapability } from "@/lib/auth/session";
+import { can } from "@/lib/domain/roles";
+import { createClient } from "@/lib/supabase/server";
+import { todayIso } from "@/lib/format";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/page-header";
+import { NewLeadForm } from "./new-lead-form";
+
+export const metadata: Metadata = { title: "Add enquiry" };
+
+export default async function NewLeadPage() {
+  const user = await requireCapability("leads.view");
+  const manager = can(user.role, "leads.manage");
+  const supabase = await createClient();
+  const { data: owners } = manager
+    ? await supabase.from("profiles").select("id, full_name").eq("is_active", true).in("role", ["sales", "manager", "founder"]).neq("id", user.id).order("full_name")
+    : { data: [] };
+
+  return (
+    <div className="grid max-w-3xl gap-6">
+      <PageHeader
+        back={{ href: "/leads", label: "Enquiries" }}
+        title="Add enquiry"
+        description={
+          user.role === "sales"
+            ? "For customers who called, messaged or walked in. Enquiries you add are credited to you and stay credited even if a manager reassigns them."
+            : "For customers who called, messaged or walked in. You are recorded as the person who added it; choose who should follow it up."
+        }
+      />
+      <Card>
+        <CardContent className="pt-6">
+          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

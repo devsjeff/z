@@ -3,25 +3,122 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
+import { parsePhone, PHONE_HELP } from "@/lib/domain/contact";
+import { BUSINESS_CATEGORIES } from "@/lib/domain/page-templates";
+import { LEAD_SERVICES, LEAD_STATUSES, LOGGABLE_ACTIVITY_KINDS, type LeadDuplicate } from "@/lib/domain/leads";
 
 const uuid = z.uuid();
-const LEAD_STATUSES = ["new", "contacted", "qualified", "lost"] as const;
+const isoDate = z.iso.date();
+const note = z.string().trim().max(2000).nullish();
+const optionalDate = z.union([isoDate, z.literal("")]).nullish().transform((v) => v || null);
 
-export async function updateLeadAction(leadId: string, input: { status?: string | null; assignedTo?: string | null; note?: string | null }): Promise<ActionResult> {
+export async function setLeadStatusAction(leadId: string, status: string, reason?: string | null): Promise<ActionResult> {
   const auth = await actionUser("leads.view");
   if (auth.error) return auth.error;
-  if (!uuid.safeParse(leadId).success) return fail("Invalid enquiry.");
-  const status = input.status && (LEAD_STATUSES as readonly string[]).includes(input.status) ? input.status : null;
-  const assignedTo = input.assignedTo && uuid.safeParse(input.assignedTo).success ? input.assignedTo : null;
+  const parsed = z.object({ leadId: uuid, status: z.enum(LEAD_STATUSES), reason: note }).safeParse({ leadId, status, reason });
+  if (!parsed.success) return fail("Invalid request.");
   const supabase = await createClient();
-  const { error } = await supabase.rpc("update_lead", {
+  const { error } = await supabase.rpc("set_lead_status", { p_lead_id: leadId, p_status: parsed.data.status, p_note: parsed.data.reason ?? null });
+  if (error) return fail(dbErrorMessage(error, "set_lead_status"));
+  return ok(undefined, "Status updated");
+}
+
+export async function assignLeadAction(leadId: string, ownerId: string | null, reason?: string | null): Promise<ActionResult> {
+  const auth = await actionUser("leads.manage");
+  if (auth.error) return auth.error;
+  const parsed = z.object({ leadId: uuid, ownerId: uuid.nullable(), reason: note }).safeParse({ leadId, ownerId: ownerId || null, reason });
+  if (!parsed.success) return fail("Invalid request.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("assign_lead", { p_lead_id: leadId, p_owner: parsed.data.ownerId, p_note: parsed.data.reason ?? null });
+  if (error) return fail(dbErrorMessage(error, "assign_lead"));
+  return ok(undefined, parsed.data.ownerId ? "Owner changed" : "Enquiry unassigned");
+}
+
+export async function setFollowUpAction(leadId: string, date: string | null, reason?: string | null): Promise<ActionResult> {
+  const auth = await actionUser("leads.view");
+  if (auth.error) return auth.error;
+  const parsed = z.object({ leadId: uuid, date: optionalDate, reason: note }).safeParse({ leadId, date, reason });
+  if (!parsed.success) return fail("Choose a valid date.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_lead_follow_up", { p_lead_id: leadId, p_follow_up_on: parsed.data.date, p_note: parsed.data.reason ?? null });
+  if (error) return fail(dbErrorMessage(error, "set_lead_follow_up"));
+  return ok(undefined, parsed.data.date ? "Follow-up planned" : "Follow-up cleared");
+}
+
+export async function logLeadActivityAction(leadId: string, input: { kind: string; body: string; followUpOn?: string | null }): Promise<ActionResult> {
+  const auth = await actionUser("leads.view");
+  if (auth.error) return auth.error;
+  const parsed = z
+    .object({ leadId: uuid, kind: z.enum(LOGGABLE_ACTIVITY_KINDS), body: z.string().trim().max(2000, "Keep it under 2000 characters."), followUpOn: optionalDate })
+    .safeParse({ leadId, ...input });
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid request.");
+  if (parsed.data.kind === "note" && parsed.data.body === "") return fail("Please write the note.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("log_lead_activity", {
     p_lead_id: leadId,
-    p_status: status,
-    p_assigned_to: assignedTo,
-    p_internal_note: typeof input.note === "string" ? input.note.slice(0, 2000) : null,
+    p_kind: parsed.data.kind,
+    p_body: parsed.data.body,
+    p_follow_up_on: parsed.data.followUpOn,
   });
-  if (error) return fail(dbErrorMessage(error, "update_lead"));
-  return ok(undefined, "Enquiry updated");
+  if (error) return fail(dbErrorMessage(error, "log_lead_activity"));
+  return ok(undefined, "Added to the history");
+}
+
+const newLeadSchema = z.object({
+  name: z.string().trim().min(1, "Enter the customer's name.").max(120),
+  phone: z.string().trim().refine((v) => parsePhone(v) !== null, PHONE_HELP),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email or leave it empty."),
+  businessName: z.string().trim().max(160),
+  category: z.union([z.enum(BUSINESS_CATEGORIES), z.literal("")]),
+  city: z.string().trim().max(120),
+  service: z.enum(LEAD_SERVICES, { error: "Choose the service the customer needs." }),
+  message: z.string().trim().max(2000),
+  ownerId: z.union([uuid, z.literal("")]),
+  followUpOn: z.union([isoDate, z.literal("")]),
+});
+export type NewLeadInput = z.input<typeof newLeadSchema>;
+
+export async function createLeadAction(input: NewLeadInput): Promise<ActionResult<{ id: string }>> {
+  const auth = await actionUser("leads.view");
+  if (auth.error) return auth.error;
+  const parsed = newLeadSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors = Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
+    return fail("Please check the highlighted fields.", fieldErrors);
+  }
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_lead", {
+    p_lead: {
+      name: d.name,
+      phone: parsePhone(d.phone)?.display ?? d.phone,
+      email: d.email,
+      business_name: d.businessName,
+      category: d.category,
+      city: d.city,
+      service: d.service,
+      message: d.message,
+      // The database ignores owner_id unless the caller is a manager or founder.
+      owner_id: d.ownerId,
+      follow_up_on: d.followUpOn,
+    },
+  });
+  if (error) return fail(dbErrorMessage(error, "create_lead"));
+  return ok({ id: data as string }, "Enquiry added");
+}
+
+export async function findDuplicatesAction(phone: string, excludeId?: string | null): Promise<ActionResult<LeadDuplicate[]>> {
+  const auth = await actionUser("leads.view", { allowWhileViewing: true });
+  if (auth.error) return auth.error;
+  if (typeof phone !== "string" || phone.length > 30 || (excludeId && !uuid.safeParse(excludeId).success)) return fail("Invalid request.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("find_lead_duplicates", { p_phone: phone, p_exclude: excludeId || null });
+  if (error) return fail(dbErrorMessage(error, "find_lead_duplicates"));
+  return ok((data ?? []) as LeadDuplicate[]);
 }
 
 export async function convertLeadAction(leadId: string): Promise<ActionResult<{ projectId: string }>> {

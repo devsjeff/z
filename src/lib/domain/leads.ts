@@ -66,6 +66,15 @@ export function isOpenLead(status: string): boolean {
   return (OPEN_LEAD_STATUSES as readonly string[]).includes(status);
 }
 
+export function salesNotebookCounts(rows: Pick<LeadRow, "status" | "follow_up_on">[], today: string) {
+  const open = rows.filter((lead) => isOpenLead(lead.status));
+  return {
+    pending: open.filter((lead) => !lead.follow_up_on || lead.follow_up_on <= today).length,
+    contactLater: open.filter((lead) => Boolean(lead.follow_up_on && lead.follow_up_on > today)).length,
+    completed: rows.filter((lead) => lead.status === "won").length,
+  };
+}
+
 /** Activity kinds a person can log by hand (the rest are written by the system). */
 export const LOGGABLE_ACTIVITY_KINDS = ["call", "whatsapp", "email", "meeting", "note"] as const;
 export type LoggableActivityKind = (typeof LOGGABLE_ACTIVITY_KINDS)[number];

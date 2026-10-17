@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NativeSelect } from "@/components/forms/native-select";
 import { EmptyState, PageHeader, StatCard } from "@/components/page-header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToneBadge } from "@/components/status-badges";
 import { readParam } from "@/components/pagination";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
@@ -26,6 +27,7 @@ import {
   SOURCE_LABELS,
   followUpState,
   isOpenLead,
+  salesNotebookCounts,
   type LeadRow,
 } from "@/lib/domain/leads";
 
@@ -60,6 +62,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   if (due === "overdue") query = query.lt("follow_up_on", today);
   else if (due === "today") query = query.eq("follow_up_on", today);
   else if (due === "week") query = query.gte("follow_up_on", today).lte("follow_up_on", isoDateFromToday(7));
+  else if (due === "upcoming") query = query.gte("follow_up_on", isoDateFromToday(1));
   else if (due === "none") query = query.is("follow_up_on", null);
   if (owner === "me") query = query.eq("assigned_to", user.id);
   else if (owner === "unassigned" && manager) query = query.is("assigned_to", null);
@@ -94,6 +97,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const overdue = open.filter((l) => l.follow_up_on && l.follow_up_on < today).length;
   const dueToday = open.filter((l) => l.follow_up_on === today).length;
   const won = all.filter((l) => l.status === "won").length;
+  const notebook = salesNotebookCounts(all, today);
   const phoneCounts = new Map<string, number>();
   for (const l of all) phoneCounts.set(l.phone_key, (phoneCounts.get(l.phone_key) ?? 0) + 1);
   const filtered = Boolean(q || due || owner || source || status !== "open");
@@ -135,6 +139,20 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           hint={all.length ? `${Math.round((won / all.length) * 100)}% of all · ${all.filter((l) => l.source === "direct").length} direct / ${all.filter((l) => l.source === "agent_link").length} via agents` : undefined}
         />
       </div>
+
+      {user.role === "sales" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>My sales notebook</CardTitle>
+            <CardDescription>Keep each customer in one place. Set a follow-up date to remember who to contact later.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-3">
+            <StatCard label="Pending" value={notebook.pending} hint="Still needs a reply or next step" href="/leads?status=open" tone={notebook.pending ? "warning" : "default"} />
+            <StatCard label="Contact later" value={notebook.contactLater} hint="Has a future follow-up date" href="/leads?due=upcoming" />
+            <StatCard label="Completed" value={notebook.completed} hint="Customer agreed; project can move ahead" href="/leads?status=won" />
+          </CardContent>
+        </Card>
+      )}
 
       <nav aria-label="Pipeline stages" className="flex flex-wrap gap-2">
         {LEAD_STATUSES.map((s) => {
@@ -184,6 +202,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             <option value="overdue">Overdue</option>
             <option value="today">Due today</option>
             <option value="week">Next 7 days</option>
+            <option value="upcoming">Contact later</option>
             <option value="none">Not planned</option>
           </NativeSelect>
         </div>

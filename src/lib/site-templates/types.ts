@@ -9,6 +9,7 @@ import type { BusinessCategory } from "@/lib/domain/page-templates";
  */
 
 export type TemplateCategory = Exclude<BusinessCategory, "other">;
+export type WebsiteTier = "basic" | "standard" | "premium" | "custom";
 
 export type NavVariant = "bar" | "centered" | "minimal";
 export type HeroVariant = "split" | "fullbleed" | "centered" | "editorial" | "card";
@@ -123,4 +124,5 @@ export interface TemplateSnapshot {
   style: string;
   pages: string[];
   features: string[];
+  tier: Exclude<WebsiteTier, "custom">;
 }

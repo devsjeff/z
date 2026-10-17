@@ -26,6 +26,7 @@ export interface IntakeFormValues {
   priority: Priority;
   packageName: string;
   budgetText: string;
+  quoteText: string;
   referenceUrlsText: string;
   requirements: string;
   confirmed: boolean;
@@ -50,6 +51,7 @@ export const EMPTY_INTAKE: IntakeFormValues = {
   priority: "normal",
   packageName: "",
   budgetText: "",
+  quoteText: "",
   referenceUrlsText: "",
   requirements: "",
   confirmed: false,

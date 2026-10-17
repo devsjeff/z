@@ -84,11 +84,11 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
-export default async function ReportsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const user = await requireCapability("reports.view");
   const supabase = await createClient();
   const founder = user.role === "founder";
-  const rawPeriod = (await searchParams)?.period;
+  const rawPeriod = (await searchParams).period;
   const period: Period = isPeriod(rawPeriod) ? rawPeriod : "7d";
   const range = periodRange(period);
 

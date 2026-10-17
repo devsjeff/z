@@ -369,7 +369,7 @@ export function PackagesSection() {
             A plan for every <Hl>stage of growth</Hl>
           </>
         }
-        text="Every business is different, so every quote is tailored. Pick a starting point and we'll send you a clear price in rupees."
+        text="Choose Basic, Standard, Premium or Custom with your designer. You receive a written rupee quote before payment, and your selected tier is recorded in your customer portal."
       />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {PACKAGES.map((p) => (
@@ -377,15 +377,19 @@ export function PackagesSection() {
             key={p.name}
             className={cn(
               "relative grid content-start gap-4 rounded-3xl border p-6",
+              p.name === "Premium" && "lg:z-10 lg:scale-[1.04] lg:shadow-2xl",
               p.featured ? "border-primary bg-gradient-to-b from-[#2a1a4d] to-[#1c1331] shadow-2xl shadow-[#c6f432]/10" : "border-white/10 bg-[#1c1331]",
             )}
           >
-            {p.featured && <span className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">Most popular</span>}
+            {p.featured && <span className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">{p.name === "Premium" ? "Most complete" : "Most popular"}</span>}
             <div>
               <h3 className="text-2xl font-extrabold">{p.name}</h3>
               <p className="text-sm text-white/60">{p.for}</p>
             </div>
-            <p className="text-lg font-bold text-primary">Custom quote</p>
+            <div className="rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5">
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Price</p>
+              <p className="text-base font-extrabold text-primary">Written quote before payment</p>
+            </div>
             <ul className="grid gap-2 text-sm text-white/80">
               {p.features.map((f) => (
                 <li key={f} className="flex items-start gap-2">

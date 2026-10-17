@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, type BusinessCategory } from "@/lib/domain/page-templates";
-import { demoPath, searchTemplates, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
-import type { SiteTemplate } from "@/lib/site-templates/types";
+import { demoPath, samplePriceRange, searchTemplates, TEMPLATE_CATEGORIES, templateTier, WEBSITE_TIER_DETAILS, WEBSITE_TIER_LABELS } from "@/lib/site-templates/catalog";
+import type { SiteTemplate, WebsiteTier } from "@/lib/site-templates/types";
 import { PreviewFrame } from "./preview-frame";
 import { ScaledPreview } from "./scaled-preview";
 
@@ -31,6 +31,7 @@ type BrowseProps = {
   initialCategory?: BusinessCategory | "";
   canSelect: boolean;
   returnProjectId?: string | null;
+  initialTier?: WebsiteTier | "";
 };
 
 type PickProps = {
@@ -38,6 +39,8 @@ type PickProps = {
   category: BusinessCategory | "";
   designMode: "template" | "custom" | "";
   selectedId: string | null;
+  packageTier: WebsiteTier | "";
+  onSelectTier: (tier: WebsiteTier | "") => void;
   onSelectTemplate: (template: SiteTemplate) => void;
   onSelectCustom: () => void;
 };
@@ -45,9 +48,14 @@ type PickProps = {
 export function TemplateGallery(props: BrowseProps | PickProps) {
   const [query, setQuery] = useState("");
   const [browseCategory, setBrowseCategory] = useState<BusinessCategory | "">(props.mode === "browse" ? (props.initialCategory ?? "") : "");
+  const [browseTier, setBrowseTier] = useState<WebsiteTier | "">(props.mode === "browse" ? (props.initialTier ?? "") : "");
   const [previewing, setPreviewing] = useState<SiteTemplate | null>(null);
   const category = props.mode === "pick" ? props.category : browseCategory;
-  const results = useMemo(() => searchTemplates(query, category), [query, category]);
+  const activeTier = props.mode === "pick" ? props.packageTier : browseTier;
+  const results = useMemo(
+    () => searchTemplates(query, category).filter((t) => !activeTier || templateTier(t) === activeTier),
+    [query, category, activeTier],
+  );
 
   return (
     <div className="grid gap-4">
@@ -63,6 +71,34 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
             className="h-11 pl-9 text-base"
           />
         </div>
+        <div className="grid gap-2">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Website package</p>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter by website package">
+            {props.mode === "browse" ? (
+              <>
+                <CategoryChip active={browseTier === ""} onClick={() => setBrowseTier("")} label="All packages" />
+                {(["basic", "standard", "premium", "custom"] as const).map((tier) => (
+                  <CategoryChip key={tier} active={browseTier === tier} onClick={() => setBrowseTier(tier)} label={WEBSITE_TIER_LABELS[tier]} />
+                ))}
+              </>
+            ) : (
+              <>
+                <CategoryChip active={props.packageTier === ""} onClick={() => props.onSelectTier("")} label="All packages" />
+                {(["basic", "standard", "premium", "custom"] as const).map((tier) => (
+                  <CategoryChip key={tier} active={props.packageTier === tier} onClick={() => props.onSelectTier(tier)} label={WEBSITE_TIER_LABELS[tier]} />
+                ))}
+              </>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">The final project price is quoted in writing before work begins. Sample prices inside designs are for the fictional business.</p>
+        </div>
+        {activeTier && (
+          <div className={cn("rounded-xl border p-4", activeTier === "premium" ? "border-amber-500/40 bg-amber-500/5" : "bg-muted/35")}>
+            <p className="font-semibold">{WEBSITE_TIER_LABELS[activeTier]} website package</p>
+            <p className="mt-1 text-sm text-muted-foreground">{WEBSITE_TIER_DETAILS[activeTier]}</p>
+            <p className="mt-2 text-sm font-bold">Project price: confirmed in writing before payment</p>
+          </div>
+        )}
         {props.mode === "browse" && (
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter by business category">
             <CategoryChip active={browseCategory === ""} onClick={() => setBrowseCategory("")} label="All" />
@@ -78,18 +114,24 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {props.mode === "pick" && (
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-2">
+        {props.mode === "pick" && (!activeTier || activeTier === "custom") && (
           <CustomDesignCard selected={props.designMode === "custom"} onSelect={props.onSelectCustom} />
+        )}
+        {props.mode === "browse" && activeTier === "custom" && (
+          <CustomBrowseCard canSelect={props.canSelect} returnProjectId={props.returnProjectId} />
         )}
         {results.map((t) => {
           const selected = props.mode === "pick" && props.designMode === "template" && props.selectedId === t.id;
+          const priceRange = samplePriceRange(t);
+          const tier = templateTier(t);
           return (
             <article
               key={t.id}
               className={cn(
-                "flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow [content-visibility:auto] hover:shadow-md",
+                "flex flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-shadow [content-visibility:auto] hover:shadow-lg",
                 selected && "border-primary ring-3 ring-primary/30",
+                tier === "premium" && "sm:col-span-2",
               )}
             >
               <button
@@ -98,11 +140,14 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                 className="block text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 aria-label={`Preview ${t.name}`}
               >
-                <ScaledPreview template={t} />
+                <ScaledPreview template={t} aspectRatio="16 / 9" />
               </button>
               <div className="flex flex-1 flex-col gap-2 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="leading-snug font-semibold">{t.name}</h3>
+                  <div className="grid gap-1">
+                    <span className={cn("w-fit rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wide", tier === "premium" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-muted text-muted-foreground")}>{WEBSITE_TIER_LABELS[tier]} website</span>
+                    <h3 className="text-lg leading-snug font-semibold">{t.name}</h3>
+                  </div>
                   {selected && (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
                       <Check className="size-3" aria-hidden /> Selected
@@ -117,6 +162,16 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                 <p className="text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{t.pages.length} pages:</span> {t.pages.join(" · ")}
                 </p>
+                <div className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sample business pricing</p>
+                  {priceRange ? (
+                    <p className="mt-0.5 text-lg font-extrabold tabular-nums text-foreground">
+                      {formatRupees(priceRange.low)}{priceRange.low !== priceRange.high ? ` – ${formatRupees(priceRange.high)}` : ""}
+                      <span className="ml-2 text-xs font-medium text-muted-foreground">{priceRange.count} sample prices</span>
+                    </p>
+                  ) : <p className="mt-0.5 text-sm font-semibold">Real prices can be added to this design</p>}
+                  <p className="mt-1 text-xs text-muted-foreground">Fictional sample content. This is not the website build quote.</p>
+                </div>
                 <ul className="flex flex-wrap gap-1.5 pt-1">
                   {t.features.slice(0, 4).map((f) => (
                     <li key={f} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
@@ -160,12 +215,12 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
 
       {results.length === 0 && (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No designs match “{query}”. Try a simpler word{props.mode === "pick" ? ", or choose Custom design." : "."}
+          {activeTier === "custom" ? "Custom websites are designed from your brief without a template." : `No ${activeTier ? `${WEBSITE_TIER_LABELS[activeTier]} ` : ""}designs match “${query}”. Try another search.`}
         </p>
       )}
 
       <Dialog open={previewing !== null} onOpenChange={(open) => !open && setPreviewing(null)}>
-        <DialogContent className="max-h-[96svh] w-[min(1320px,96vw)] max-w-none overflow-y-auto sm:max-w-none">
+        <DialogContent className="max-h-[98svh] w-[min(1480px,98vw)] max-w-none overflow-y-auto sm:max-w-none">
           {previewing && (
             <>
               <DialogHeader>
@@ -176,7 +231,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
               </DialogHeader>
               <PreviewFrame
                 template={previewing}
-                height="62vh"
+                height="76vh"
                 toolbarEnd={
                   <>
                     <Button variant="outline" size="sm" asChild>
@@ -213,6 +268,10 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
       </Dialog>
     </div>
   );
+}
+
+function formatRupees(value: number) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
 }
 
 function CategoryChip({ active, onClick, label, hi }: { active: boolean; onClick: () => void; label: string; hi?: string }) {
@@ -267,6 +326,19 @@ function CustomDesignCard({ selected, onSelect }: { selected: boolean; onSelect:
           "Choose custom design"
         )}
       </Button>
+    </article>
+  );
+}
+
+function CustomBrowseCard({ canSelect, returnProjectId }: { canSelect: boolean; returnProjectId?: string | null }) {
+  return (
+    <article className="flex min-h-72 flex-col justify-between gap-6 rounded-2xl border border-dashed bg-card p-7">
+      <div className="grid gap-3">
+        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary"><PencilRuler className="size-6" aria-hidden /></span>
+        <h3 className="text-xl font-bold">Custom website</h3>
+        <p className="max-w-xl text-sm text-muted-foreground">A bespoke design planned around the customer’s goals, reference websites and required features. The final scope and price are confirmed in writing before work starts.</p>
+      </div>
+      {canSelect && <Button size="lg" asChild><Link href={returnProjectId ? `/projects/${returnProjectId}/edit` : "/projects/new"}>Start a custom request</Link></Button>}
     </article>
   );
 }

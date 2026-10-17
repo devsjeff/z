@@ -2,7 +2,7 @@ import { BUSINESS_CATEGORIES, CATEGORY_LABELS, type BusinessCategory, type PageE
 import { CATERING_TEMPLATES, CLINIC_TEMPLATES, GYM_TEMPLATES, RESTAURANT_TEMPLATES } from "./catalog/core";
 import { EDUCATION_TEMPLATES, HOTEL_TEMPLATES, RETAIL_TEMPLATES, SALON_TEMPLATES, SERVICES_TEMPLATES } from "./catalog/extended";
 import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_TEMPLATES, REAL_ESTATE_TEMPLATES } from "./catalog/more";
-import type { SiteTemplate, TemplateCategory, TemplateSnapshot } from "./types";
+import type { SiteTemplate, TemplateCategory, TemplateSnapshot, WebsiteTier } from "./types";
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
 export const SITE_TEMPLATES: readonly SiteTemplate[] = [
@@ -23,6 +23,47 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
 ];
 
 export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
+
+/** Curated visual tiers. Premium designs receive the largest previews; custom is a no-template option. */
+const PREMIUM_TEMPLATE_IDS = new Set([
+  "gym-dark-studio", "gym-premium-pt", "restaurant-premium", "catering-wedding", "salon-luxe", "hotel-heritage",
+  "travel-agency", "realestate-premium", "photo-wedding", "interior-luxury", "event-wedding-planner", "event-corporate",
+]);
+const BASIC_TEMPLATE_IDS = new Set([
+  "gym-bright-local", "cafe-casual", "restaurant-family", "clinic-doctor-led", "catering-local-party", "salon-unisex",
+  "edu-kids", "hotel-budget", "retail-kirana", "retail-boutique", "services-repair", "services-cleaning", "realestate-broker",
+  "auto-bike", "photo-portrait", "event-birthday",
+]);
+
+export const WEBSITE_TIER_LABELS: Record<WebsiteTier, string> = {
+  basic: "Basic",
+  standard: "Standard",
+  premium: "Premium",
+  custom: "Custom",
+};
+export const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = {
+  basic: "Up to 5 pages, mobile-first layout, WhatsApp and call buttons, map, enquiry form and service prices.",
+  standard: "Up to 12 pages, brand-matched design, English and Hindi, SEO setup, gallery, reviews and FAQ.",
+  premium: "Up to 20 pages, bespoke editorial design, advanced booking or ordering flows, SEO and analytics, priority launch support.",
+  custom: "A one-off design and feature plan. Scope, milestones and rupee price are agreed in writing before work starts.",
+};
+
+export function templateTier(template: SiteTemplate): Exclude<WebsiteTier, "custom"> {
+  if (PREMIUM_TEMPLATE_IDS.has(template.id)) return "premium";
+  if (BASIC_TEMPLATE_IDS.has(template.id)) return "basic";
+  return "standard";
+}
+
+/** Fictional menu/service prices shown inside a sample site, never the agency's project quote. */
+export function samplePriceRange(template: SiteTemplate): { low: number; high: number; count: number } | null {
+  const prices = [
+    ...(template.demo.services ?? []).flatMap((item) => item.price === undefined ? [] : [item.price]),
+    ...(template.demo.plans ?? []).map((plan) => plan.price),
+    ...(template.demo.menu ?? []).flatMap((group) => group.items.flatMap((item) => item.price === undefined ? [] : [item.price])),
+  ];
+  if (!prices.length) return null;
+  return { low: Math.min(...prices), high: Math.max(...prices), count: prices.length };
+}
 
 /** Same rule as the database CHECK on projects.template_id. */
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]{3,80}$/;
@@ -76,6 +117,7 @@ export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot 
     style: template.style,
     pages: [...template.pages],
     features: [...template.features],
+    tier: templateTier(template),
   };
 }
 

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/page-header";
 import { ProjectStatusBadge } from "@/components/status-badges";
+import { formatMoney } from "@/lib/domain/money";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 
 export const metadata: Metadata = { title: "My projects" };
@@ -70,6 +71,14 @@ export default async function PortalHome() {
                   <Progress value={p.progress_percent} aria-label={`Progress ${p.progress_percent}%`} />
                 </div>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Website package</dt>
+                    <dd className="font-semibold">{p.package_name || "To be confirmed"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Written project quote</dt>
+                    <dd className="font-semibold tabular-nums">{p.quote_amount !== null ? formatMoney(p.quote_amount) : "Not entered yet"}</dd>
+                  </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Target date</dt>
                     <dd>{formatDate(p.deadline)}</dd>

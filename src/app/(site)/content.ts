@@ -219,34 +219,35 @@ export const TECH = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* Packages (no fixed prices — every quote is tailored)                */
+/* Website tiers. The exact rupee quote is confirmed in writing per project. */
 /* ------------------------------------------------------------------ */
 
 export const PACKAGES = [
   {
-    name: "Starter",
-    for: "New and small local businesses",
-    features: ["Up to 5 pages", "Mobile-friendly design", "WhatsApp & call buttons", "Google Maps location", "Enquiry form"],
+    name: "Basic",
+    for: "A clear, professional start for a local business",
+    features: ["Up to 5 pages", "Responsive mobile-first design", "Click-to-call & WhatsApp", "Google Maps location", "Enquiry form", "Service and price display"],
     service: "website" as LeadService,
   },
   {
-    name: "Business",
-    for: "Growing businesses that want more enquiries",
-    features: ["Up to 12 pages", "Ready or custom design", "English + Hindi content", "Basic SEO & Google Business", "Gallery, reviews & FAQ", "3 months support"],
+    name: "Standard",
+    for: "Growing businesses that need a richer customer journey",
+    features: ["Up to 12 pages", "Brand-matched design", "English + Hindi content", "SEO & Google Business setup", "Gallery, reviews & FAQ", "3 months support"],
     service: "website" as LeadService,
     featured: true,
   },
   {
-    name: "E-commerce",
-    for: "Shops ready to sell online",
-    features: ["Product catalogue", "Cart & checkout", "UPI / card payments", "Order dashboard", "Coupons & offers", "6 months support"],
-    service: "ecommerce" as LeadService,
+    name: "Premium",
+    for: "Established brands that want a standout digital experience",
+    features: ["Up to 20 pages", "Bespoke visual design and large editorial layouts", "Advanced booking, ordering or enquiry flows", "SEO, analytics and performance setup", "Rich photo, video and case-study sections", "Priority launch support and 6 months care"],
+    service: "website" as LeadService,
+    featured: true,
   },
   {
     name: "Custom",
-    for: "Apps, portals and business software",
-    features: ["Requirement workshop", "Custom features", "Logins & roles", "Dashboards & reports", "Integrations", "Dedicated project manager"],
-    service: "custom_software" as LeadService,
+    for: "A one-of-a-kind website built around a specific brief",
+    features: ["Custom scope and page plan", "Unique visual direction", "Special workflows and integrations", "Written milestones and acceptance criteria", "Price agreed before build", "Scope recorded in the customer portal"],
+    service: "website" as LeadService,
   },
 ];
 

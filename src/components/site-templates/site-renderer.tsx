@@ -395,9 +395,9 @@ function About({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
 function Price({ value, note }: { value?: number; note?: string }) {
   if (value === undefined) return null;
   return (
-    <span className="text-sm font-semibold whitespace-nowrap text-[var(--t-primary)]">
+    <span className="inline-flex w-fit items-baseline gap-1 rounded-lg border border-[var(--t-border)] bg-[var(--t-surface)] px-3 py-1.5 text-base font-extrabold tabular-nums text-[var(--t-text)] @3xl:text-lg">
       {rupees(value)}
-      {note && <span className="ml-1 text-xs font-normal text-[var(--t-muted)]">{note}</span>}
+      {note && <span className="text-xs font-semibold text-[var(--t-muted)]">{note}</span>}
     </span>
   );
 }
@@ -471,9 +471,9 @@ function Pricing({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
       <>
         <Heading ctx={ctx} section={s} />
         <div className={cn("overflow-hidden border border-[var(--t-border)] bg-[var(--t-bg)]", ctx.r.card)}>
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-base">
             <caption className="sr-only">{s.title} (sample prices)</caption>
-            <thead className="bg-[var(--t-surface)] text-xs tracking-wide text-[var(--t-muted)] uppercase">
+            <thead className="bg-[var(--t-surface)] text-sm tracking-wide text-[var(--t-muted)] uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Item</th>
                 <th scope="col" className="hidden px-4 py-3 font-semibold @xl:table-cell">Includes</th>
@@ -488,8 +488,8 @@ function Pricing({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
                     <span className="mt-0.5 block text-xs font-normal text-[var(--t-muted)] @xl:hidden">{p.features.join(" · ")}</span>
                   </th>
                   <td className="hidden px-4 py-3 text-[var(--t-muted)] @xl:table-cell">{p.features.join(" · ")}</td>
-                  <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-[var(--t-primary)]">
-                    {rupees(p.price)}
+                  <td className="px-4 py-3 text-right whitespace-nowrap text-[var(--t-text)]">
+                    <span className="text-lg font-extrabold tabular-nums @3xl:text-xl">{rupees(p.price)}</span>
                     {p.period && <span className="block text-xs font-normal text-[var(--t-muted)]">{p.period}</span>}
                   </td>
                 </tr>
@@ -523,7 +523,7 @@ function Pricing({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
             )}
             <p className={cn("text-lg font-bold", ctx.heading)}>{p.name}</p>
             <p>
-              <span className="text-3xl font-black tabular-nums">{rupees(p.price)}</span>
+              <span className="text-4xl font-black tabular-nums @3xl:text-5xl">{rupees(p.price)}</span>
               <span className="ml-1 text-sm opacity-75">{p.period}</span>
             </p>
             <ul className="grid gap-2 text-sm">
@@ -575,7 +575,7 @@ function Menu({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
                         <VegMark veg={it.veg} />
                         {it.name}
                       </span>
-                      {it.price !== undefined && <span className="font-semibold whitespace-nowrap">{rupees(it.price)}</span>}
+                      {it.price !== undefined && <span className="rounded-md bg-[var(--t-surface)] px-2 py-1 text-base font-extrabold tabular-nums whitespace-nowrap text-[var(--t-text)]">{rupees(it.price)}</span>}
                     </li>
                   ))}
                 </ul>
@@ -602,7 +602,7 @@ function Menu({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
                     <p className="flex items-baseline gap-2">
                       <span className="font-semibold">{it.name}</span>
                       <span className="flex-1 translate-y-[-3px] border-b border-dotted border-[var(--t-border)]" aria-hidden />
-                      {it.price !== undefined && <span className="font-semibold whitespace-nowrap text-[var(--t-primary)]">{rupees(it.price)}</span>}
+                      {it.price !== undefined && <span className="rounded-md bg-[var(--t-surface)] px-2 py-1 text-base font-extrabold tabular-nums whitespace-nowrap text-[var(--t-text)]">{rupees(it.price)}</span>}
                     </p>
                     {it.desc && <p className="text-sm text-[var(--t-muted)]">{it.desc}</p>}
                   </div>

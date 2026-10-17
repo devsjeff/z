@@ -38,6 +38,7 @@ Run `npx supabase db push` to apply, in order:
 | `20261018000100_leads_referrals` | Public enquiries, referral links, commission / discount |
 | `20261019000100_team_assignment` | Second developer per project, developer capacity, workload |
 | `20261020000100_payment_integrity` | Delivery blocked until paid, founder override, payment-concern reports |
+| `20261021000100_staff_contact_and_founder_block` | Required phone (all) and city/district (developers, sales); founder blocks managers cannot undo |
 
 Until they are applied, the related screens show a "needs the latest database update" note.
 

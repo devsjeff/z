@@ -6,11 +6,16 @@ import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/a
 import { authEmailRedirect } from "@/lib/app-url";
 import { PRIORITIES } from "@/lib/validation/intake";
 
-export async function updateProfileAction(fullName: string, phone: string): Promise<ActionResult> {
+export async function updateProfileAction(fullName: string, phone: string, city = "", district = ""): Promise<ActionResult> {
   const auth = await actionUser(undefined, { allowClient: true });
   if (auth.error) return auth.error;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("update_my_profile", { p_full_name: fullName.slice(0, 120), p_phone: phone.slice(0, 25) });
+  const { error } = await supabase.rpc("update_my_profile", {
+    p_full_name: fullName.slice(0, 120),
+    p_phone: phone.slice(0, 25),
+    p_city: city.trim().slice(0, 80) || null,
+    p_district: district.trim().slice(0, 80) || null,
+  });
   if (error) return fail(dbErrorMessage(error, "update_my_profile"));
   return ok(undefined, "Profile saved");
 }

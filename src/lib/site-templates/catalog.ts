@@ -2,7 +2,11 @@ import { BUSINESS_CATEGORIES, CATEGORY_LABELS, type BusinessCategory, type PageE
 import { CATERING_TEMPLATES, CLINIC_TEMPLATES, GYM_TEMPLATES, RESTAURANT_TEMPLATES } from "./catalog/core";
 import { EDUCATION_TEMPLATES, HOTEL_TEMPLATES, RETAIL_TEMPLATES, SALON_TEMPLATES, SERVICES_TEMPLATES } from "./catalog/extended";
 import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_TEMPLATES, REAL_ESTATE_TEMPLATES } from "./catalog/more";
-import type { SiteTemplate, TemplateCategory, TemplateSnapshot, WebsiteTier } from "./types";
+import { PREMIUM_TEMPLATES } from "./catalog/premium";
+import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
+import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
+import { templateTier } from "./tiers";
+export { templateTier };
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
 export const SITE_TEMPLATES: readonly SiteTemplate[] = [
@@ -20,21 +24,16 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...AUTOMOBILE_TEMPLATES,
   ...INTERIOR_TEMPLATES,
   ...EVENT_TEMPLATES,
-];
+  ...PREMIUM_TEMPLATES,
+  ...INDIA_PREMIUM_TEMPLATES,
+].map((template) => ({
+  ...template,
+  pageMode: template.pageMode ?? (templateTier(template) === "premium" ? "multi" : "single"),
+}));
 
 export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
 
 /** Curated visual tiers. Premium designs receive the largest previews; custom is a no-template option. */
-const PREMIUM_TEMPLATE_IDS = new Set([
-  "gym-dark-studio", "gym-premium-pt", "restaurant-premium", "catering-wedding", "salon-luxe", "hotel-heritage",
-  "travel-agency", "realestate-premium", "photo-wedding", "interior-luxury", "event-wedding-planner", "event-corporate",
-]);
-const BASIC_TEMPLATE_IDS = new Set([
-  "gym-bright-local", "cafe-casual", "restaurant-family", "clinic-doctor-led", "catering-local-party", "salon-unisex",
-  "edu-kids", "hotel-budget", "retail-kirana", "retail-boutique", "services-repair", "services-cleaning", "realestate-broker",
-  "auto-bike", "photo-portrait", "event-birthday",
-]);
-
 export const WEBSITE_TIER_LABELS: Record<WebsiteTier, string> = {
   basic: "Basic",
   standard: "Standard",
@@ -47,12 +46,6 @@ export const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = {
   premium: "Up to 20 pages, bespoke editorial design, advanced booking or ordering flows, SEO and analytics, priority launch support.",
   custom: "A one-off design and feature plan. Scope, milestones and rupee price are agreed in writing before work starts.",
 };
-
-export function templateTier(template: SiteTemplate): Exclude<WebsiteTier, "custom"> {
-  if (PREMIUM_TEMPLATE_IDS.has(template.id)) return "premium";
-  if (BASIC_TEMPLATE_IDS.has(template.id)) return "basic";
-  return "standard";
-}
 
 /** Fictional menu/service prices shown inside a sample site, never the agency's project quote. */
 export function samplePriceRange(template: SiteTemplate): { low: number; high: number; count: number } | null {
@@ -92,15 +85,30 @@ export function templatesForCategory(category: BusinessCategory | "" | null | un
 }
 
 /** Case-insensitive search over name, style, audience, features and category label. */
-export function searchTemplates(query: string, category?: BusinessCategory | "" | null): SiteTemplate[] {
+export function searchTemplates(query: string, category?: BusinessCategory | "" | null, look?: VisualLook | ""): SiteTemplate[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   return templatesForCategory(category).filter((t) => {
+    if (look && !matchesVisualLook(t, look)) return false;
     if (terms.length === 0) return true;
-    const haystack = [t.name, t.style, t.description, t.idealFor, CATEGORY_LABELS[t.category], ...t.features, ...t.pages]
+    const haystack = [t.name, t.style, t.description, t.idealFor, CATEGORY_LABELS[t.category], t.visualLook, ...t.features, ...t.pages]
       .join(" ")
       .toLowerCase();
     return terms.every((term) => haystack.includes(term));
   });
+}
+
+export function matchesVisualLook(template: SiteTemplate, look: VisualLook): boolean {
+  if (template.visualLook) return template.visualLook === look;
+  const description = `${template.name} ${template.style} ${template.description}`;
+  const rules: Record<VisualLook, RegExp> = {
+    colorful: /pop|colorful|colourful|vibrant|playful|candy|bright|rainbow/i,
+    neon: /neon|electric|fluorescent|cyber|glow/i,
+    monochrome: /monochrome|mono(?:chrome)?|black and white|grayscale|greyscale/i,
+    clean: /clean|minimal|airy|calm|crisp|simple/i,
+    heritage: /heritage|traditional|craft|ethnic|handloom|indian|saffron|marigold|terracotta/i,
+    editorial: /editorial|luxury|serif|premium|fashion|art direction/i,
+  };
+  return rules[look].test(description);
 }
 
 export function templatePageEntries(template: SiteTemplate): PageEntry[] {
@@ -123,6 +131,15 @@ export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot 
 
 export function demoPath(slug: string): string {
   return `/demo/${slug}`;
+}
+
+export function templatePageSlug(page: string): string {
+  return page.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function demoPagePath(slug: string, page: string): string {
+  const home = templatePageSlug(page) === "home";
+  return home ? demoPath(slug) : `${demoPath(slug)}/${templatePageSlug(page)}`;
 }
 
 export type TemplateSelectionResult =

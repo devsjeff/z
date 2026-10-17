@@ -20,6 +20,7 @@ export interface ProfileRow {
   is_active: boolean;
   created_at: string;
   last_invited_at: string | null;
+  invite_revoked_at?: string | null;
   deactivated_at: string | null;
 }
 
@@ -63,6 +64,8 @@ export interface ProjectRow {
   developer_id: string | null;
   /** Optional second developer (20261019 migration). */
   co_developer_id?: string | null;
+  /** Website enquiry this project came from (20261018 migration). */
+  lead_id?: string | null;
   manager_id: string | null;
   status: ProjectStatus;
   status_before_hold: ProjectStatus | null;

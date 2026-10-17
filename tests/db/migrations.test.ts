@@ -46,6 +46,7 @@ describe("migrations", () => {
       "record_webhook_failure",
       "sync_profile_email",
       "submit_public_lead",
+      "create_instant_order",
       "send_lead_follow_up_reminders",
     ];
     for (const fn of serviceOnly) {

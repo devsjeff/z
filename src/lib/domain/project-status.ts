@@ -53,6 +53,62 @@ export const STATUS_DESCRIPTIONS: Record<ProjectStatus, string> = {
   cancelled: "Cancelled. No further work.",
 };
 
+/** What this person should do next — used on dashboards and project pages. */
+export function projectNextStep(
+  status: ProjectStatus,
+  role: "founder" | "manager" | "sales" | "developer" | "client",
+): { title: string; body: string } {
+  const manager = role === "founder" || role === "manager";
+  if (status === "draft") {
+    return role === "sales" || manager
+      ? { title: "Finish the request", body: "Check the client's details, design and pages, then submit it to managers." }
+      : { title: "Waiting on sales", body: "This request is still being prepared and is not with the delivery team yet." };
+  }
+  if (status === "submitted" || status === "manager_review") {
+    return manager
+      ? { title: "Review this request", body: "Check the requirements. Assign a developer, or send it back to sales if something is missing." }
+      : { title: "Waiting on a manager", body: "A manager will review the request and assign a developer." };
+  }
+  if (status === "awaiting_assignment") {
+    return manager
+      ? { title: "Assign a developer", body: "Pick a developer who has capacity, then they can start building." }
+      : { title: "Waiting for a developer", body: "Requirements are approved. A manager will assign someone to build the site." };
+  }
+  if (status === "assigned") {
+    return role === "developer" || manager
+      ? { title: "Start building", body: "Open the brief, follow the chosen design, and mark the project In progress when you begin." }
+      : { title: "Developer assigned", body: "Work should start shortly. You will see progress updates here." };
+  }
+  if (status === "in_progress") {
+    return role === "developer" || manager
+      ? { title: "Build and share a preview", body: "Post progress, then add a preview link before sending it for internal review. A preview is not a live website." }
+      : { title: "Website is being built", body: "The developer is working. A preview link will appear here when it is ready to look at." };
+  }
+  if (status === "internal_review") {
+    return manager
+      ? { title: "Review the preview", body: "Open the preview link. Approve for delivery, or request changes with a note." }
+      : { title: "Internal review", body: "A manager is checking the preview before the client sees the finished site." };
+  }
+  if (status === "revision_requested") {
+    return role === "developer" || manager
+      ? { title: "Make the requested changes", body: "Read the revision note, update the preview, then send it back for review." }
+      : { title: "Changes in progress", body: "The developer is updating the site from the latest feedback." };
+  }
+  if (status === "ready_for_delivery") {
+    return manager
+      ? { title: "Hand over the live site", body: "Confirm the live URL is correct, then mark delivered. Do not mark delivered without a real live link." }
+      : { title: "Ready to go live", body: "Internally approved. A manager will share the live website when it is published." };
+  }
+  if (status === "delivered") {
+    return manager
+      ? { title: "Close when the client is happy", body: "Mark completed after handover. Keep support requests on the support desk." }
+      : { title: "Website handed over", body: "The live link is the published site. Use support if you need a change." };
+  }
+  if (status === "completed") return { title: "Project closed", body: "No further build work. Support requests still go to the support desk." };
+  if (status === "on_hold") return { title: "Paused", body: "Work will resume from the previous stage when a manager takes it off hold." };
+  return { title: "Cancelled", body: "No further work on this request." };
+}
+
 /** The main path, used for the progress indicator. */
 export const STATUS_PATH: ProjectStatus[] = [
   "draft",

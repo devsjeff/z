@@ -20,6 +20,7 @@ const EMPTY: Required<NewLeadInput> = {
   phone: "",
   email: "",
   businessName: "",
+  businessLinks: "",
   category: "",
   city: "",
   service: "website",
@@ -109,6 +110,9 @@ export function NewLeadForm({ today, owners, canChooseOwner }: { today: string; 
         <Field id="city" label="City" optional error={errors.city}>
           <Input id="city" value={v.city} onChange={set("city")} maxLength={120} />
         </Field>
+        <Field id="businessLinks" label="Business links" optional error={errors.businessLinks}>
+          <Input id="businessLinks" type="text" value={v.businessLinks} onChange={set("businessLinks")} maxLength={1000} placeholder="Website, Instagram, or reference links" />
+        </Field>
         <Field id="followUpOn" label="First follow-up" optional error={errors.followUpOn}>
           <Input id="followUpOn" type="date" min={today} value={v.followUpOn} onChange={set("followUpOn")} />
         </Field>
@@ -125,7 +129,7 @@ export function NewLeadForm({ today, owners, canChooseOwner }: { today: string; 
           </Field>
         )}
       </div>
-      <Field id="message" label="What do they need?" optional error={errors.message}>
+      <Field id="message" label="Notes" optional error={errors.message}>
         <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder="Pages, features, budget range, how they heard about us…" />
       </Field>
 

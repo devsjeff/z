@@ -112,3 +112,60 @@
     letter-spacing: -0.015em;
   }
 }
+
+/* Light, CSS-only depth for premium sample artwork. Never animates layout or loads 3D assets. */
+.template-artwork {
+  transform-style: preserve-3d;
+  transition:
+    transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 420ms ease;
+}
+
+.template-artwork::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(118deg, transparent 20%, rgb(255 255 255 / 20%) 47%, transparent 68%);
+  transform: translateX(-120%);
+  transition: transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.template-artwork:hover {
+  transform: perspective(1100px) rotateX(2deg) rotateY(-2deg) translateY(-3px);
+}
+
+.template-artwork:hover::after {
+  transform: translateX(120%);
+}
+
+[data-motion="depth"] .template-depth-card {
+  transform-style: preserve-3d;
+  transition:
+    transform 320ms ease,
+    box-shadow 320ms ease,
+    border-color 320ms ease;
+}
+
+[data-motion="depth"] .template-depth-card:hover {
+  transform: perspective(950px) rotateX(1.5deg) translateY(-4px);
+  box-shadow: 0 16px 32px rgb(0 0 0 / 14%);
+}
+
+[data-visual-look="neon"] .template-artwork:hover {
+  box-shadow: 0 0 36px color-mix(in srgb, var(--t-primary) 38%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-artwork,
+  .template-artwork::after,
+  [data-motion="depth"] .template-depth-card {
+    transition: none;
+  }
+
+  .template-artwork:hover,
+  [data-motion="depth"] .template-depth-card:hover {
+    transform: none;
+  }
+}

@@ -44,7 +44,7 @@ describe("account hierarchy", () => {
   });
 
   it("lets a manager edit developer accounts but not promote them or touch managers", async () => {
-    await t.rpc(manager, "admin_update_staff", { p_user_id: otherDev, p_role: "sales", p_is_active: true, p_full_name: "Moved To Sales", p_phone: null });
+    await t.rpc(manager, "admin_update_staff", { p_user_id: otherDev, p_role: "sales", p_is_active: true, p_full_name: "Moved To Sales", p_phone: "+91 98765 00001", p_city: "Indore", p_district: "Indore" });
     await t.rpc(manager, "admin_update_staff", { p_user_id: otherDev, p_role: "developer", p_is_active: true, p_full_name: "Back To Dev", p_phone: null });
     await expectDbError(
       t.rpc(manager, "admin_update_staff", { p_user_id: otherDev, p_role: "manager", p_is_active: true, p_full_name: "x", p_phone: null }),
@@ -56,7 +56,7 @@ describe("account hierarchy", () => {
     );
     // The founder can do it.
     await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: false, p_full_name: "Paused", p_phone: null });
-    await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: true, p_full_name: "Back", p_phone: null });
+    await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: true, p_full_name: "Back", p_phone: "+91 98765 00002" });
   });
 
   it("never turns client accounts into staff accounts", async () => {

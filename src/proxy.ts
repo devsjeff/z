@@ -21,6 +21,9 @@ const PUBLIC_PATHS = [
   "/privacy",
   "/terms",
   "/refund-policy",
+  "/pricing",
+  "/checkout",
+  "/proposal",
   // Metadata routes
   "/robots.txt",
   "/sitemap.xml",

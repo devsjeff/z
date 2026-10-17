@@ -35,6 +35,16 @@ export const LEAD_STATUS_TONE: Record<string, "danger" | "info" | "warning" | "s
   lost: "muted",
 };
 
+/** Plain-language meaning + next action for each enquiry stage. */
+export const LEAD_STATUS_HELP: Record<LeadStatus, { meaning: string; next: string }> = {
+  new: { meaning: "This enquiry just arrived. Nobody has spoken to the customer yet.", next: "Call or WhatsApp them, then move to Contacted." },
+  contacted: { meaning: "Someone on the team has already reached the customer.", next: "Confirm they need a website and can pay, then mark Qualified." },
+  qualified: { meaning: "They have a real need and look ready to buy.", next: "Prepare and send a quote, then mark Quote sent." },
+  quote_sent: { meaning: "They have our price. We are waiting for a yes or no.", next: "Follow up on the date you set. If they agree, convert to a project (Won)." },
+  won: { meaning: "They agreed. A project should exist (or be created from this enquiry).", next: "Open the project and keep it moving. This stage is final." },
+  lost: { meaning: "They said no, went quiet, or chose someone else.", next: "You can reopen later if they come back. A short reason is required when marking Lost." },
+};
+
 /**
  * Allowed pipeline moves. Mirrors private.lead_transition_allowed (SQL);
  * tests/db/leads-crm.test.ts fails if they diverge. "Won" is final.
@@ -54,6 +64,15 @@ export function leadTransitionAllowed(from: string, to: string): boolean {
 
 export function isOpenLead(status: string): boolean {
   return (OPEN_LEAD_STATUSES as readonly string[]).includes(status);
+}
+
+export function salesNotebookCounts(rows: Pick<LeadRow, "status" | "follow_up_on">[], today: string) {
+  const open = rows.filter((lead) => isOpenLead(lead.status));
+  return {
+    pending: open.filter((lead) => !lead.follow_up_on || lead.follow_up_on <= today).length,
+    contactLater: open.filter((lead) => Boolean(lead.follow_up_on && lead.follow_up_on > today)).length,
+    completed: rows.filter((lead) => lead.status === "won").length,
+  };
 }
 
 /** Activity kinds a person can log by hand (the rest are written by the system). */

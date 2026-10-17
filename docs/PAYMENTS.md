@@ -22,6 +22,12 @@
 5. If the client returns through the callback URL, the redirect signature is verified **against the link id and reference stored in our database**, and the status is then fetched from Razorpay's API. The redirect alone never marks anything paid.
 6. **Check status with Razorpay** on the payment page does the same server-to-server reconciliation at any time.
 
+## Website orders and quotes
+
+- **Online checkout** creates a payment request with `quote_id` set. It is `approved` immediately only for packages the founder marked "Pre-approve online payments" (`requested_by` / `approved_by` = the founder who approved that package price; audit `payment.preapproved`). Otherwise it is `awaiting_approval` and the founder approves it like any request. The link is created by the same `createLinkForPayment` code; Razorpay sends it by SMS/email (`notify_customer = true`) and the customer also sees it on their order page.
+- **Accepted quotes** never create payments by themselves. Staff use "Request payment" (full remaining amount or an instalment), which calls `request_payment`.
+- Real links need `PAYMENTS_MODE=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Payment confirmation still comes only from the webhook or reconciliation.
+
 ## Event → status mapping
 
 | Razorpay event | Effect |

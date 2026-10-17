@@ -219,39 +219,7 @@ export const TECH = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* Website tiers. The exact rupee quote is confirmed in writing per project. */
-/* ------------------------------------------------------------------ */
 
-export const PACKAGES = [
-  {
-    name: "Basic",
-    for: "A clear, professional start for a local business",
-    features: ["Up to 5 pages", "Responsive mobile-first design", "Click-to-call & WhatsApp", "Google Maps location", "Enquiry form", "Service and price display"],
-    service: "website" as LeadService,
-  },
-  {
-    name: "Standard",
-    for: "Growing businesses that need a richer customer journey",
-    features: ["Up to 12 pages", "Brand-matched design", "English + Hindi content", "SEO & Google Business setup", "Gallery, reviews & FAQ", "3 months support"],
-    service: "website" as LeadService,
-    featured: true,
-  },
-  {
-    name: "Premium",
-    for: "Established brands that want a standout digital experience",
-    features: ["Up to 20 pages", "Bespoke visual design and large editorial layouts", "Advanced booking, ordering or enquiry flows", "SEO, analytics and performance setup", "Rich photo, video and case-study sections", "Priority launch support and 6 months care"],
-    service: "website" as LeadService,
-    featured: true,
-  },
-  {
-    name: "Custom",
-    for: "A one-of-a-kind website built around a specific brief",
-    features: ["Custom scope and page plan", "Unique visual direction", "Special workflows and integrations", "Written milestones and acceptance criteria", "Price agreed before build", "Scope recorded in the customer portal"],
-    service: "website" as LeadService,
-  },
-];
-
-/* ------------------------------------------------------------------ */
 /* Team (placeholder photos — replace in /public/images/team)          */
 /* ------------------------------------------------------------------ */
 
@@ -290,7 +258,7 @@ export const SUPPORT_OPTIONS = [
 
 export const FAQS = [
   { q: "How long does a website take?", a: "Most business websites go live in 2–4 weeks after we receive your content. Online stores and custom software depend on the features you need — we share a clear timeline before starting." },
-  { q: "How much does a website cost?", a: "It depends on the number of pages and features. Fill the free quote form and we will call you with a clear price in rupees — no hidden charges." },
+  { q: "How much does a website cost?", a: "Our packages start at ₹4,000 (Basic HTML Website), ₹5,000 (with hosting), ₹9,000 (Next.js SEO Website) and ₹16,000 (Premium Custom, up to 10 pages). You see your exact total before you confirm. Bigger projects like online shops get a written quote." },
   { q: "Do I need to create an account to ask for a quote?", a: "No. Just share your name and phone number in the quote form. We create your client portal login when your project starts." },
   { q: "Can I see my website before it goes live?", a: "Yes. You get a private preview link and a client portal where you can follow progress, comment and raise changes." },
   { q: "Can I choose one of your designs?", a: "Yes — browse 42+ ready designs, open any live demo and tap “I like this design”. We customise it with your name, photos and content." },

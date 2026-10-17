@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookOpen,
   CircleAlert,
+  FileText,
   FolderKanban,
   Globe,
   ShieldAlert,
@@ -13,6 +14,7 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutTemplate,
+  PanelLeft,
   type LucideIcon,
   PlusCircle,
   ReceiptText,
@@ -41,6 +43,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   leads: Inbox,
   website: Globe,
   shield: ShieldAlert,
+  quotes: FileText,
+  control: PanelLeft,
 };
 
 export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {

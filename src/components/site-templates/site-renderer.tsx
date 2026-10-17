@@ -11,6 +11,7 @@
 import { cn } from "cn";
 import { Check, MapPin, MessageCircle, Phone, Quote, Star } from "lucide-react";
 import type { SectionConfig, SiteTemplate, TemplateTheme } from "@/lib/site-templates/types";
+import { demoPagePath, templatePageSlug } from "@/lib/site-templates/catalog";
 import { SiteIcon } from "./site-icon";
 
 const rupees = (n: number) =>
@@ -87,7 +88,7 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
   ];
   return (
     <div
-      className={cn("relative isolate flex items-center justify-center overflow-hidden", ctx.r.media, className)}
+      className={cn("template-artwork relative isolate flex items-center justify-center overflow-hidden", ctx.r.media, className)}
       style={{ background: gradients[tone % gradients.length] }}
       role="img"
       aria-label={label ? `Sample photo area: ${label}` : "Sample photo area"}
@@ -158,12 +159,19 @@ function Name({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
 
 // ------------------------------------------------------------------ nav
 
-function Nav({ ctx, links }: { ctx: Ctx; links: SectionConfig[] }) {
-  const linkEls = links.map((s) => (
-    <a key={s.kind} href={`#${s.kind}`} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)]">
-      {s.title}
-    </a>
-  ));
+function Nav({ ctx, currentPage }: { ctx: Ctx; currentPage: string }) {
+  const multiPage = ctx.t.pageMode === "multi";
+  const linkEls = multiPage
+    ? ctx.t.pages.map((page) => (
+        <a key={page} href={demoPagePath(ctx.t.slug, page)} aria-current={templatePageSlug(page) === templatePageSlug(currentPage) ? "page" : undefined} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--t-primary)]">
+          {page}
+        </a>
+      ))
+    : ctx.t.sections.filter((section) => section.kind !== "cta" && section.kind !== "contact").slice(0, 4).map((section) => (
+        <a key={section.kind} href={`#${section.kind}`} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)]">
+          {section.title}
+        </a>
+      ));
   if (ctx.t.nav === "centered") {
     return (
       <header className="border-b border-[var(--t-border)] bg-[var(--t-bg)]">
@@ -188,15 +196,22 @@ function Nav({ ctx, links }: { ctx: Ctx; links: SectionConfig[] }) {
     );
   }
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-[var(--t-border)] bg-[var(--t-bg)] px-5 py-3.5 @3xl:px-10">
-      <Name ctx={ctx} />
-      <nav aria-label="Sample site" className="hidden gap-6 text-sm @3xl:flex">
-        {linkEls}
-      </nav>
-      <PrimaryButton ctx={ctx} className="hidden min-h-9 px-4 py-2 @md:inline-flex">
-        {ctx.t.demo.primaryCta}
-      </PrimaryButton>
-    </header>
+    <>
+      <header className="flex items-center justify-between gap-4 border-b border-[var(--t-border)] bg-[var(--t-bg)] px-5 py-3.5 @3xl:px-10">
+        <Name ctx={ctx} />
+        <nav aria-label="Sample site" className="hidden gap-6 text-sm @3xl:flex">
+          {linkEls}
+        </nav>
+        <PrimaryButton ctx={ctx} className="hidden min-h-9 px-4 py-2 @md:inline-flex">
+          {ctx.t.demo.primaryCta}
+        </PrimaryButton>
+      </header>
+      {multiPage && (
+        <nav aria-label="Sample site pages" className="border-b border-[var(--t-border)] px-5 @3xl:hidden">
+          <div className="flex max-w-full gap-5 overflow-x-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{linkEls}</div>
+        </nav>
+      )}
+    </>
   );
 }
 
@@ -357,7 +372,7 @@ function Highlights({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
       <Heading ctx={ctx} section={s} />
       <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @5xl:grid-cols-4">
         {items.map((h) => (
-          <div key={h.title} className={cn("border border-[var(--t-border)] bg-[var(--t-bg)] p-5", ctx.r.card)}>
+          <div key={h.title} className={cn("template-depth-card border border-[var(--t-border)] bg-[var(--t-bg)] p-5", ctx.r.card)}>
             <span className={cn("mb-3 inline-flex size-11 items-center justify-center bg-[var(--t-primary)]/12 text-[var(--t-primary)]", ctx.r.pill)}>
               <SiteIcon name={h.icon} className="size-5" />
             </span>
@@ -449,7 +464,7 @@ function Services({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
       <Heading ctx={ctx} section={s} />
       <div className="grid gap-4 @md:grid-cols-2 @5xl:grid-cols-4">
         {items.map((it, i) => (
-          <article key={it.name} className={cn("overflow-hidden border border-[var(--t-border)] bg-[var(--t-bg)]", ctx.r.card)}>
+          <article key={it.name} className={cn("template-depth-card overflow-hidden border border-[var(--t-border)] bg-[var(--t-bg)]", ctx.r.card)}>
             <Art ctx={ctx} icon={it.icon} tone={i} className="aspect-[16/9] rounded-none" caption={false} />
             <div className="grid gap-1 p-5">
               <p className="font-semibold">{it.name}</p>
@@ -930,15 +945,14 @@ export function SampleBanner() {
  * @param mode "full" renders the whole page; "thumbnail" renders nav, hero and
  *   the first section only (for gallery cards).
  */
-export function SiteRenderer({ template, mode = "full", className }: { template: SiteTemplate; mode?: "full" | "thumbnail"; className?: string }) {
+export function SiteRenderer({ template, mode = "full", className, page = template.pages[0] }: { template: SiteTemplate; mode?: "full" | "thumbnail"; className?: string; page?: string }) {
   const theme = template.theme;
   const ctx: Ctx = {
     t: template,
     r: radius(theme),
     heading: cn(theme.headingCase === "upper" && "uppercase tracking-wide", theme.font === "condensed" ? "font-black tracking-tight" : "font-bold"),
   };
-  const sections = mode === "thumbnail" ? template.sections.slice(0, 1) : template.sections;
-  const navLinks = template.sections.filter((s) => s.kind !== "cta" && s.kind !== "contact").slice(0, 4);
+  const sections = mode === "thumbnail" ? template.sections.slice(0, 1) : template.pageMode === "multi" ? sectionsForPage(template, page) : template.sections;
 
   const style = {
     "--t-bg": theme.background,
@@ -954,10 +968,10 @@ export function SiteRenderer({ template, mode = "full", className }: { template:
   } as React.CSSProperties;
 
   return (
-    <div className={cn("@container overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)] antialiased", className)} style={style} data-template={template.id}>
+    <div className={cn("@container overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)] antialiased", className)} style={style} data-template={template.id} data-visual-look={template.visualLook ?? ""} data-motion={template.pageMode === "multi" ? "depth" : "static"}>
       {mode === "full" && <SampleBanner />}
-      <Nav ctx={ctx} links={navLinks} />
-      <Hero ctx={ctx} />
+      <Nav ctx={ctx} currentPage={page} />
+      {(template.pageMode !== "multi" || templatePageSlug(page) === "home") && <Hero ctx={ctx} />}
       {sections.map((s, i) => {
         const Section = SECTION_COMPONENTS[s.kind];
         const alt = i % 2 === 0;
@@ -981,4 +995,24 @@ export function SiteRenderer({ template, mode = "full", className }: { template:
       )}
     </div>
   );
+}
+
+function sectionsForPage(template: SiteTemplate, page: string): SectionConfig[] {
+  if (template.sections.some((section) => section.page)) {
+    return template.sections.filter((section) => section.page && templatePageSlug(section.page) === templatePageSlug(page));
+  }
+  const pageIndex = template.pages.findIndex((item) => templatePageSlug(item) === templatePageSlug(page));
+  if (pageIndex <= 0 || template.pages.length <= 1) return template.sections.filter((s) => s.kind !== "contact").slice(0, 2);
+
+  const contact = template.sections.filter((s) => s.kind === "contact");
+  const middlePages = Math.max(1, template.pages.length - 2);
+  const nonContact = template.sections.filter((s) => s.kind !== "contact");
+  const homeCount = Math.min(2, Math.max(1, Math.ceil(nonContact.length / template.pages.length)));
+  const remaining = nonContact.slice(homeCount);
+  const bucket = pageIndex - 1;
+
+  if (pageIndex === template.pages.length - 1) return [...(remaining.slice(bucket, bucket + 1)), ...contact];
+  const start = Math.floor((bucket * remaining.length) / middlePages);
+  const end = Math.floor(((bucket + 1) * remaining.length) / middlePages);
+  return remaining.slice(start, Math.max(start + 1, end));
 }

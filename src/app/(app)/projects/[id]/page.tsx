@@ -17,6 +17,7 @@ import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import {
   availableTransitions,
+  projectNextStep,
   STATUS_DESCRIPTIONS,
   STATUS_LABELS,
   STATUS_PATH,
@@ -52,6 +53,7 @@ import type { ProjectSnapshot } from "@/lib/types";
 import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
 import { DesignCard } from "./design-card";
 import { AttributionDialog } from "../../leads/lead-controls";
+import { QuotesCard } from "../../quotes/quotes-card";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -100,6 +102,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const canRemoveAssets = isStaff || (actor === "sales_owner" && project.status === "draft");
   const late = isOverdue(project.deadline, project.status);
   const progressIndex = statusProgressIndex(project.status);
+  const nextStep = projectNextStep(project.status, user.role);
   const updateKinds =
     actor === "sales_owner"
       ? ["comment", "requirement_change"]
@@ -179,6 +182,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       <Card>
         <CardContent className="grid gap-3 pt-6">
           <p className="text-sm text-muted-foreground">{STATUS_DESCRIPTIONS[project.status]}</p>
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-sm font-semibold">Next: {nextStep.title}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{nextStep.body}</p>
+          </div>
           <ol className="flex gap-1 overflow-x-auto pb-1" aria-label="Project stages">
             {STATUS_PATH.map((s, i) => (
               <li key={s} className="min-w-20 flex-1">
@@ -551,6 +558,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               </CardContent>
             </Card>
           )}
+
+          {can(user.role, "quotes.manage") && <QuotesCard projectId={id} leadId={project.lead_id ?? null} canCreate={!isClosed} />}
 
           <Card>
             <CardHeader>

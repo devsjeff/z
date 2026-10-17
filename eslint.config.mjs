@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Parallel Claude Code sessions keep git worktrees here.
+    ".claude/**",
   ]),
 ]);
 

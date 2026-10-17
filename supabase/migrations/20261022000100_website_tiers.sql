@@ -137,8 +137,10 @@ set search_path = ''
 as $$
   select case
     when lower(trim(coalesce(p_name, ''))) like 'basic%' or lower(trim(coalesce(p_name, ''))) = 'starter' then 1
-    when lower(trim(coalesce(p_name, ''))) like 'standard%' or lower(trim(coalesce(p_name, ''))) in ('business', 'e-commerce', 'ecommerce') then 2
-    when lower(trim(coalesce(p_name, ''))) like 'premium%' then 3
+    when lower(trim(coalesce(p_name, ''))) like 'standard%'
+      or lower(trim(coalesce(p_name, ''))) in ('business', 'e-commerce', 'ecommerce', 'website with hosting') then 2
+    when lower(trim(coalesce(p_name, ''))) like 'premium%' then 4
+    when lower(trim(coalesce(p_name, ''))) like 'next.js seo%' then 3
     when lower(trim(coalesce(p_name, ''))) like 'custom%' then 4
     else null
   end;
@@ -186,8 +188,8 @@ begin
     return new;
   end if;
 
-  if private.website_package_rank(new.package_name) is null then
-    raise exception 'Choose Basic, Standard, Premium or Custom before submitting this project.';
+  if trim(coalesce(new.package_name, '')) = '' then
+    raise exception 'Choose a website package before submitting this project.';
   end if;
   return new;
 end;
@@ -216,8 +218,13 @@ declare
 begin
   if new.status <> 'awaiting_approval' then return new; end if;
   select quote_amount into v_quote from public.projects where id = new.project_id for update;
-  if v_quote is null or v_quote <= 0 then
-    raise exception 'Enter the written project quote before requesting payment.';
+  if v_quote is null then
+    -- Fixed-price online orders use the server-calculated package total stored
+    -- on the payment request. Staff-quoted projects use quote_amount below.
+    return new;
+  end if;
+  if v_quote <= 0 then
+    raise exception 'Enter a positive written project quote before requesting payment.';
   end if;
   if new.currency <> 'INR' then
     raise exception 'Project quotes and payment links must use INR.';

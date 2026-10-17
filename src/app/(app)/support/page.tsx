@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Headset, Plus } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
@@ -124,7 +125,7 @@ export default async function SupportPage({ searchParams }: PageProps<"/support"
         </div>
       </section>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
+      <Form action="/support" className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
         <div className="grid gap-1.5">
           <Label htmlFor="status">Status</Label>
           <NativeSelect id="status" name="status" defaultValue={status} className="w-52">
@@ -155,7 +156,7 @@ export default async function SupportPage({ searchParams }: PageProps<"/support"
         <Button type="submit" variant="secondary">
           Apply
         </Button>
-      </form>
+      </Form>
 
       {rows.length === 0 ? (
         <EmptyState icon={Headset} title="No requests here" description="Client requests appear here as soon as they are raised from the client portal." />

@@ -29,6 +29,9 @@ export const metadata: Metadata = {
     "ZEP builds mobile-first websites, online stores, apps and business software for businesses across India. Browse 42+ designs and get a free quote — no login needed.",
 };
 
+// Package prices come from the database; refresh the cached page every 5 minutes.
+export const revalidate = 300;
+
 export default function HomePage() {
   const laptop = getTemplate("realestate-premium") ?? SITE_TEMPLATES[0];
   const phone = getTemplate("cafe-casual") ?? SITE_TEMPLATES[1];
@@ -51,17 +54,21 @@ export default function HomePage() {
               Websites that bring you <Hl>more customers.</Hl>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-white/70">
-              ZEP designs and builds fast, mobile-first websites, online stores and business apps — with WhatsApp, calls, maps and UPI payments built in. Track every step in your own client portal.
+              ZEP designs and builds fast, mobile-friendly websites for local businesses — with WhatsApp, calls and Google Maps built in. Websites start at{" "}
+              <strong className="text-white">₹4,000</strong>. Pick a package and a design, send your details, and track every step online.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-13 rounded-full px-7 text-base tracking-wide uppercase">
-                <Link href="#quote">
-                  Get a free quote <ArrowRight />
+                <Link href="/pricing">
+                  Start your order <ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/20 bg-white/5 px-7 text-base text-white hover:bg-white/10 hover:text-white">
+                <Link href="#pricing">View pricing</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/20 bg-white/5 px-7 text-base text-white hover:bg-white/10 hover:text-white">
                 <Link href="/designs">
-                  <Eye /> See {SITE_TEMPLATES.length}+ designs
+                  <Eye /> Browse {SITE_TEMPLATES.length}+ designs
                 </Link>
               </Button>
             </div>
@@ -106,15 +113,16 @@ export default function HomePage() {
       </section>
 
       <IndustriesStrip />
+      {/* Customer journey first: prices → designs → how it works. */}
+      <PackagesSection />
+      <ShowcaseSection />
+      <ProcessSection />
       <FactsStrip />
       <AboutSection />
       <ServicesGrid limit={6} />
       <ProjectsSection />
-      <ShowcaseSection />
-      <ProcessSection />
       <WhyUsSection />
       <PortalSection />
-      <PackagesSection />
       <TechSection />
       <TeamSection />
       <SupportSection />

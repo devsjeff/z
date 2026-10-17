@@ -53,4 +53,17 @@ test.describe("public ZEP website (no Supabase required)", () => {
       await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
     }
   });
+
+  test("searching and filtering designs does not reload the page", async ({ page }) => {
+    await page.goto("/designs");
+    await page.evaluate(() => ((window as unknown as { __marker: string }).__marker = "alive"));
+    await page.getByRole("searchbox", { name: "Search designs" }).fill("dark");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/\/designs\?q=dark/);
+    await page.getByRole("link", { name: /Restaurant/ }).first().click();
+    await expect(page).toHaveURL(/category=restaurant/);
+    // A full page load would have wiped the marker.
+    expect(await page.evaluate(() => (window as unknown as { __marker?: string }).__marker)).toBe("alive");
+  });
 });
+

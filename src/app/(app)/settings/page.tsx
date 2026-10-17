@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can, ROLE_LABELS } from "@/lib/domain/roles";
@@ -7,6 +8,7 @@ import { PRIORITIES, type Priority } from "@/lib/validation/intake";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
+import { Button } from "@/components/ui/button";
 import { BusinessSettingsForm, ChangePasswordForm, PasswordLinkButton, ProfileForm } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -16,6 +18,9 @@ export default async function SettingsPage() {
   const isFounder = can(user.role, "settings.manage");
   const supabase = await createClient();
   const { data: settings } = await supabase.from("app_settings").select("key, value");
+  // select("*") keeps working before the city/district migration is applied.
+  const { data: meRow } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  const me = meRow as { city?: string | null; district?: string | null } | null;
   const map = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value]));
   const env = getServerEnv();
 
@@ -30,7 +35,14 @@ export default async function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ProfileForm fullName={user.fullName} phone={user.phone ?? ""} />
+          <ProfileForm
+            fullName={user.fullName}
+            phone={user.phone ?? ""}
+            city={me?.city ?? ""}
+            district={me?.district ?? ""}
+            needsArea={user.role === "developer" || user.role === "sales"}
+            phoneRequired={user.role !== "founder"}
+          />
         </CardContent>
       </Card>
       <Card>
@@ -59,6 +71,17 @@ export default async function SettingsPage() {
                 discountPercent={Number(map.direct_discount_percent ?? 10) || 0}
                 developerCapacity={Number(map.developer_capacity ?? 2) || 2}
               />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Packages</CardTitle>
+              <CardDescription>Service packages, add-on prices, GST and which packages customers can buy online.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/settings/packages">Manage packages</Link>
+              </Button>
             </CardContent>
           </Card>
           <Card>

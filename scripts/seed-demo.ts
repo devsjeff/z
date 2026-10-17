@@ -69,6 +69,37 @@ async function main() {
   const manager = await signIn("demo.manager@example.test");
   const dev = await signIn("demo.dev@example.test");
 
+  // Demo packages, saved by the demo founder through the founder-only RPC.
+  // "starter-website" is pre-approved for online checkout (used by e2e/checkout.spec.ts).
+  const founderClient = await signIn("demo.founder@example.test");
+  const demoPackages = [
+    {
+      slug: "starter-website", name: "Starter Website", mode: "instant", base_price: 999_900, included_pages: 5, max_extra_pages: 5, extra_page_price: 150_000,
+      description: "A fast, mobile-friendly website to get your business online.", features: ["Mobile friendly", "WhatsApp & call buttons", "Contact form", "Google Maps"],
+      addons: [{ code: "logo", name: "Logo design", price: 300_000 }, { code: "seo-setup", name: "Google SEO setup", price: 400_000 }],
+      gst_mode: "exclusive", gst_rate_bp: 1800, delivery_days: 10, checkout_preapproved: true, sort_order: 1,
+      terms: "Work starts after payment. Two rounds of changes are included.",
+    },
+    {
+      slug: "business-website", name: "Business Website", mode: "instant", base_price: 2_499_900, included_pages: 10, max_extra_pages: 10, extra_page_price: 120_000,
+      description: "More pages, a gallery and a blog for growing businesses.", features: ["Everything in Starter", "Photo gallery", "Blog", "Basic SEO"],
+      addons: [{ code: "booking", name: "Online booking form", price: 500_000 }],
+      gst_mode: "exclusive", gst_rate_bp: 1800, delivery_days: 21, checkout_preapproved: false, sort_order: 2, terms: "",
+    },
+    {
+      slug: "custom-web-app", name: "Custom Web App", mode: "quote", base_price: 9_999_900, included_pages: 15, max_extra_pages: 0, extra_page_price: 0,
+      description: "Online stores, portals and custom software — priced for your needs.", features: ["Requirement workshop", "Admin panel", "Payment integration"],
+      addons: [], gst_mode: "exclusive", gst_rate_bp: 1800, delivery_days: 45, checkout_preapproved: false, sort_order: 3, terms: "",
+    },
+  ];
+  for (const pkg of demoPackages) {
+    const { data: existing } = await admin.from("service_packages").select("id").eq("slug", pkg.slug).maybeSingle();
+    if (existing) continue;
+    const { error } = await founderClient.rpc("save_service_package", { p_package_id: null, p_package: { ...pkg, is_active: true } });
+    if (error) throw new Error(`Package ${pkg.slug}: ${error.message}`);
+    console.log(`✔ package  ${pkg.name} (${pkg.mode})`);
+  }
+
   const { count } = await admin.from("clients").select("id", { count: "exact", head: true }).like("business_name", "[DEMO]%");
   if ((count ?? 0) > 0) {
     console.log("Demo projects already exist — skipping.");

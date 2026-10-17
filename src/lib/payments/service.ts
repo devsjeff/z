@@ -58,8 +58,11 @@ interface PaymentForLink {
   project: { reference: string; title: string; client: { contact_name: string; phone: string; email: string; business_name: string } };
 }
 
-/** Create the customer-facing payment link for an approved request. */
-export async function createLinkForPayment(paymentId: string, actorId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * Create the customer-facing payment link for an approved request. actorId is
+ * null for website orders whose request was pre-approved by the founder.
+ */
+export async function createLinkForPayment(paymentId: string, actorId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("payments")

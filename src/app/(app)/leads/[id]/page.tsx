@@ -15,6 +15,7 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import { ConvertLeadButton, LeadUpdateForm } from "../lead-controls";
+import { QuotesCard } from "../../quotes/quotes-card";
 import { LEAD_STATUS_LABELS, SERVICE_LABELS, type LeadRow } from "@/lib/domain/leads";
 
 export const metadata: Metadata = { title: "Enquiry" };
@@ -132,6 +133,9 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               )}
             </CardContent>
           </Card>
+          {can(user.role, "quotes.view") && (
+            <QuotesCard leadId={lead.id} projectId={lead.project_id} canCreate={can(user.role, "quotes.manage") && lead.status !== "lost"} />
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Follow-up</CardTitle>

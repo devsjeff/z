@@ -44,15 +44,18 @@ alter default privileges in schema public grant all on sequences to anon, authen
 
 export const MIGRATIONS_DIR = path.resolve(__dirname, "../../supabase/migrations");
 
-export type Actor = string | "service";
+export type Actor = string | "service" | "anon";
 
 export class TestDb {
   constructor(public readonly db: PGlite) {}
 
-  /** Run fn with the session switched to the given user (or the service role). */
+  /** Run fn with the session switched to the given user (or the service role / anonymous visitor). */
   async as<T>(actor: Actor, fn: () => Promise<T>): Promise<T> {
     if (actor === "service") {
       await this.db.exec("set role service_role");
+    } else if (actor === "anon") {
+      // A signed-out website visitor (publishable key, no session).
+      await this.db.exec("set role anon");
     } else {
       await this.db.query("select set_config('request.jwt.claims', $1, false)", [
         JSON.stringify({ sub: actor, role: "authenticated" }),

@@ -58,6 +58,9 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 | `client_project_access` | Which client accounts may see which projects (granted by founder/manager) | → profiles (client), projects |
 | `support_tickets`, `support_ticket_messages` | Client and staff support requests (bug, query, remote support, change request) with `internal` staff-only notes | → projects, profiles |
 | `leads` | Public quote-form enquiries: contact details, service, liked design, source (`direct` / `agent_link`), referring agent, status, converted project. Inserted only by `submit_public_lead` (service role, rate limited). | → profiles, projects |
+| `service_packages` | *Extra table:* founder-managed packages: price in paise, included pages/features, add-ons (JSON), extra-page price, GST mode and rate, delivery days, `instant` / `quote` mode, active flag, `checkout_preapproved`, `price_version` + approving founder. Staff read only; the public site reads `get_public_packages()`. | → profiles |
+| `quotes` | *Extra table:* proposal for a lead and/or project: status (`draft` → `approved` → `sent` → `accepted` / `declined`, or `withdrawn`), customer details, internal note, SHA-256 hash of the customer link token + expiry, acceptance. Locked by trigger once accepted. `source = instant` for website orders. | → leads, projects |
+| `quote_versions` | *Extra table:* immutable priced versions (package snapshot, line items, subtotal, adjustment + reason, GST, total, terms, valid until, who prepared/approved and why it changed). | → quotes, service_packages |
 | `maintenance_runs` | *Extra table:* log of each cleanup run (dry-run flag, summary, errors) | |
 
 Indexes cover status, assignee, sales agent, client, deadline (open projects only), payment status, issue status and assignee, and audit time and entity.
@@ -99,6 +102,8 @@ src/components/site-templates/        one shared renderer + gallery, scaled live
 | Enquiries (leads) | ✔ | ✔ | own referrals (read) | — |
 | Project source & commission | ✔ (edit) | ✔ (edit) | own commission (read) | — |
 | Support desk | ✔ | ✔ | read | read |
+| Packages (create / change prices) | ✔ | — | — | — |
+| Quotes: prepare, revise, approve, send link, request payment | ✔ | ✔ | own enquiries/projects (read) | — |
 
 Client accounts have no access to staff tables. They read their projects only through `get_client_projects()` / `get_client_project(id)`, which return a curated summary (no internal notes, attribution, staff contact details or audit data), and they can create and reply to their own support requests.
 
@@ -113,3 +118,21 @@ any active stage → on_hold (resumes to the saved previous stage) · any active
 ```
 
 Rules: notes are required for revisions, holds, returns and cancellations. Internal review needs a preview or live URL. Delivery needs a live URL. The TypeScript table (`src/lib/domain/project-status.ts`) and the SQL function (`private.project_transition_allowed`) are checked against each other for every combination in `tests/db/transitions.test.ts`.
+
+## Packages, quotes and checkout
+
+```
+Settings → Packages (founder) ──► service_packages ──► private.price_package()   (single price calculation: paise, half-up GST;
+                                                                                    mirrored in src/lib/domain/pricing.ts for display, parity-tested)
+Lead / project ─► create_quote ─► v1 ─► approve_quote ─► issue_quote_link ─► /proposal/<token> (anonymous) ─► respond_to_quote ─► accepted = locked
+                  revise_quote (reason) ─► v2 … (old link stops working)
+                  request_quote_payment ─► request_payment ─► founder approval ─► payment link
+/pricing ─► /checkout/<slug> ─► previewCheckoutAction (price_public_package)
+                             └► placeOrderAction ─► create_instant_order (service role): lead + submitted project + accepted quote + payment request
+                                                    (pre-approved only if the founder said so) ─► createLinkForPayment ─► "Pay securely"
+                                                    ─► Razorpay ─► verified webhook ─► apply_payment_event
+```
+
+- The browser never sends an amount. Staff send package, page count, add-on codes and an optional adjustment (with a reason); customers send the total they reviewed only so that a changed price is refused instead of charged.
+- Customer pages run as the anonymous visitor through `get_public_quote` / `respond_to_quote`, which look the quote up by token hash and return no internal fields. `create_instant_order` is service-role only and rate limited like `submit_public_lead`.
+- An accepted quote or a placed order is never a payment. Delivery stays blocked (payment integrity rules) until `apply_payment_event` records the money.

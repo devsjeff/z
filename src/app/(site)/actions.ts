@@ -5,8 +5,8 @@ import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
-import { parsePhone, PHONE_HELP } from "@/lib/domain/contact";
-import { BUSINESS_CATEGORIES } from "@/lib/domain/page-templates";
+import { parsePhone } from "@/lib/domain/contact";
+import { enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
 import { LEAD_SERVICES, REFERRAL_CODE_PATTERN, REFERRAL_COOKIE } from "@/lib/domain/leads";
 import { getTemplate } from "@/lib/site-templates/catalog";
 
@@ -18,20 +18,10 @@ export interface EnquiryState {
 }
 
 const schema = z.object({
-  name: z.string().trim().min(1, "Please enter your name.").max(120),
-  phone: z.string().trim().min(1, "Please enter your phone number.").refine((v) => parsePhone(v) !== null, PHONE_HELP),
-  email: z
-    .string()
-    .trim()
-    .max(254)
-    .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email or leave it empty."),
-  businessName: z.string().trim().max(160),
-  category: z.union([z.enum(BUSINESS_CATEGORIES), z.literal("")]),
-  city: z.string().trim().max(120),
+  ...enquiryContactFields,
   service: z.enum(LEAD_SERVICES, { error: "Choose the service you need." }),
   templateId: z.string().trim().max(80),
-  message: z.string().trim().max(2000, "Please keep the message under 2000 characters."),
-  consent: z.literal("on", { error: "Please allow us to contact you about this request." }),
+  packageSlug: z.string().max(60),
 });
 
 /**
@@ -43,6 +33,7 @@ const schema = z.object({
 export async function submitEnquiryAction(_prev: EnquiryState, formData: FormData): Promise<EnquiryState> {
   // Bots usually fill every field (honeypot) or submit instantly.
   const startedAt = Number(formData.get("startedAt"));
+  console.log("[DEBUG-ENQ]", JSON.stringify([...formData.entries()].map(([k, v]) => [k, String(v).slice(0, 20)])), Date.now());
   if (String(formData.get("website") ?? "") !== "" || !Number.isFinite(startedAt) || Date.now() - startedAt < 2500) {
     return { ok: true, reference: "RECEIVED" };
   }
@@ -57,11 +48,10 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
     templateId: formData.get("templateId") ?? "",
     message: formData.get("message") ?? "",
     consent: formData.get("consent") ?? "",
+    packageSlug: formData.get("packageSlug") ?? "",
   });
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
-    return { error: "Please check the highlighted fields.", fieldErrors };
+    return { error: "Please check the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error) };
   }
   if (!isSupabaseConfigured() || !getServerEnv().supabaseSecretKey) {
     return { error: "We could not send your request right now. Please try again later." };
@@ -84,6 +74,8 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
     p_message: v.message,
     p_referral_code: REFERRAL_CODE_PATTERN.test(ref) ? ref : null,
     p_ip_hash: ipHash,
+    // Unknown or inactive packages are ignored by the database.
+    p_package_slug: /^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/.test(v.packageSlug) ? v.packageSlug : null,
   });
   if (error) {
     if (error.code === "P0001") return { error: error.message };

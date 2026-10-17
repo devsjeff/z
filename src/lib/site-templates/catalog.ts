@@ -2,6 +2,7 @@ import { BUSINESS_CATEGORIES, CATEGORY_LABELS, type BusinessCategory, type PageE
 import { CATERING_TEMPLATES, CLINIC_TEMPLATES, GYM_TEMPLATES, RESTAURANT_TEMPLATES } from "./catalog/core";
 import { EDUCATION_TEMPLATES, HOTEL_TEMPLATES, RETAIL_TEMPLATES, SALON_TEMPLATES, SERVICES_TEMPLATES } from "./catalog/extended";
 import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_TEMPLATES, REAL_ESTATE_TEMPLATES } from "./catalog/more";
+import { PREMIUM_TEMPLATES } from "./catalog/premium";
 import type { SiteTemplate, TemplateCategory, TemplateSnapshot } from "./types";
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
@@ -20,6 +21,7 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...AUTOMOBILE_TEMPLATES,
   ...INTERIOR_TEMPLATES,
   ...EVENT_TEMPLATES,
+  ...PREMIUM_TEMPLATES,
 ];
 
 export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
@@ -81,6 +83,15 @@ export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot 
 
 export function demoPath(slug: string): string {
   return `/demo/${slug}`;
+}
+
+export function templatePageSlug(page: string): string {
+  return page.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function demoPagePath(slug: string, page: string): string {
+  const home = templatePageSlug(page) === "home";
+  return home ? demoPath(slug) : `${demoPath(slug)}/${templatePageSlug(page)}`;
 }
 
 export type TemplateSelectionResult =

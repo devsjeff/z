@@ -30,6 +30,8 @@ export type SectionKind =
 
 export interface SectionConfig {
   kind: SectionKind;
+  /** Optional multi-page destination; unassigned sections use the legacy page grouping. */
+  page?: string;
   variant?: SectionVariant;
   title: string;
   /** Hindi heading shown under the English one. */

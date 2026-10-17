@@ -11,6 +11,7 @@
 import { cn } from "cn";
 import { Check, MapPin, MessageCircle, Phone, Quote, Star } from "lucide-react";
 import type { SectionConfig, SiteTemplate, TemplateTheme } from "@/lib/site-templates/types";
+import { demoPagePath, templatePageSlug } from "@/lib/site-templates/catalog";
 import { SiteIcon } from "./site-icon";
 
 const rupees = (n: number) =>
@@ -158,10 +159,10 @@ function Name({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
 
 // ------------------------------------------------------------------ nav
 
-function Nav({ ctx, links }: { ctx: Ctx; links: SectionConfig[] }) {
-  const linkEls = links.map((s) => (
-    <a key={s.kind} href={`#${s.kind}`} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)]">
-      {s.title}
+function Nav({ ctx, currentPage }: { ctx: Ctx; currentPage: string }) {
+  const linkEls = ctx.t.pages.map((page) => (
+    <a key={page} href={demoPagePath(ctx.t.slug, page)} aria-current={templatePageSlug(page) === templatePageSlug(currentPage) ? "page" : undefined} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--t-primary)]">
+      {page}
     </a>
   ));
   if (ctx.t.nav === "centered") {
@@ -930,15 +931,14 @@ export function SampleBanner() {
  * @param mode "full" renders the whole page; "thumbnail" renders nav, hero and
  *   the first section only (for gallery cards).
  */
-export function SiteRenderer({ template, mode = "full", className }: { template: SiteTemplate; mode?: "full" | "thumbnail"; className?: string }) {
+export function SiteRenderer({ template, mode = "full", className, page = template.pages[0] }: { template: SiteTemplate; mode?: "full" | "thumbnail"; className?: string; page?: string }) {
   const theme = template.theme;
   const ctx: Ctx = {
     t: template,
     r: radius(theme),
     heading: cn(theme.headingCase === "upper" && "uppercase tracking-wide", theme.font === "condensed" ? "font-black tracking-tight" : "font-bold"),
   };
-  const sections = mode === "thumbnail" ? template.sections.slice(0, 1) : template.sections;
-  const navLinks = template.sections.filter((s) => s.kind !== "cta" && s.kind !== "contact").slice(0, 4);
+  const sections = mode === "thumbnail" ? template.sections.slice(0, 1) : sectionsForPage(template, page);
 
   const style = {
     "--t-bg": theme.background,
@@ -956,8 +956,8 @@ export function SiteRenderer({ template, mode = "full", className }: { template:
   return (
     <div className={cn("@container overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)] antialiased", className)} style={style} data-template={template.id}>
       {mode === "full" && <SampleBanner />}
-      <Nav ctx={ctx} links={navLinks} />
-      <Hero ctx={ctx} />
+      <Nav ctx={ctx} currentPage={page} />
+      {templatePageSlug(page) === "home" && <Hero ctx={ctx} />}
       {sections.map((s, i) => {
         const Section = SECTION_COMPONENTS[s.kind];
         const alt = i % 2 === 0;
@@ -981,4 +981,24 @@ export function SiteRenderer({ template, mode = "full", className }: { template:
       )}
     </div>
   );
+}
+
+function sectionsForPage(template: SiteTemplate, page: string): SectionConfig[] {
+  if (template.sections.some((section) => section.page)) {
+    return template.sections.filter((section) => section.page && templatePageSlug(section.page) === templatePageSlug(page));
+  }
+  const pageIndex = template.pages.findIndex((item) => templatePageSlug(item) === templatePageSlug(page));
+  if (pageIndex <= 0 || template.pages.length <= 1) return template.sections.filter((s) => s.kind !== "contact").slice(0, 2);
+
+  const contact = template.sections.filter((s) => s.kind === "contact");
+  const middlePages = Math.max(1, template.pages.length - 2);
+  const nonContact = template.sections.filter((s) => s.kind !== "contact");
+  const homeCount = Math.min(2, Math.max(1, Math.ceil(nonContact.length / template.pages.length)));
+  const remaining = nonContact.slice(homeCount);
+  const bucket = pageIndex - 1;
+
+  if (pageIndex === template.pages.length - 1) return [...(remaining.slice(bucket, bucket + 1)), ...contact];
+  const start = Math.floor((bucket * remaining.length) / middlePages);
+  const end = Math.floor(((bucket + 1) * remaining.length) / middlePages);
+  return remaining.slice(start, Math.max(start + 1, end));
 }

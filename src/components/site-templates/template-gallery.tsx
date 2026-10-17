@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, ExternalLink, Eye, PencilRuler, Search } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Eye, PencilRuler, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -102,7 +102,10 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
               </button>
               <div className="flex flex-1 flex-col gap-2 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="leading-snug font-semibold">{t.name}</h3>
+                  <div className="flex items-start gap-2">
+                    <h3 className="leading-snug font-semibold">{t.name}</h3>
+                    {t.tier === "premium" && <span className="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">Premium</span>}
+                  </div>
                   {selected && (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
                       <Check className="size-3" aria-hidden /> Selected
@@ -140,6 +143,11 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                         <Link href={`/templates/${t.slug}${props.returnProjectId ? `?project=${props.returnProjectId}` : ""}`}>
                           <Eye /> Preview
                         </Link>
+                      </Button>
+                      <Button variant="outline" size="lg" asChild>
+                        <a href={`/api/templates/${t.slug}/download`} download>
+                          <Download /> Source
+                        </a>
                       </Button>
                       {props.canSelect && (
                         <Button size="lg" asChild>
@@ -182,6 +190,11 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                     <Button variant="outline" size="sm" asChild>
                       <a href={demoPath(previewing.slug)} target="_blank" rel="noopener noreferrer">
                         <ExternalLink /> Open customer view
+                      </a>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <a href={`/api/templates/${previewing.slug}/download`} download>
+                        <Download /> Download source
                       </a>
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => copyCustomerLink(previewing.slug)}>

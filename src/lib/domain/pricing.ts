@@ -1,6 +1,6 @@
 /**
  * Package pricing in integer paise. MIRROR of private.price_package in
- * supabase/migrations/20261021000100_packages_quotes.sql — the database result
+ * supabase/migrations/20261021000600_packages_quotes.sql — the database result
  * is the one that is stored and charged; this copy is for previews and tests.
  * tests/db/quotes.test.ts fails if the two ever disagree.
  */

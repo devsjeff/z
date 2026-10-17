@@ -39,7 +39,7 @@ export interface InvitationInputs {
   /** From Auth. `undefined` = Auth could not be read, so the status is unknown. */
   lastSignInAt: string | null | undefined;
   /** True when the login was created with a password (no emailed link to expire). */
-  passwordSet?: boolean;
+  hasOwnSignIn?: boolean;
 }
 
 export function invitationStatus(
@@ -49,7 +49,7 @@ export function invitationStatus(
   if (input.lastSignInAt === undefined) return null;
   if (input.lastSignInAt) return "accepted";
   if (!input.isActive && input.inviteRevokedAt) return "revoked";
-  if (input.passwordSet) return "pending";
+  if (input.hasOwnSignIn) return "pending";
   const sent = input.lastInvitedAt ? Date.parse(input.lastInvitedAt) : NaN;
   if (Number.isNaN(sent)) return "expired";
   return now - sent > ttlSeconds * 1000 ? "expired" : "pending";

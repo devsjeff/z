@@ -24,7 +24,7 @@ describe("invitationStatus", () => {
   });
 
   it("never expires accounts created with a password", () => {
-    expect(invitationStatus({ isActive: true, lastInvitedAt: minutesAgo(10_000), lastSignInAt: null, passwordSet: true }, { now: NOW })).toBe("pending");
+    expect(invitationStatus({ isActive: true, lastInvitedAt: minutesAgo(10_000), lastSignInAt: null, hasOwnSignIn: true }, { now: NOW })).toBe("pending");
   });
 
   it("is unknown when Supabase Auth could not be read", () => {

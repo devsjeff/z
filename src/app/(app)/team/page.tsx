@@ -83,11 +83,11 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const ttl = inviteLinkTtlSeconds(process.env.AUTH_EMAIL_LINK_TTL_SECONDS);
   const statusOf = new Map<string, InvitationStatus | null>();
   for (const p of people) {
-    const info = authInfo ? (authInfo.get(p.id) ?? { lastSignInAt: null, passwordSet: false }) : undefined;
+    const info = authInfo ? (authInfo.get(p.id) ?? { lastSignInAt: null, hasOwnSignIn: false }) : undefined;
     statusOf.set(
       p.id,
       invitationStatus(
-        { isActive: p.is_active, lastInvitedAt: p.last_invited_at, inviteRevokedAt: p.invite_revoked_at, lastSignInAt: info?.lastSignInAt, passwordSet: info?.passwordSet },
+        { isActive: p.is_active, lastInvitedAt: p.last_invited_at, inviteRevokedAt: p.invite_revoked_at, lastSignInAt: info?.lastSignInAt, hasOwnSignIn: info?.hasOwnSignIn },
         { ttlSeconds: ttl },
       ),
     );

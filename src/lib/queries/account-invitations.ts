@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export interface AuthAccountInfo {
   lastSignInAt: string | null;
   /** Created with a password (confirmed without an invitation email). */
-  passwordSet: boolean;
+  hasOwnSignIn: boolean;
 }
 
 const PER_PAGE = 1000;
@@ -35,7 +35,7 @@ export async function getAuthAccountInfo(): Promise<Map<string, AuthAccountInfo>
       for (const u of data.users) {
         info.set(u.id, {
           lastSignInAt: u.last_sign_in_at ?? null,
-          passwordSet: !u.invited_at && Boolean(u.email_confirmed_at),
+          hasOwnSignIn: !u.invited_at && Boolean(u.email_confirmed_at),
         });
       }
       if (data.users.length < PER_PAGE) break;

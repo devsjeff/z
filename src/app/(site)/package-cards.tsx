@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Clock, Info, Server, XCircle } from "lucide-react";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
+import { packageStartHref, type DisplayPackage } from "@/lib/queries/display-packages";
+
+/** The four standard packages side by side, plus the custom-project option. */
+export function PackageCards({ packages, compact = false }: { packages: DisplayPackage[]; compact?: boolean }) {
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {packages.map((p) => (
+          <article
+            key={p.slug}
+            aria-labelledby={`pkg-${p.slug}`}
+            className={cn(
+              "relative flex flex-col gap-4 rounded-3xl border p-6",
+              p.featured ? "border-primary bg-gradient-to-b from-[#2a1a4d] to-[#1c1331] shadow-2xl shadow-[#c6f432]/10" : "border-white/10 bg-[#1c1331]",
+            )}
+          >
+            {p.featured && <span className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">Most popular</span>}
+            <div className="grid gap-1">
+              <h3 id={`pkg-${p.slug}`} className="text-xl font-extrabold">
+                {p.name}
+              </h3>
+              <p className="text-sm text-white/65">{p.positioning}</p>
+            </div>
+            <div>
+              <p className="text-xs tracking-wider text-white/50 uppercase">Starting at</p>
+              <p className="text-4xl font-black text-primary tabular-nums">{formatPackagePrice(p.displayPrice)}</p>
+            </div>
+            <p className="text-xs text-white/55">
+              <strong className="text-white/75">Best for:</strong> {p.idealFor}
+            </p>
+            <ul className="grid gap-2 text-sm text-white/85">
+              {p.features.map((f) => (
+                <li key={f} className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" /> {f}
+                </li>
+              ))}
+              <li className="flex items-start gap-2 text-white/70">
+                <Clock className="mt-0.5 size-4 shrink-0 text-primary" /> About {p.deliveryDays} working days after we get your content
+              </li>
+              {p.hosting && (
+                <li className="flex items-start gap-2 text-white/70">
+                  <Server className="mt-0.5 size-4 shrink-0 text-primary" /> {TERMS_TEXT.hosting}
+                </li>
+              )}
+            </ul>
+            {!compact && p.notIncluded.length > 0 && (
+              <ul className="grid gap-1.5 border-t border-white/10 pt-3 text-xs text-white/55">
+                {p.notIncluded.map((f) => (
+                  <li key={f} className="flex items-start gap-2">
+                    <XCircle className="mt-0.5 size-3.5 shrink-0" /> Not included: {f}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button asChild className="mt-auto rounded-full" variant={p.featured ? "default" : "outline"}>
+              <Link href={packageStartHref(p)}>
+                Choose this package <ArrowRight />
+              </Link>
+            </Button>
+          </article>
+        ))}
+      </div>
+      <div className="grid items-center gap-4 rounded-3xl border border-dashed border-white/20 bg-[#140c27] p-6 sm:grid-cols-[1fr_auto]">
+        <div className="grid gap-1">
+          <h3 className="text-lg font-bold">Need more than 10 pages, a shop, bookings or logins?</h3>
+          <p className="text-sm text-white/65">
+            Tell us your requirements, reference websites, budget and deadline. We review them and send a written quote — nothing is charged until you accept it.
+          </p>
+        </div>
+        <Button asChild variant="outline" className="rounded-full border-white/25 bg-transparent">
+          <Link href="/contact?service=custom_software#form">Request a custom quote</Link>
+        </Button>
+      </div>
+      <p className="flex items-start justify-center gap-2 text-center text-xs text-white/50">
+        <Info className="mt-0.5 size-3.5 shrink-0" /> {TERMS_TEXT.price} {TERMS_TEXT.gst} {TERMS_TEXT.domain}
+      </p>
+    </div>
+  );
+}

@@ -47,4 +47,25 @@ describe("standard website packages", () => {
     await expectDbError(t.rpc(manager, "save_service_package", { p_package_id: row.id, p_package: { base_price: 1 } }), /permission|founder|not allowed/i);
     expect(founder).toBeTruthy();
   });
+
+  it("takes a Premium Custom order with a custom design, waiting for founder payment approval", async () => {
+    const order = await t.rpc<{ project_id: string; payment_id: string; payment_status: string; total: number }>("service", "create_instant_order", {
+      p_package_slug: "premium-custom",
+      p_extra_pages: 0,
+      p_addons: "{}",
+      p_expected_total: 1600000,
+      p_customer: { name: "Meera Shah", phone: "+91 98111 22334", email: "", business_name: "Meera Interiors", category: "interior_design", city: "Pune", message: "" },
+      p_template: {},
+      p_referral_code: null,
+      p_ip_hash: null,
+    });
+    expect(order).toMatchObject({ payment_status: "awaiting_approval" });
+    expect(Number(order.total)).toBe(1600000);
+    const [project] = await t.admin<{ design_mode: string; template_id: string | null; status: string }>("select design_mode, template_id, status from projects where id = $1", [order.project_id]);
+    expect(project).toMatchObject({ design_mode: "custom", template_id: null, status: "submitted" });
+    const [payment] = await t.admin<{ status: string; amount_paid: string }>("select status, amount_paid::text from payments where id = $1", [order.payment_id]);
+    // Ordering never marks anything paid.
+    expect(payment).toEqual({ status: "awaiting_approval", amount_paid: "0" });
+  });
 });
+

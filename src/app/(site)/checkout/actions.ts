@@ -13,6 +13,7 @@ import { quoteLinkPath, QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
 import { buildTemplateSnapshot, getTemplate, isTemplateAllowedFor } from "@/lib/site-templates/catalog";
 import { enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
 import { createLinkForPayment } from "@/lib/payments/service";
+import { CUSTOM_DESIGN_ID, CUSTOM_DESIGN_PACKAGES } from "@/lib/domain/website-packages";
 
 const selectionSchema = z.object({
   slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/),
@@ -72,9 +73,14 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
     return { ok: false, error: "Online checkout is not available right now. Please ask us for a quote." };
   }
 
-  const template = getTemplate(v.templateId);
-  if (!template) return { ok: false, error: "Please check the highlighted fields.", fieldErrors: { templateId: "Choose a design from the list." } };
-  if (!isTemplateAllowedFor(template, v.category)) {
+  // "custom" = a design made only for this customer; offered only with the custom package.
+  const custom = v.templateId === CUSTOM_DESIGN_ID;
+  if (custom && !CUSTOM_DESIGN_PACKAGES.includes(v.slug)) {
+    return { ok: false, error: "Please check the highlighted fields.", fieldErrors: { templateId: "Choose one of our designs for this package." } };
+  }
+  const template = custom ? null : getTemplate(v.templateId);
+  if (!custom && !template) return { ok: false, error: "Please check the highlighted fields.", fieldErrors: { templateId: "Choose a design from the list." } };
+  if (template && !isTemplateAllowedFor(template, v.category)) {
     return {
       ok: false,
       error: "Please check the highlighted fields.",
@@ -97,12 +103,12 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
       phone: parsePhone(v.phone)?.display ?? v.phone,
       email: v.email,
       business_name: v.businessName,
-      category: v.category || template.category,
+      category: v.category || template?.category || "other",
       city: v.city,
       message: v.message,
     },
     // The snapshot is built on the server from the curated catalog.
-    p_template: { template_id: template.id, template_version: template.version, template_snapshot: buildTemplateSnapshot(template) },
+    p_template: template ? { template_id: template.id, template_version: template.version, template_snapshot: buildTemplateSnapshot(template) } : {},
     p_referral_code: REFERRAL_CODE_PATTERN.test(ref) ? ref : null,
     p_ip_hash: ipHash,
   });

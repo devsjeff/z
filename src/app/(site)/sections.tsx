@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { ScaledPreview } from "@/components/site-templates/scaled-preview";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
-import { ABOUT_IMAGES, FACTS, FACTS_NOTE, FAQS, PACKAGES, PROCESS, SERVICES, siteContact, SUPPORT_OPTIONS, TEAM, TECH, WHY_US } from "./content";
+import { ABOUT_IMAGES, FACTS, FACTS_NOTE, FAQS, PROCESS, SERVICES, siteContact, SUPPORT_OPTIONS, TEAM, TECH, WHY_US } from "./content";
 import { QuoteForm } from "./quote-form";
+import { PackageCards } from "./package-cards";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 import { categoryIcon } from "./site-data";
 import { Eyebrow, Hl, LaptopMockup, PortalMockup, Section, SectionHeading } from "./ui";
 
@@ -359,45 +361,26 @@ export function PortalSection() {
   );
 }
 
-export function PackagesSection() {
+export async function PackagesSection() {
+  const packages = await getDisplayPackages();
   return (
-    <Section id="packages">
+    <Section id="pricing">
       <SectionHeading
-        eyebrow="Packages"
+        eyebrow="Pricing"
         title={
           <>
-            A plan for every <Hl>stage of growth</Hl>
+            Four simple packages. <Hl>Clear prices.</Hl>
           </>
         }
-        text="Every business is different, so every quote is tailored. Pick a starting point and we'll send you a clear price in rupees."
+        text="Choose a package, pick a design and send your details — no sales call needed. You see your exact total before you confirm."
       />
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {PACKAGES.map((p) => (
-          <article
-            key={p.name}
-            className={cn(
-              "relative grid content-start gap-4 rounded-3xl border p-6",
-              p.featured ? "border-primary bg-gradient-to-b from-[#2a1a4d] to-[#1c1331] shadow-2xl shadow-[#c6f432]/10" : "border-white/10 bg-[#1c1331]",
-            )}
-          >
-            {p.featured && <span className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">Most popular</span>}
-            <div>
-              <h3 className="text-2xl font-extrabold">{p.name}</h3>
-              <p className="text-sm text-white/60">{p.for}</p>
-            </div>
-            <p className="text-lg font-bold text-primary">Custom quote</p>
-            <ul className="grid gap-2 text-sm text-white/80">
-              {p.features.map((f) => (
-                <li key={f} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" /> {f}
-                </li>
-              ))}
-            </ul>
-            <Button asChild className="mt-auto rounded-full" variant={p.featured ? "default" : "outline"}>
-              <Link href={`/contact?service=${p.service}`}>Get my price</Link>
-            </Button>
-          </article>
-        ))}
+      <PackageCards packages={packages} compact />
+      <div className="flex justify-center">
+        <Button asChild size="lg" variant="outline" className={cn(outlineBtn, "h-12 px-7")}>
+          <Link href="/pricing">
+            Compare packages in detail <ArrowRight />
+          </Link>
+        </Button>
       </div>
     </Section>
   );

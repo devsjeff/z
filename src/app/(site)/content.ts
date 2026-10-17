@@ -219,38 +219,6 @@ export const TECH = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* Packages (no fixed prices — every quote is tailored)                */
-/* ------------------------------------------------------------------ */
-
-export const PACKAGES = [
-  {
-    name: "Starter",
-    for: "New and small local businesses",
-    features: ["Up to 5 pages", "Mobile-friendly design", "WhatsApp & call buttons", "Google Maps location", "Enquiry form"],
-    service: "website" as LeadService,
-  },
-  {
-    name: "Business",
-    for: "Growing businesses that want more enquiries",
-    features: ["Up to 12 pages", "Ready or custom design", "English + Hindi content", "Basic SEO & Google Business", "Gallery, reviews & FAQ", "3 months support"],
-    service: "website" as LeadService,
-    featured: true,
-  },
-  {
-    name: "E-commerce",
-    for: "Shops ready to sell online",
-    features: ["Product catalogue", "Cart & checkout", "UPI / card payments", "Order dashboard", "Coupons & offers", "6 months support"],
-    service: "ecommerce" as LeadService,
-  },
-  {
-    name: "Custom",
-    for: "Apps, portals and business software",
-    features: ["Requirement workshop", "Custom features", "Logins & roles", "Dashboards & reports", "Integrations", "Dedicated project manager"],
-    service: "custom_software" as LeadService,
-  },
-];
-
-/* ------------------------------------------------------------------ */
 /* Team (placeholder photos — replace in /public/images/team)          */
 /* ------------------------------------------------------------------ */
 
@@ -289,7 +257,7 @@ export const SUPPORT_OPTIONS = [
 
 export const FAQS = [
   { q: "How long does a website take?", a: "Most business websites go live in 2–4 weeks after we receive your content. Online stores and custom software depend on the features you need — we share a clear timeline before starting." },
-  { q: "How much does a website cost?", a: "It depends on the number of pages and features. Fill the free quote form and we will call you with a clear price in rupees — no hidden charges." },
+  { q: "How much does a website cost?", a: "Our packages start at ₹4,000 (Basic HTML Website), ₹5,000 (with hosting), ₹9,000 (Next.js SEO Website) and ₹16,000 (Premium Custom, up to 10 pages). You see your exact total before you confirm. Bigger projects like online shops get a written quote." },
   { q: "Do I need to create an account to ask for a quote?", a: "No. Just share your name and phone number in the quote form. We create your client portal login when your project starts." },
   { q: "Can I see my website before it goes live?", a: "Yes. You get a private preview link and a client portal where you can follow progress, comment and raise changes." },
   { q: "Can I choose one of your designs?", a: "Yes — browse 42+ ready designs, open any live demo and tap “I like this design”. We customise it with your name, photos and content." },

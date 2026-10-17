@@ -3,10 +3,10 @@
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { submitPublicLead } from "@/lib/queries/submit-lead";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
 import { parsePhone } from "@/lib/domain/contact";
-import { enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
+import { composeEnquiryMessage, enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
 import { LEAD_SERVICES, REFERRAL_CODE_PATTERN, REFERRAL_COOKIE } from "@/lib/domain/leads";
 import { getTemplate } from "@/lib/site-templates/catalog";
 
@@ -22,7 +22,12 @@ const schema = z.object({
   service: z.enum(LEAD_SERVICES, { error: "Choose the service you need." }),
   templateId: z.string().trim().max(80),
   packageSlug: z.string().max(60),
+  // Custom projects: extra requirement details (all optional).
+  referenceSites: z.string().trim().max(600, "Keep reference links under 600 characters."),
+  budget: z.string().trim().max(60),
+  deadline: z.string().trim().max(60),
 });
+
 
 /**
  * Public "Get a free quote" form. No login. Protected by a honeypot field, a
@@ -48,6 +53,9 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
     message: formData.get("message") ?? "",
     consent: formData.get("consent") ?? "",
     packageSlug: formData.get("packageSlug") ?? "",
+    referenceSites: formData.get("referenceSites") ?? "",
+    budget: formData.get("budget") ?? "",
+    deadline: formData.get("deadline") ?? "",
   });
   if (!parsed.success) {
     return { error: "Please check the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error) };
@@ -61,7 +69,7 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   const ipHash = ip ? createHash("sha256").update(`zep-enquiry:${new Date().toISOString().slice(0, 10)}:${ip}`).digest("hex") : null;
 
-  const { data, error } = await createAdminClient().rpc("submit_public_lead", {
+  const { data, error } = await submitPublicLead({
     p_name: v.name,
     p_phone: parsePhone(v.phone)?.display ?? v.phone,
     p_email: v.email,
@@ -70,7 +78,7 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
     p_city: v.city,
     p_service: v.service,
     p_template_id: getTemplate(v.templateId) ? v.templateId : "",
-    p_message: v.message,
+    p_message: composeEnquiryMessage(v),
     p_referral_code: REFERRAL_CODE_PATTERN.test(ref) ? ref : null,
     p_ip_hash: ipHash,
     // Unknown or inactive packages are ignored by the database.

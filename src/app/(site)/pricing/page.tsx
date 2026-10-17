@@ -1,22 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
-import { ArrowRight, CheckCircle2, Clock, FileText, ShieldCheck } from "lucide-react";
+import { Check, Minus, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/lib/domain/money";
-import { formatGstRate } from "@/lib/domain/pricing";
-import { getPublicPackages } from "@/lib/queries/public-packages";
-import { Hl, PageHero } from "../ui";
+import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
+import { getDisplayPackages, packageStartHref } from "@/lib/queries/display-packages";
+import { OrderSteps } from "../order-steps";
+import { PackageCards } from "../package-cards";
+import { Hl, PageHero, Section, SectionHeading } from "../ui";
 
 export const metadata: Metadata = {
   title: "Website packages & pricing",
-  description: "Clear website packages in rupees with GST shown upfront. Buy a ready package online or ask ZEP Tech Solution for a custom quote.",
+  description:
+    "Website packages from ₹4,000: Basic HTML ₹4,000, Website with Hosting ₹5,000, Next.js SEO ₹9,000 and Premium Custom ₹16,000. Order online — no sales call needed.",
+  alternates: { canonical: "/pricing" },
 };
 
+// Prices come from the database (what checkout charges); refresh every 5 minutes.
+export const revalidate = 300;
+
+type Row = { label: string; values: (boolean | string)[] };
+
 export default async function PricingPage() {
-  // Prices change in Settings → Packages: always render per request, never at build time.
-  await connection();
-  const packages = await getPublicPackages();
+  const packages = await getDisplayPackages();
+  const has = (slug: string) => packages.findIndex((p) => p.slug === slug);
+  const yes = (...slugs: string[]) => packages.map((p) => slugs.includes(p.slug));
+  const rows: Row[] = [
+    { label: "Starting price", values: packages.map((p) => formatPackagePrice(p.displayPrice)) },
+    { label: "Pages included", values: packages.map((p) => `Up to ${p.includedPages}`) },
+    { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
+    { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
+    { label: "Hosting set up by ZEP", values: packages.map((p) => (p.hosting ? "Included*" : false)) },
+    { label: "Built with Next.js", values: yes("nextjs-seo", "premium-custom") },
+    { label: "SEO setup (titles, sitemap, robots)", values: packages.map((p, i) => (i === has("nextjs-seo") || i === has("premium-custom") ? true : "Basic titles")) },
+    { label: "Design", values: packages.map((p) => (p.slug === "premium-custom" ? "Made only for you" : "Ready design, your content")) },
+    { label: "Typical delivery", values: packages.map((p) => `~${p.deliveryDays} working days`) },
+  ];
 
   return (
     <>
@@ -24,88 +42,96 @@ export default async function PricingPage() {
         eyebrow="Packages & pricing"
         title={
           <>
-            Simple, <Hl>honest pricing</Hl>
+            Websites from <Hl>₹4,000</Hl>
           </>
         }
-        text="Pick a ready package and pay securely online, or ask for a quote tailored to your business. Prices are in rupees and GST is always shown."
-      />
-      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16">
-        {!packages || packages.length === 0 ? (
-          <div className="grid justify-items-center gap-4 rounded-3xl border border-white/10 bg-[#1c1331] p-10 text-center">
-            <FileText className="size-10 text-primary" />
-            <h2 className="text-2xl font-bold">Packages are being updated</h2>
-            <p className="max-w-md text-white/65">Tell us what you need and we will send you a clear quote — usually within one working day.</p>
-            <Button asChild size="lg" className="rounded-full">
-              <Link href="/contact#form">
-                Get a free quote <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {packages.map((p) => (
-              <article key={p.slug} className="flex flex-col gap-5 rounded-3xl border border-white/10 bg-[#1c1331] p-7" aria-labelledby={`pkg-${p.slug}`}>
-                <div className="grid gap-2">
-                  <h2 id={`pkg-${p.slug}`} className="text-2xl font-bold">
+        text="Four clear packages. Choose one, pick a design and send your details — you see your exact total before you confirm, and you pay only after we approve your order."
+      >
+        <div className="pt-4">
+          <OrderSteps current={1} />
+        </div>
+      </PageHero>
+
+      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-14" id="packages">
+        <PackageCards packages={packages} />
+      </section>
+
+      <Section tone="deep">
+        <SectionHeading eyebrow="Compare" title="Which package is right for me?" text="Not sure? The Next.js SEO Website suits most growing businesses. Ask us anytime." />
+        <div className="overflow-x-auto rounded-3xl border border-white/10 bg-[#1c1331]">
+          <table className="w-full min-w-[640px] text-sm">
+            <caption className="sr-only">Package comparison</caption>
+            <thead>
+              <tr className="border-b border-white/10 text-left">
+                <th scope="col" className="p-4 font-semibold text-white/60">
+                  Feature
+                </th>
+                {packages.map((p) => (
+                  <th key={p.slug} scope="col" className="p-4 font-bold">
                     {p.name}
-                  </h2>
-                  {p.description && <p className="text-sm text-white/65">{p.description}</p>}
-                </div>
-                <div>
-                  <p className="text-xs tracking-wider text-white/50 uppercase">{p.mode === "instant" ? "Price" : "Starting from"}</p>
-                  <p className="text-3xl font-extrabold text-primary tabular-nums">{formatMoney(p.starting_total, p.currency)}</p>
-                  <p className="text-xs text-white/50">
-                    {p.gst_mode === "exclusive" && `Includes ${formatGstRate(p.gst_rate_bp)} GST on ${formatMoney(p.base_price, p.currency)}`}
-                    {p.gst_mode === "inclusive" && `Includes ${formatGstRate(p.gst_rate_bp)} GST`}
-                    {p.gst_mode === "none" && "No GST applies"}
-                  </p>
-                </div>
-                <ul className="grid gap-2 text-sm text-white/80">
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 className="size-4 shrink-0 text-primary" /> {p.included_pages} pages included
-                  </li>
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2.5">
-                      <CheckCircle2 className="size-4 shrink-0 text-primary" /> {f}
-                    </li>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className="border-b border-white/5 last:border-0">
+                  <th scope="row" className="p-4 text-left font-medium text-white/75">
+                    {r.label}
+                  </th>
+                  {r.values.map((v, i) => (
+                    <td key={packages[i].slug} className="p-4">
+                      {v === true ? (
+                        <Check className="size-5 text-primary" aria-label="Included" />
+                      ) : v === false ? (
+                        <Minus className="size-5 text-white/30" aria-label="Not included" />
+                      ) : (
+                        <span className={r.label === "Starting price" ? "text-lg font-black text-primary" : "text-white/80"}>{v}</span>
+                      )}
+                    </td>
                   ))}
-                  <li className="flex items-center gap-2.5">
-                    <Clock className="size-4 shrink-0 text-primary" /> Ready in about {p.delivery_days} days
-                  </li>
-                </ul>
-                {(p.addons.length > 0 || p.max_extra_pages > 0) && (
-                  <p className="text-xs text-white/50">
-                    Optional:{" "}
-                    {[
-                      ...(p.max_extra_pages > 0 ? [`extra pages ${formatMoney(p.extra_page_price, p.currency)} each`] : []),
-                      ...p.addons.map((a) => `${a.name} ${formatMoney(a.price, p.currency)}`),
-                    ].join(" · ")}
-                  </p>
-                )}
-                <div className="mt-auto">
-                  {p.mode === "instant" ? (
-                    <Button asChild size="lg" className="w-full rounded-full">
-                      <Link href={`/checkout/${p.slug}`}>
-                        Buy now <ArrowRight />
-                      </Link>
+                </tr>
+              ))}
+              <tr>
+                <td className="p-4" />
+                {packages.map((p) => (
+                  <td key={p.slug} className="p-4">
+                    <Button asChild size="sm" className="rounded-full" variant={p.featured ? "default" : "outline"}>
+                      <Link href={packageStartHref(p)}>Choose</Link>
                     </Button>
-                  ) : (
-                    <Button asChild size="lg" variant="outline" className="w-full rounded-full border-white/20 bg-transparent">
-                      <Link href={`/contact?package=${p.slug}#form`}>
-                        Get a quote <ArrowRight />
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-white/50">*{TERMS_TEXT.hosting}</p>
+      </Section>
+
+      <Section>
+        <SectionHeading eyebrow="Good to know" title="What's included, what's extra" />
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {[
+            ["How do I pay?", "After you confirm your order we approve it and send a secure payment link (UPI, cards, net banking). Nothing is charged before that."],
+            ["Taxes", TERMS_TEXT.gst],
+            ["Hosting", TERMS_TEXT.hosting],
+            ["Domain name", TERMS_TEXT.domain],
+            ["Delivery time", TERMS_TEXT.delivery],
+            ["Changes", TERMS_TEXT.revisions],
+            ["Support after launch", TERMS_TEXT.support],
+            ["Google ranking", "We set up SEO correctly, but no one can guarantee a particular Google position."],
+          ].map(([q, a]) => (
+            <div key={q} className="rounded-2xl border border-white/10 bg-[#1c1331] p-5">
+              <dt className="font-semibold">{q}</dt>
+              <dd className="mt-1 text-sm text-white/65">{a}</dd>
+            </div>
+          ))}
+        </dl>
         <p className="flex items-start justify-center gap-2 text-center text-sm text-white/55">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
           You only ever pay ZEP through our secure payment page. We never ask you to pay to a personal UPI ID or bank account.
         </p>
-      </section>
+      </Section>
     </>
   );
 }

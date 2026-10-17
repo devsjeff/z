@@ -10,6 +10,10 @@ import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-template
 import type { PriceBreakdown } from "@/lib/domain/pricing";
 import type { PublicPackage } from "@/lib/domain/quotes";
 import { PriceSummary } from "../price-summary";
+import { ScaledPreview } from "@/components/site-templates/scaled-preview";
+import { getTemplate } from "@/lib/site-templates/catalog";
+import { personaliseTemplate } from "@/lib/site-templates/personalize";
+import { CUSTOM_DESIGN_ID } from "@/lib/domain/website-packages";
 import { placeOrderAction, previewCheckoutAction } from "./actions";
 
 const field =
@@ -34,7 +38,7 @@ export interface DesignOption {
   category: string;
 }
 
-export function CheckoutForm({ pkg, designs, presetDesign }: { pkg: PublicPackage; designs: DesignOption[]; presetDesign: string }) {
+export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }: { pkg: PublicPackage; designs: DesignOption[]; presetDesign: string; allowCustom?: boolean }) {
   const router = useRouter();
   const [startedAt] = useState(() => Date.now());
   const [pending, start] = useTransition();
@@ -42,7 +46,7 @@ export function CheckoutForm({ pkg, designs, presetDesign }: { pkg: PublicPackag
   const [addons, setAddons] = useState<string[]>([]);
   const preset = designs.find((d) => d.id === presetDesign);
   const [category, setCategory] = useState(preset?.category ?? "");
-  const [templateId, setTemplateId] = useState(preset?.id ?? "");
+  const [templateId, setTemplateId] = useState(preset?.id ?? (allowCustom && presetDesign === CUSTOM_DESIGN_ID ? CUSTOM_DESIGN_ID : ""));
   const [form, setForm] = useState({ name: "", phone: "", email: "", businessName: "", city: "", message: "", website: "" });
   const [consent, setConsent] = useState(false);
   const [price, setPrice] = useState<PriceBreakdown | null>(null);
@@ -52,6 +56,9 @@ export function CheckoutForm({ pkg, designs, presetDesign }: { pkg: PublicPackag
   const shownDesigns = designs.filter((d) => !category || category === "other" || d.category === category);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
   const editing = price === null;
+  // Live preview of the chosen design with the customer's own details.
+  const chosen = templateId && templateId !== CUSTOM_DESIGN_ID ? getTemplate(templateId) : undefined;
+  const preview = chosen ? personaliseTemplate(chosen, { businessName: form.businessName || form.name, city: form.city, about: form.message }) : null;
 
   function review(event: React.FormEvent) {
     event.preventDefault();
@@ -159,6 +166,7 @@ export function CheckoutForm({ pkg, designs, presetDesign }: { pkg: PublicPackag
           <Field label="Website design" error={fieldErrors.templateId}>
             <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={cn(field, "appearance-none")} required>
               <option value="">Choose a design</option>
+              {allowCustom && <option value={CUSTOM_DESIGN_ID}>Custom design — made only for my brand</option>}
               {shownDesigns.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -167,10 +175,35 @@ export function CheckoutForm({ pkg, designs, presetDesign }: { pkg: PublicPackag
             </select>
           </Field>
         </div>
-        <a href={`/designs${category && category !== "other" ? `?category=${category}` : ""}`} target="_blank" className="w-fit text-sm text-primary hover:underline">
-          Browse all designs with live previews ↗
+        <a
+          href={`/designs?package=${pkg.slug}${category && category !== "other" ? `&category=${category}` : ""}`}
+          className="w-fit text-sm text-primary hover:underline"
+        >
+          ← Browse designs with live previews
         </a>
       </fieldset>
+
+      {preview ? (
+        <section aria-labelledby="preview-heading" className="grid gap-3 rounded-2xl border border-white/10 bg-[#120a22] p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="preview-heading" className="text-sm font-bold">
+              Your website preview
+            </h2>
+            <span className="text-xs text-white/50">Updates as you type your details below</span>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-white/10">
+            <ScaledPreview template={preview.template} />
+          </div>
+          <p className="text-xs text-white/55">
+            This is a guide, not your finished website. Our developer builds the real site with your content. Sample parts that will be replaced:{" "}
+            {preview.replacedSamples.join(" · ")}.
+          </p>
+        </section>
+      ) : templateId === CUSTOM_DESIGN_ID ? (
+        <p className="rounded-2xl border border-white/10 bg-[#120a22] p-4 text-sm text-white/65">
+          Custom design: after you order, our designer contacts you for your brand colours, reference websites and content, then shares design previews for approval.
+        </p>
+      ) : null}
 
       <fieldset disabled={!editing || pending} className="grid gap-5">
         <legend className="mb-2 text-lg font-bold">2. Your details</legend>

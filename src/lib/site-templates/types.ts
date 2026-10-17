@@ -111,6 +111,15 @@ export interface SiteTemplate {
   heroArt: ArtIcon;
   sections: SectionConfig[];
   demo: DemoContent;
+  /**
+   * Design tier (simple / standard / premium). Older designs are mapped in
+   * site-templates/tiers.ts; new designs set it here.
+   */
+  tier?: "basic" | "standard" | "premium";
+  /** Extra style tags (more are derived from `style`). */
+  styleTags?: ("minimal" | "modern" | "editorial" | "luxury" | "bold" | "playful" | "corporate" | "warm")[];
+  /** YYYY-MM-DD the design was added; used for "latest designs". */
+  addedOn?: string;
 }
 
 /** What is stored on a project, so later catalog edits never change old requirements. */

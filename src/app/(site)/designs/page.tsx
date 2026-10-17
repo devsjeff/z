@@ -1,21 +1,31 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { Eye, Search } from "lucide-react";
+import { ArrowRight, Eye, Search, X } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { ScaledPreview } from "@/components/site-templates/scaled-preview";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, isCategory } from "@/lib/domain/page-templates";
+import { DESIGN_TIER_LABELS, DESIGN_TIERS, formatPackagePrice, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
 import { searchTemplates, SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
+import { latestTemplates, STYLE_LABELS, STYLE_TAGS, templateStyles, templateTier, type StyleTag } from "@/lib/site-templates/tiers";
+import type { SiteTemplate } from "@/lib/site-templates/types";
+import { OrderSteps } from "../order-steps";
 import { categoryIcon } from "../site-data";
 
 export const metadata: Metadata = {
-  title: "Website designs — ZEP Tech Solution",
-  description: "Browse ready website designs for gyms, restaurants, clinics, salons, hotels, shops and more. Open a live demo and ask for a free quote.",
+  title: "Website designs",
+  description: "Browse ready website designs for gyms, restaurants, clinics, salons, hotels, shops, real estate and more. Open a live demo and order online.",
+  alternates: { canonical: "/designs" },
 };
 
 function one(v: string | string[] | undefined) {
   return (Array.isArray(v) ? v[0] : v)?.slice(0, 80) ?? "";
+}
+
+/** Cheapest package whose recommended tiers include this design's tier. */
+function packageFor(t: SiteTemplate) {
+  return WEBSITE_PACKAGES.find((p) => p.designTiers.includes(templateTier(t))) ?? WEBSITE_PACKAGES[0];
 }
 
 export default async function DesignsPage({ searchParams }: PageProps<"/designs">) {
@@ -23,39 +33,72 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
   const q = one(sp.q).trim();
   const rawCategory = one(sp.category);
   const category = rawCategory && isCategory(rawCategory) && rawCategory !== "other" ? rawCategory : "";
-  const results = searchTemplates(q, category);
+  const pkg = getWebsitePackage(one(sp.package));
+  const rawTier = one(sp.tier);
+  const tierFilter = (DESIGN_TIERS as readonly string[]).includes(rawTier) ? (rawTier as DesignTier) : "";
+  const rawStyle = one(sp.style);
+  const styleFilter = (STYLE_TAGS as readonly string[]).includes(rawStyle) ? (rawStyle as StyleTag) : "";
+  const sort = one(sp.sort) === "newest" ? "newest" : "recommended";
+  const showAll = one(sp.all) === "1";
+
+  let results = searchTemplates(q, category);
+  // With a package chosen, show designs that suit it unless the customer asks for all.
+  if (pkg && !showAll && !tierFilter) results = results.filter((t) => pkg.designTiers.includes(templateTier(t)));
+  if (tierFilter) results = results.filter((t) => templateTier(t) === tierFilter);
+  if (styleFilter) results = results.filter((t) => templateStyles(t).includes(styleFilter));
+  if (sort === "newest") results = latestTemplates(results, results.length);
+
+  const params = { q, category, package: pkg?.slug ?? "", tier: tierFilter, style: styleFilter, sort: sort === "newest" ? "newest" : "", all: showAll ? "1" : "" };
+  const href = (over: Partial<typeof params>) => {
+    const p = new URLSearchParams(Object.entries({ ...params, ...over }).filter(([, v]) => v));
+    const s = p.toString();
+    return s ? `/designs?${s}` : "/designs";
+  };
   const chip = (active: boolean) =>
     cn(
       "flex items-center gap-2 rounded-full border px-4 py-2 text-sm whitespace-nowrap transition",
       active ? "border-primary bg-primary text-primary-foreground" : "border-white/12 bg-white/5 text-white/80 hover:border-white/30 hover:text-white",
     );
-  const href = (c: string) => {
-    const p = new URLSearchParams();
-    if (c) p.set("category", c);
-    if (q) p.set("q", q);
-    const s = p.toString();
-    return s ? `/designs?${s}` : "/designs";
-  };
+  const smallChip = (active: boolean) =>
+    cn(
+      "rounded-full border px-3 py-1.5 text-xs whitespace-nowrap transition",
+      active ? "border-[#8b5cf6] bg-[#8b5cf6]/25 text-white" : "border-white/12 text-white/70 hover:text-white",
+    );
+  const premium = getWebsitePackage("premium-custom");
+  const orderHrefFor = (t: SiteTemplate) => `/checkout/${(pkg ?? packageFor(t)).slug}?design=${t.id}`;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14">
+      {pkg && <OrderSteps current={2} packageSlug={pkg.slug} />}
       <div className="grid gap-3 text-center">
-        <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">Website designs</p>
-        <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">Find a design you love</h1>
+        <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">{pkg ? "Step 2 · Choose a design" : "Website designs"}</p>
+        <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
         <p className="mx-auto max-w-2xl text-white/65">
-          {SITE_TEMPLATES.length} designs for {TEMPLATE_CATEGORIES.length} industries. Every demo uses fictional sample content — your site will carry your own
-          name, photos and details.
+          {SITE_TEMPLATES.length} sample designs for {TEMPLATE_CATEGORIES.length} types of business. Every demo uses fictional content — your website will show
+          your own name, photos and details.
         </p>
+        {pkg && (
+          <p className="mx-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm">
+            Package: <strong>{pkg.name}</strong> · {formatPackagePrice(pkg.price)}
+            <Link href="/pricing" className="text-primary underline">
+              change
+            </Link>
+          </p>
+        )}
       </div>
 
       <Form action="/designs" className="relative mx-auto w-full max-w-xl" role="search">
-        {category && <input type="hidden" name="category" value={category} />}
+        {Object.entries(params)
+          .filter(([k, v]) => k !== "q" && v)
+          .map(([k, v]) => (
+            <input key={k} type="hidden" name={k} value={v} />
+          ))}
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/40" aria-hidden />
         <input
           type="search"
           name="q"
           defaultValue={q}
-          placeholder="Search: luxury, booking, menu, Hindi…"
+          placeholder="Search: luxury, menu, booking, dark…"
           aria-label="Search designs"
           className="h-13 w-full rounded-full border border-white/12 bg-[#1c1331] pr-28 pl-12 text-base text-white placeholder:text-white/35 outline-none focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30"
         />
@@ -67,15 +110,15 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
       <nav aria-label="Categories" className="-mx-4 overflow-x-auto px-4 pb-1">
         <ul className="flex w-max gap-2 lg:w-auto lg:flex-wrap lg:justify-center">
           <li>
-            <Link href={href("")} className={chip(!category)} aria-current={!category ? "page" : undefined}>
-              All designs
+            <Link href={href({ category: "" })} className={chip(!category)} aria-current={!category ? "page" : undefined}>
+              All businesses
             </Link>
           </li>
           {TEMPLATE_CATEGORIES.map((c) => {
             const Icon = categoryIcon(c);
             return (
               <li key={c}>
-                <Link href={href(c)} className={chip(category === c)} aria-current={category === c ? "page" : undefined}>
+                <Link href={href({ category: c })} className={chip(category === c)} aria-current={category === c ? "page" : undefined}>
                   <Icon className="size-4" /> {CATEGORY_LABELS[c]}
                 </Link>
               </li>
@@ -84,73 +127,150 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         </ul>
       </nav>
 
+      <div className="grid gap-3 rounded-2xl border border-white/10 bg-[#140c27] p-4 sm:grid-cols-[auto_1fr] sm:items-center">
+        <span className="text-xs font-semibold tracking-wider text-white/50 uppercase">Level</span>
+        <div className="flex flex-wrap gap-2">
+          <Link href={href({ tier: "" })} className={smallChip(!tierFilter)}>
+            {pkg && !showAll ? "Suits my package" : "Any level"}
+          </Link>
+          {DESIGN_TIERS.map((t) => (
+            <Link key={t} href={href({ tier: t })} className={smallChip(tierFilter === t)}>
+              {DESIGN_TIER_LABELS[t]}
+            </Link>
+          ))}
+        </div>
+        <span className="text-xs font-semibold tracking-wider text-white/50 uppercase">Style</span>
+        <div className="flex flex-wrap gap-2">
+          <Link href={href({ style: "" })} className={smallChip(!styleFilter)}>
+            Any style
+          </Link>
+          {STYLE_TAGS.map((s) => (
+            <Link key={s} href={href({ style: s })} className={smallChip(styleFilter === s)}>
+              {STYLE_LABELS[s]}
+            </Link>
+          ))}
+        </div>
+        <span className="text-xs font-semibold tracking-wider text-white/50 uppercase">Sort</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={href({ sort: "" })} className={smallChip(sort === "recommended")}>
+            Recommended
+          </Link>
+          <Link href={href({ sort: "newest" })} className={smallChip(sort === "newest")}>
+            Newest
+          </Link>
+          {(q || category || tierFilter || styleFilter) && (
+            <Link href={href({ q: "", category: "", tier: "", style: "" })} className="ml-auto inline-flex items-center gap-1 text-xs text-white/60 hover:text-white">
+              <X className="size-3.5" /> Clear filters
+            </Link>
+          )}
+        </div>
+      </div>
+
       {category && (
         <p className="text-center text-sm text-white/55" lang="hi">
           {CATEGORY_LABELS_HI[category]}
         </p>
       )}
 
+      <p className="text-sm text-white/55" aria-live="polite">
+        Showing {results.length} design{results.length === 1 ? "" : "s"}
+        {pkg && !showAll && !tierFilter && (
+          <>
+            {" "}
+            that suit {pkg.name} ·{" "}
+            <Link href={href({ all: "1" })} className="text-primary underline">
+              show all designs
+            </Link>
+          </>
+        )}
+      </p>
+
       {results.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-3xl border border-white/10 bg-[#1c1331] p-12 text-center">
-          <p className="text-lg font-semibold">No designs match “{q}”.</p>
-          <p className="text-white/60">Try another word, or ask us for a fully custom design.</p>
+          <p className="text-lg font-semibold">No designs match these filters.</p>
+          <p className="text-white/60">Try another word or filter — or ask us for a design made only for you.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
-              <Link href={href(category)}>Clear search</Link>
+              <Link href={href({ q: "", tier: "", style: "" })}>Clear filters</Link>
             </Button>
             <Button asChild className="rounded-full">
-              <Link href="/?service=website#quote">Ask for a custom design</Link>
+              <Link href="/checkout/premium-custom?design=custom">Get a custom design</Link>
             </Button>
           </div>
         </div>
       ) : (
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((t) => (
-            <li key={t.id} className="min-w-0">
-              <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#1c1331] transition hover:border-[#8b5cf6]/60 hover:shadow-2xl hover:shadow-[#7c3aed]/20">
-                {/* Not a link: the preview contains the sample site's own anchors (nested <a> is invalid). */}
-                <div className="overflow-hidden">
-                  <div className="transition duration-500 group-hover:scale-[1.03]">
-                    <ScaledPreview template={t} />
+          {results.map((t, i) => {
+            const tier = templateTier(t);
+            return (
+              <li key={t.id} className="min-w-0">
+                <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#1c1331] transition hover:border-[#8b5cf6]/60 hover:shadow-2xl hover:shadow-[#7c3aed]/20">
+                  {/* Not a link: the preview contains the sample site's own anchors (nested <a> is invalid). */}
+                  <div className="relative overflow-hidden">
+                    <div className="transition duration-500 group-hover:scale-[1.03]">
+                      <ScaledPreview template={t} lazy={i > 5} />
+                    </div>
+                    <span
+                      className={cn(
+                        "absolute top-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow",
+                        tier === "premium" ? "bg-[#c6f432] text-[#150b26]" : tier === "standard" ? "bg-[#8b5cf6] text-white" : "bg-white text-[#150b26]",
+                      )}
+                    >
+                      {DESIGN_TIER_LABELS[tier]}
+                    </span>
                   </div>
-                </div>
-                <div className="flex flex-1 flex-col gap-3 p-5">
-                  <div>
-                    <p className="text-xs font-semibold text-primary">{CATEGORY_LABELS[t.category]}</p>
-                    <h2 className="text-lg font-bold">{t.name}</h2>
-                    <p className="text-sm text-white/60">{t.style}</p>
+                  <div className="flex flex-1 flex-col gap-3 p-5">
+                    <div>
+                      <p className="text-xs font-semibold text-primary">{CATEGORY_LABELS[t.category]}</p>
+                      <h2 className="text-lg font-bold">{t.name}</h2>
+                      <p className="text-sm text-white/60">{t.style}</p>
+                    </div>
+                    <p className="text-xs text-white/55">
+                      <strong className="text-white/70">Pages:</strong> {t.pages.join(" · ")}
+                    </p>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {templateStyles(t).map((s) => (
+                        <li key={s} className="rounded-full bg-white/8 px-2.5 py-1 text-xs text-white/70">
+                          {STYLE_LABELS[s]}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                      <Button asChild size="sm" variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
+                        <Link href={`/demo/${t.slug}`} target="_blank">
+                          <Eye /> Live demo
+                        </Link>
+                      </Button>
+                      <Button asChild size="sm" className="rounded-full">
+                        <Link href={orderHrefFor(t)}>
+                          Use this design <ArrowRight />
+                        </Link>
+                      </Button>
+                    </div>
+                    {!pkg && (
+                      <p className="text-[11px] text-white/45">
+                        From {formatPackagePrice(packageFor(t).price)} with {packageFor(t).name} — you can change the package next.
+                      </p>
+                    )}
                   </div>
-                  <p className="line-clamp-2 text-sm text-white/70">{t.description}</p>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {t.features.slice(0, 3).map((f) => (
-                      <li key={f} className="rounded-full bg-white/8 px-2.5 py-1 text-xs text-white/70">
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                    <Button asChild size="sm" variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
-                      <Link href={`/demo/${t.slug}`} target="_blank">
-                        <Eye /> Live demo
-                      </Link>
-                    </Button>
-                    <Button asChild size="sm" className="rounded-full">
-                      <Link href={`/?design=${t.id}&category=${t.category}#quote`}>I like this design</Link>
-                    </Button>
-                  </div>
-                </div>
-              </article>
-            </li>
-          ))}
+                </article>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <div className="grid justify-items-center gap-3 rounded-3xl border border-white/10 bg-gradient-to-r from-[#2a1650] to-[#1c1331] p-10 text-center">
-        <h2 className="text-2xl font-bold">Want something completely your own?</h2>
-        <p className="max-w-xl text-white/65">We also design fully custom websites and software. Tell us your idea and we will suggest the best approach.</p>
-        <Button asChild size="lg" className="rounded-full px-7 uppercase">
-          <Link href="/?service=website#quote">Get a free quote</Link>
-        </Button>
+        <h2 className="text-2xl font-bold">Want a design made only for you?</h2>
+        <p className="max-w-xl text-white/65">The {premium?.name} ({premium ? formatPackagePrice(premium.price) : ""}, up to {premium?.includedPages} pages) gets a unique design. Bigger projects get a written quote.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button asChild size="lg" className="rounded-full px-7">
+            <Link href="/checkout/premium-custom?design=custom">Order a custom design</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="rounded-full border-white/25 bg-transparent px-7">
+            <Link href="/contact?service=custom_software#form">Request a custom quote</Link>
+          </Button>
+        </div>
       </div>
     </div>
   );

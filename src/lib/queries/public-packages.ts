@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/env";
 import type { PublicPackage, PublicQuote } from "@/lib/domain/quotes";
 import { QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
@@ -13,10 +14,11 @@ import { QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
 /** Active packages, or null when the catalogue cannot be loaded right now. */
 export async function getPublicPackages(): Promise<PublicPackage[] | null> {
   if (!isSupabaseConfigured()) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_public_packages");
+  // Same data for every visitor: no session needed (keeps pages cacheable).
+  const { data, error } = await createPublicClient().rpc("get_public_packages");
   if (error) {
-    console.error("[pricing] could not load packages", { code: error.code });
+    // PGRST202/PGRST205: the packages migration is not applied yet — expected, the site falls back.
+    if (error.code !== "PGRST202" && error.code !== "PGRST205") console.error("[pricing] could not load packages", { code: error.code });
     return null;
   }
   return (data ?? []) as PublicPackage[];

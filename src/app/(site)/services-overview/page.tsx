@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { CheckCircle2 } from "lucide-react";
 import { ZepMark } from "@/components/brand/zep-logo";
 import { SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
-import { COMPANY, PACKAGES, PROCESS, SERVICES, siteContact } from "../content";
+import { COMPANY, PROCESS, SERVICES, siteContact } from "../content";
+import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 import { PrintButton } from "./print-button";
 
 export const metadata: Metadata = {
@@ -10,8 +12,11 @@ export const metadata: Metadata = {
   description: "A one-page overview of ZEP Tech Solution services, packages and process. Print it or save it as a PDF.",
 };
 
-export default function ServicesOverviewPage() {
+export const revalidate = 300;
+
+export default async function ServicesOverviewPage() {
   const contact = siteContact();
+  const packages = await getDisplayPackages();
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 print:max-w-none print:p-0">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -47,10 +52,11 @@ export default function ServicesOverviewPage() {
           <section>
             <h2 className="mb-3 text-lg font-black text-[#5b21b6]">Packages</h2>
             <div className="grid gap-3 sm:grid-cols-4 print:grid-cols-4">
-              {PACKAGES.map((p) => (
-                <div key={p.name} className="rounded-xl bg-[#f6f3fc] p-3">
+              {packages.map((p) => (
+                <div key={p.slug} className="rounded-xl bg-[#f6f3fc] p-3">
                   <p className="font-bold">{p.name}</p>
-                  <p className="mb-2 text-xs text-[#4b4560]">{p.for}</p>
+                  <p className="text-lg font-black text-[#5b21b6]">{formatPackagePrice(p.displayPrice)}</p>
+                  <p className="mb-2 text-xs text-[#4b4560]">{p.positioning}</p>
                   <ul className="grid gap-1 text-xs">
                     {p.features.slice(0, 4).map((f) => (
                       <li key={f} className="flex items-center gap-1.5">
@@ -61,6 +67,9 @@ export default function ServicesOverviewPage() {
                 </div>
               ))}
             </div>
+            <p className="mt-2 text-xs text-[#4b4560]">
+              Starting prices. {TERMS_TEXT.gst} Bigger projects (online shops, bookings, logins) get a written quote.
+            </p>
           </section>
           <section>
             <h2 className="mb-3 text-lg font-black text-[#5b21b6]">How we work</h2>

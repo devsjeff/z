@@ -24,3 +24,13 @@ export function fieldErrorsOf(error: z.ZodError): Record<string, string> {
   for (const issue of error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
   return fieldErrors;
 }
+
+/** Custom-project details are added to the message the team receives. */
+export function composeEnquiryMessage(v: { message: string; referenceSites: string; budget: string; deadline: string }): string {
+  const extra = [
+    v.referenceSites && `Reference websites: ${v.referenceSites}`,
+    v.budget && `Budget range: ${v.budget}`,
+    v.deadline && `Wanted by: ${v.deadline}`,
+  ].filter(Boolean);
+  return [v.message, extra.join("\n")].filter(Boolean).join("\n\n").slice(0, 2000);
+}

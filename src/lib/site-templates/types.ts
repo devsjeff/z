@@ -13,6 +13,18 @@ export type TemplateCategory = Exclude<BusinessCategory, "other">;
 export type NavVariant = "bar" | "centered" | "minimal";
 export type HeroVariant = "split" | "fullbleed" | "centered" | "editorial" | "card";
 export type SectionVariant = "a" | "b" | "c";
+export type VisualLook = "colorful" | "neon" | "monochrome" | "clean" | "heritage" | "editorial";
+
+export const VISUAL_LOOKS: readonly VisualLook[] = ["colorful", "neon", "monochrome", "clean", "heritage", "editorial"];
+
+export const VISUAL_LOOK_LABELS: Record<VisualLook, string> = {
+  colorful: "Pop & colorful",
+  neon: "Neon",
+  monochrome: "Monochrome",
+  clean: "Simple & clean",
+  heritage: "Indian heritage",
+  editorial: "Editorial luxury",
+};
 
 export type SectionKind =
   | "highlights"
@@ -119,9 +131,13 @@ export interface SiteTemplate {
    */
   tier?: "basic" | "standard" | "premium";
   /** Extra style tags (more are derived from `style`). */
-  styleTags?: ("minimal" | "modern" | "editorial" | "luxury" | "bold" | "playful" | "corporate" | "warm")[];
+  styleTags?: ("minimal" | "modern" | "editorial" | "luxury" | "bold" | "playful" | "corporate" | "warm" | "colorful" | "neon" | "monochrome" | "clean" | "heritage")[];
   /** YYYY-MM-DD the design was added; used for "latest designs". */
   addedOn?: string;
+  /** Whether the public sample is a one-page starter or true page-to-page premium demo. */
+  pageMode?: "single" | "multi";
+  /** Visual direction filter shown in the template gallery. */
+  visualLook?: VisualLook;
 }
 
 /** What is stored on a project, so later catalog edits never change old requirements. */

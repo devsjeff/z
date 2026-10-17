@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
@@ -61,6 +61,11 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
                 <ExternalLink /> Open customer view
               </a>
             </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a href={`/api/templates/${template.slug}/download`} download>
+                <Download /> Download source
+              </a>
+            </Button>
             <CopyDemoLinkButton slug={template.slug} />
           </>
         }
@@ -74,7 +79,7 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
             <dl className="grid gap-3">
               <DetailRow label="Description">{template.description}</DetailRow>
               <DetailRow label="Best for">{template.idealFor}</DetailRow>
-              <DetailRow label="Default pages">{template.pages.join(" · ")}</DetailRow>
+              <DetailRow label="Sample layout">{template.pageMode === "multi" ? `${template.pages.length} separate pages · ${template.pages.join(" · ")}` : "Single-page starter sample"}</DetailRow>
               <DetailRow label="Version">v{template.version}</DetailRow>
             </dl>
           </CardContent>

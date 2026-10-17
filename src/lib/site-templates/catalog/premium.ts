@@ -45,7 +45,9 @@ export const PREMIUM_TEMPLATES: SiteTemplate[] = specs.map((s, i) => ({
   features: ["5 distinct pages", "Premium art direction", "Responsive layouts", "Developer source download", "Sample-only contact form"],
   pages: ["Home", "Collection", "Services", "Our Story", "Contact"],
   tier: "premium",
+  pageMode: "multi",
   styleTags: ["modern", "editorial", "luxury"],
+  visualLook: (["editorial", "colorful", "heritage", "neon", "heritage", "monochrome", "clean", "editorial", "colorful", "heritage"] as const)[i],
   addedOn: "2026-10-17",
   theme: {
     background: s.colors[0], surface: s.colors[1], text: s.colors[2], muted: s.colors[3], primary: s.colors[4], onPrimary: s.colors[0],

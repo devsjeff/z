@@ -74,8 +74,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">{pkg ? "Step 2 · Choose a design" : "Website designs"}</p>
         <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
         <p className="mx-auto max-w-2xl text-white/65">
-          {SITE_TEMPLATES.length} sample designs for {TEMPLATE_CATEGORIES.length} types of business. Every demo uses fictional content — your website will show
-          your own name, photos and details.
+          {SITE_TEMPLATES.length} sample designs for {TEMPLATE_CATEGORIES.length} types of business. Starter designs stay focused on one page; premium samples include separate pages and page-to-page navigation. Every demo uses fictional content — your website will show your own name, photos and details.
         </p>
         {pkg && (
           <p className="mx-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm">

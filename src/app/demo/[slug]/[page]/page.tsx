@@ -6,7 +6,7 @@ import { getTemplateBySlug, SITE_TEMPLATES, templatePageSlug } from "@/lib/site-
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return SITE_TEMPLATES.flatMap((template) =>
+  return SITE_TEMPLATES.filter((template) => template.pageMode === "multi").flatMap((template) =>
     template.pages
       .filter((page) => templatePageSlug(page) !== "home")
       .map((page) => ({ slug: template.slug, page: templatePageSlug(page) })),
@@ -28,7 +28,7 @@ export default async function DemoSubpage({ params }: PageProps<"/demo/[slug]/[p
   const { slug, page } = await params;
   const template = getTemplateBySlug(slug);
   const pageName = template?.pages.find((name) => templatePageSlug(name) === page);
-  if (!template || !pageName || templatePageSlug(pageName) === "home") notFound();
+  if (!template || template.pageMode !== "multi" || !pageName || templatePageSlug(pageName) === "home") notFound();
   return (
     <main lang="en" className="min-h-svh">
       <SiteRenderer template={template} page={pageName} />

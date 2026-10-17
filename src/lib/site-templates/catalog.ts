@@ -3,7 +3,9 @@ import { CATERING_TEMPLATES, CLINIC_TEMPLATES, GYM_TEMPLATES, RESTAURANT_TEMPLAT
 import { EDUCATION_TEMPLATES, HOTEL_TEMPLATES, RETAIL_TEMPLATES, SALON_TEMPLATES, SERVICES_TEMPLATES } from "./catalog/extended";
 import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_TEMPLATES, REAL_ESTATE_TEMPLATES } from "./catalog/more";
 import { PREMIUM_TEMPLATES } from "./catalog/premium";
-import type { SiteTemplate, TemplateCategory, TemplateSnapshot } from "./types";
+import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
+import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook } from "./types";
+import { templateTier } from "./tiers";
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
 export const SITE_TEMPLATES: readonly SiteTemplate[] = [
@@ -22,7 +24,11 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...INTERIOR_TEMPLATES,
   ...EVENT_TEMPLATES,
   ...PREMIUM_TEMPLATES,
-];
+  ...INDIA_PREMIUM_TEMPLATES,
+].map((template) => ({
+  ...template,
+  pageMode: template.pageMode ?? (templateTier(template) === "premium" ? "multi" : "single"),
+}));
 
 export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
 
@@ -53,15 +59,30 @@ export function templatesForCategory(category: BusinessCategory | "" | null | un
 }
 
 /** Case-insensitive search over name, style, audience, features and category label. */
-export function searchTemplates(query: string, category?: BusinessCategory | "" | null): SiteTemplate[] {
+export function searchTemplates(query: string, category?: BusinessCategory | "" | null, look?: VisualLook | ""): SiteTemplate[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   return templatesForCategory(category).filter((t) => {
+    if (look && !matchesVisualLook(t, look)) return false;
     if (terms.length === 0) return true;
-    const haystack = [t.name, t.style, t.description, t.idealFor, CATEGORY_LABELS[t.category], ...t.features, ...t.pages]
+    const haystack = [t.name, t.style, t.description, t.idealFor, CATEGORY_LABELS[t.category], t.visualLook, ...t.features, ...t.pages]
       .join(" ")
       .toLowerCase();
     return terms.every((term) => haystack.includes(term));
   });
+}
+
+export function matchesVisualLook(template: SiteTemplate, look: VisualLook): boolean {
+  if (template.visualLook) return template.visualLook === look;
+  const description = `${template.name} ${template.style} ${template.description}`;
+  const rules: Record<VisualLook, RegExp> = {
+    colorful: /pop|colorful|colourful|vibrant|playful|candy|bright|rainbow/i,
+    neon: /neon|electric|fluorescent|cyber|glow/i,
+    monochrome: /monochrome|mono(?:chrome)?|black and white|grayscale|greyscale/i,
+    clean: /clean|minimal|airy|calm|crisp|simple/i,
+    heritage: /heritage|traditional|craft|ethnic|handloom|indian|saffron|marigold|terracotta/i,
+    editorial: /editorial|luxury|serif|premium|fashion|art direction/i,
+  };
+  return rules[look].test(description);
 }
 
 export function templatePageEntries(template: SiteTemplate): PageEntry[] {

@@ -67,7 +67,7 @@ export function hasExplicitTier(t: SiteTemplate): boolean {
   return Boolean(t.tier ?? TIER_BY_ID[t.id]);
 }
 
-export const STYLE_TAGS = ["minimal", "modern", "editorial", "luxury", "bold", "playful", "corporate", "warm"] as const;
+export const STYLE_TAGS = ["minimal", "modern", "editorial", "luxury", "bold", "playful", "corporate", "warm", "colorful", "neon", "monochrome", "clean", "heritage"] as const;
 export type StyleTag = (typeof STYLE_TAGS)[number];
 
 export const STYLE_LABELS: Record<StyleTag, string> = {
@@ -79,6 +79,11 @@ export const STYLE_LABELS: Record<StyleTag, string> = {
   playful: "Friendly & playful",
   corporate: "Corporate",
   warm: "Warm & traditional",
+  colorful: "Pop & colorful",
+  neon: "Neon",
+  monochrome: "Monochrome",
+  clean: "Simple & clean",
+  heritage: "Indian heritage",
 };
 
 const STYLE_RULES: [StyleTag, RegExp][] = [
@@ -89,11 +94,17 @@ const STYLE_RULES: [StyleTag, RegExp][] = [
   ["minimal", /clean|minimal|airy|calm|crisp|monochrome/i],
   ["corporate", /corporate|business|institutional|structured|grid|document/i],
   ["warm", /warm|cos[iy]|terracotta|festive|maroon|marigold|turmeric|earthy/i],
+  ["colorful", /colorful|colourful|pop color|vibrant|candy|rainbow/i],
+  ["neon", /neon|electric|fluorescent|cyber|glow/i],
+  ["monochrome", /monochrome|black and white|grayscale|greyscale/i],
+  ["clean", /clean|minimal|airy|crisp|simple/i],
+  ["heritage", /heritage|traditional|craft|handloom|indian|saffron|marigold/i],
 ];
 
 /** Style tags derived from the design's own style description (plus explicit tags on new designs). */
 export function templateStyles(t: SiteTemplate): StyleTag[] {
   const tags = new Set<StyleTag>(t.styleTags ?? []);
+  if (t.visualLook) tags.add(t.visualLook);
   for (const [tag, re] of STYLE_RULES) if (re.test(t.style)) tags.add(tag);
   if (tags.size === 0) tags.add("modern");
   return STYLE_TAGS.filter((s) => tags.has(s));

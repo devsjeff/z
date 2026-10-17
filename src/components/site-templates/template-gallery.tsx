@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, type BusinessCategory } from "@/lib/domain/page-templates";
 import { demoPath, searchTemplates, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
-import type { SiteTemplate } from "@/lib/site-templates/types";
+import { VISUAL_LOOKS, VISUAL_LOOK_LABELS, type SiteTemplate, type VisualLook } from "@/lib/site-templates/types";
 import { PreviewFrame } from "./preview-frame";
 import { ScaledPreview } from "./scaled-preview";
 
@@ -44,10 +44,11 @@ type PickProps = {
 
 export function TemplateGallery(props: BrowseProps | PickProps) {
   const [query, setQuery] = useState("");
+  const [look, setLook] = useState<VisualLook | "">("");
   const [browseCategory, setBrowseCategory] = useState<BusinessCategory | "">(props.mode === "browse" ? (props.initialCategory ?? "") : "");
   const [previewing, setPreviewing] = useState<SiteTemplate | null>(null);
   const category = props.mode === "pick" ? props.category : browseCategory;
-  const results = useMemo(() => searchTemplates(query, category), [query, category]);
+  const results = useMemo(() => searchTemplates(query, category, look), [query, category, look]);
 
   return (
     <div className="grid gap-4">
@@ -71,9 +72,19 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
             ))}
           </div>
         )}
+        <div className="grid gap-2">
+          <p className="text-xs font-medium text-muted-foreground">Browse by visual style</p>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter by visual style">
+            <CategoryChip active={look === ""} onClick={() => setLook("")} label="All looks" />
+            {VISUAL_LOOKS.map((item) => (
+              <CategoryChip key={item} active={look === item} onClick={() => setLook(item)} label={VISUAL_LOOK_LABELS[item]} />
+            ))}
+          </div>
+        </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {results.length} {results.length === 1 ? "design" : "designs"}
           {category && category !== "other" ? ` for ${CATEGORY_LABELS[category]}` : ""}
+          {look ? ` · ${VISUAL_LOOK_LABELS[look]}` : ""}
           {props.mode === "pick" && category === "other" ? " — all categories shown for other businesses" : ""}
         </p>
       </div>
@@ -118,7 +129,9 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                   <span className="font-medium text-foreground">Best for:</span> {t.idealFor}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">{t.pages.length} pages:</span> {t.pages.join(" · ")}
+                  {t.pageMode === "multi" ? (
+                    <><span className="font-medium text-foreground">{t.pages.length} separate pages:</span> {t.pages.join(" · ")}</>
+                  ) : <span className="font-medium text-foreground">Single-page preview · Starter-friendly</span>}
                 </p>
                 <ul className="flex flex-wrap gap-1.5 pt-1">
                   {t.features.slice(0, 4).map((f) => (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Eye, Search } from "lucide-react";
 import { cn } from "cn";
@@ -47,7 +48,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         </p>
       </div>
 
-      <form action="/designs" method="get" className="relative mx-auto w-full max-w-xl" role="search">
+      <Form action="/designs" className="relative mx-auto w-full max-w-xl" role="search">
         {category && <input type="hidden" name="category" value={category} />}
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/40" aria-hidden />
         <input
@@ -61,7 +62,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         <Button type="submit" className="absolute top-1/2 right-1.5 h-10 -translate-y-1/2 rounded-full px-5">
           Search
         </Button>
-      </form>
+      </Form>
 
       <nav aria-label="Categories" className="-mx-4 overflow-x-auto px-4 pb-1">
         <ul className="flex w-max gap-2 lg:w-auto lg:flex-wrap lg:justify-center">

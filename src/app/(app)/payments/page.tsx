@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { ReceiptText } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
@@ -84,7 +85,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         <p className="text-xs text-muted-foreground">{simulatedCount} simulated payment(s) are excluded from the totals above.</p>
       )}
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
+      <Form action="/payments" className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
         <div className="grid gap-1.5">
           <Label htmlFor="status">Status</Label>
           <NativeSelect id="status" name="status" defaultValue={status ?? ""} className="w-64">
@@ -111,7 +112,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
             <Link href="/payments">Clear</Link>
           </Button>
         )}
-      </form>
+      </Form>
 
       {rows.length === 0 ? (
         <EmptyState icon={ReceiptText} title="No payments found" description="Payment requests are created from a project page by a manager or the founder." />

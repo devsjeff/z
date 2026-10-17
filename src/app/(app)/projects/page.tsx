@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { FolderKanban, Plus, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
@@ -125,7 +126,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
         }
       />
 
-      <form method="get" className="grid gap-3 rounded-xl border bg-card p-4" role="search" aria-label="Filter projects">
+      <Form action="/projects" className="grid gap-3 rounded-xl border bg-card p-4" role="search" aria-label="Filter projects">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="q">Search</Label>
@@ -211,7 +212,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
             </Button>
           </div>
         </div>
-      </form>
+      </Form>
 
       {rows.length === 0 ? (
         <EmptyState

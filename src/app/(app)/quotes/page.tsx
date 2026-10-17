@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
@@ -58,7 +59,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/quotes">)
   return (
     <div className="grid gap-6">
       {header}
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
+      <Form action="/quotes" className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
         <div className="grid gap-1.5">
           <Label htmlFor="status">Show</Label>
           <NativeSelect id="status" name="status" defaultValue={status} className="w-56">
@@ -76,7 +77,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/quotes">)
         <Button type="submit" variant="secondary">
           Apply
         </Button>
-      </form>
+      </Form>
       {rows.length === 0 ? (
         <EmptyState icon={FileText} title="No quotes here" description="Prepare a quote from an enquiry or a project page." />
       ) : (

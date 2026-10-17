@@ -403,8 +403,12 @@ export function IntakeWizard({
       if (!id) return;
       const uploadsOk = await uploadPending(id);
       toast.success(uploadsOk ? "Draft saved" : "Draft saved, but some files failed to upload");
-      if (mode === "create") router.replace(`/projects/${id}/edit`);
-      else router.refresh();
+      // Point the address bar at the saved draft WITHOUT navigating: a route
+      // change would remount the wizard and send the user back to step 1
+      // (the "it keeps going back to the same screen" bug). Next.js keeps its
+      // router in sync with history.replaceState; a later refresh restores
+      // the saved draft from /projects/{id}/edit.
+      if (mode === "create") window.history.replaceState(null, "", `/projects/${id}/edit`);
     });
   }
 

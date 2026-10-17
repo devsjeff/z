@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Ban, MapPin, MessageCircle, Phone, Search, ShieldCheck } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
@@ -171,7 +172,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
             </Link>
           ))}
         </div>
-        <form action="/team" method="get" className="flex flex-wrap items-end gap-2" role="search">
+        <Form action="/team" className="flex flex-wrap items-end gap-2" role="search">
           {roleFilter && <input type="hidden" name="role" value={roleFilter} />}
           <label className="grid gap-1 text-xs text-muted-foreground">
             Search
@@ -210,7 +211,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
               Clear
             </Link>
           )}
-        </form>
+        </Form>
         <p className="text-xs text-muted-foreground">
           Showing {visible.length} of {people.length}. Numbers are lifetime: sales = requests filed · deals shipped (completed) · customers · collected; developers = unfinished now ·
           completed · overdue; managers = assigned · completed · revisions asked.

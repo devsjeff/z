@@ -46,6 +46,7 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  type,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
@@ -59,6 +60,10 @@ function Button({
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
+      // A plain <button> inside a form submits it. Default to "button" so only
+      // buttons that say type="submit" submit a form (prevents accidental
+      // submissions / page reloads). With asChild the child decides.
+      {...(asChild ? {} : { type: type ?? "button" })}
       {...props}
     />
   )

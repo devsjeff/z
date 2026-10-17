@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Copy, Inbox, Plus, Search } from "lucide-react";
 import { cn } from "cn";
@@ -156,7 +157,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         })}
       </nav>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
+      <Form action="/leads" className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4">
         <div className="grid min-w-56 flex-1 gap-1.5">
           <Label htmlFor="q">Search</Label>
           <div className="relative">
@@ -218,7 +219,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             <Link href="/leads">Reset</Link>
           </Button>
         )}
-      </form>
+      </Form>
 
       {rows.length === 0 ? (
         <EmptyState

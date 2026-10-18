@@ -68,7 +68,7 @@ Indexes cover status, assignee, sales agent, client, deadline (open projects onl
 ## Website templates
 
 ```
-src/lib/site-templates/catalog/*.ts   27 template definitions (theme tokens, layout variants, sections, pages, features, demo content)
+src/lib/site-templates/catalog/*.ts   curated template definitions, including 33 specialty designs across Basic, Standard and Premium tiers
 src/lib/site-templates/catalog.ts     lookup, category filter, search, selection rules, snapshot builder
 src/components/site-templates/        one shared renderer + gallery, scaled live thumbnails, device preview frame
 /templates, /templates/[slug]         signed-in gallery and full-size preview

@@ -218,10 +218,10 @@ export function EditAccountDialog({
         <PlaceFields id={`edit-${userId}`} role={role} city={city} district={district} setCity={setCity} setDistrict={setDistrict} />
         {!isSelf && canChangeAccess ? (
           <div className="grid gap-1.5">
-            <Label htmlFor={`active-${userId}`}>Access</Label>
+            <Label htmlFor={`active-${userId}`}>Account access</Label>
             <NativeSelect id={`active-${userId}`} value={isActive ? "active" : "inactive"} onChange={(e) => setIsActive(e.target.value === "active")}>
-              <option value="active">Active — can sign in</option>
-              <option value="inactive">Deactivated — access removed</option>
+              <option value="active">Active — sign-in allowed</option>
+              <option value="inactive">Revoke access — block sign-in</option>
             </NativeSelect>
           </div>
         ) : !isSelf ? (

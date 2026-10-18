@@ -5,6 +5,7 @@ import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_
 import { PREMIUM_TEMPLATES } from "./catalog/premium";
 import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
 import { LATEST_TEMPLATES } from "./catalog/latest";
+import { SPECIALTY_TEMPLATES } from "./catalog/specialty";
 import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
 import { templateTier } from "./tiers";
 export { templateTier };
@@ -28,6 +29,7 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...PREMIUM_TEMPLATES,
   ...INDIA_PREMIUM_TEMPLATES,
   ...LATEST_TEMPLATES,
+  ...SPECIALTY_TEMPLATES,
 ].map((template) => ({
   ...template,
   pageMode: template.pageMode ?? (templateTier(template) === "premium" ? "multi" : "single"),

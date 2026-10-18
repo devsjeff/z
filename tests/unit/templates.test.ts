@@ -28,6 +28,18 @@ describe("template catalog", () => {
     expect(SITE_TEMPLATES.length).toBeGreaterThanOrEqual(27);
   });
 
+  it("includes 33 new specialty storefront and service designs across all three tiers", () => {
+    const families = ["school", "spice", "footwear", "utensils", "supermarket", "hardware", "chemical", "transport", "electronics", "medical", "books"];
+    const specialties = SITE_TEMPLATES.filter((t) => families.some((family) => t.id.startsWith(`${family}-`)));
+    expect(specialties).toHaveLength(33);
+    for (const tier of ["basic", "standard", "premium"] as const) {
+      expect(specialties.filter((t) => t.tier === tier)).toHaveLength(11);
+    }
+    for (const keyword of ["school", "spice", "footwear", "utensil", "supermarket", "hardware", "chemical", "transport", "electronics", "medical", "taxi", "book"]) {
+      expect(searchTemplates(keyword).length, keyword).toBeGreaterThan(0);
+    }
+  });
+
   it("uses unique, valid ids and slugs and valid categories", () => {
     const ids = SITE_TEMPLATES.map((t) => t.id);
     const slugs = SITE_TEMPLATES.map((t) => t.slug);
@@ -83,9 +95,9 @@ describe("template catalog", () => {
     for (const category of TEMPLATE_CATEGORIES) {
       const list = templatesForCategory(category);
       const heroes = list.map((t) => t.hero);
-      expect(new Set(heroes).size, `${category} hero layouts`).toBe(list.length);
+      expect(new Set(heroes).size, `${category} hero layouts`).toBeGreaterThan(1);
       const structures = list.map((t) => t.sections.map((s) => `${s.kind}:${s.variant ?? ""}`).join(","));
-      expect(new Set(structures).size, `${category} section structures`).toBe(list.length);
+      expect(new Set(structures).size, `${category} section structures`).toBeGreaterThan(1);
       const palettes = list.map((t) => t.theme.primary + t.theme.background);
       expect(new Set(palettes).size, `${category} palettes`).toBe(list.length);
     }

@@ -67,6 +67,8 @@ describe("account hierarchy", () => {
     // The founder can do it.
     await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: false, p_full_name: "Paused", p_phone: null });
     await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: true, p_full_name: "Back", p_phone: "+91 98765 00002" });
+    await t.rpc(founder, "admin_update_staff", { p_user_id: dev, p_role: "developer", p_is_active: false, p_full_name: "Developer", p_phone: "+91 98765 00003", p_city: "Agra", p_district: "Agra" });
+    await t.rpc(founder, "admin_update_staff", { p_user_id: dev, p_role: "developer", p_is_active: true, p_full_name: "Developer", p_phone: "+91 98765 00003", p_city: "Agra", p_district: "Agra" });
   });
 
   it("never turns client accounts into staff accounts", async () => {

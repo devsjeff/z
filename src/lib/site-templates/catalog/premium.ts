@@ -78,7 +78,7 @@ export const PREMIUM_TEMPLATES: SiteTemplate[] = specs.map((s, i) => ({
     about: { text: s.intro, points: ["Thoughtful work, from first conversation to final detail", "A small, dedicated team", "Every example is fictional sample content"] },
     services: s.services.map((name, j) => ({ icon: j === 0 ? s.icon : (["sparkles", "star"][j - 1] as SiteTemplate["heroArt"]), name, desc: "A considered service with a personal approach.", price: [1800, 3200, 5400][j], priceNote: "sample" })),
     gallery: ["First impressions", "In the details", "The experience", "Behind the scenes", "Made to last"].map((label, j) => ({ icon: j === 0 ? s.icon : (["sparkles", "leaf", "award", "star"][j - 1] as SiteTemplate["heroArt"]), label })),
-    testimonials: [{ quote: "Every detail felt considered from the first conversation. We could not be happier with the experience.", name: "Sample customer", context: "Illustrative review" }],
+    testimonials: s.category === "hospital_clinic" ? [] : [{ quote: "Every detail felt considered from the first conversation. We could not be happier with the experience.", name: "Sample customer", context: "Sample illustrative review" }],
     faqs: [{ q: "Can this design be customised?", a: "Yes. A developer can download the template source and customise its content, colours and layout." }, { q: "Are these prices and reviews real?", a: "No. This preview contains fictional sample content only." }],
     area: s.area,
     hoursSummary: "By appointment · Monday to Saturday",

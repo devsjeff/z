@@ -18,7 +18,7 @@ const sample = (email = "applicant@example.test") => ({
   p_phone: "+919876543210",
   p_city: "Agra, India",
   p_education: "Bachelor degree",
-  p_age: null,
+  p_age: 24,
   p_gender: "",
   p_experience: "Learning React",
   p_resume_url: "",
@@ -41,8 +41,8 @@ describe("career application access and review", () => {
 
   it("keeps applicant details staff-only and permits managers to update the pipeline", async () => {
     const reference = await t.rpc<string>("service", "submit_career_application", sample("private@example.test"));
-    const [app] = await t.query<{ id: string; reference: string; status: string }>(manager, "select id, reference, status from career_applications where reference = $1", [reference]);
-    expect(app).toMatchObject({ reference, status: "new" });
+    const [app] = await t.query<{ id: string; reference: string; status: string; age: number }>(manager, "select id, reference, status, age from career_applications where reference = $1", [reference]);
+    expect(app).toMatchObject({ reference, status: "new", age: 24 });
     expect(await t.query(sales, "select id from career_applications")).toHaveLength(0);
     await t.rpc(manager, "manage_career_application", { p_id: app.id, p_status: "shortlisted", p_is_important: true, p_internal_note: "Contact this week", p_delete: false });
     const [updated] = await t.query<{ status: string; is_important: boolean; internal_note: string }>(manager, "select status, is_important, internal_note from career_applications where id = $1", [app.id]);

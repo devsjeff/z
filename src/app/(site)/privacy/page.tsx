@@ -13,12 +13,14 @@ export default function PrivacyPage() {
       <h2>Information we collect</h2>
       <ul>
         <li>Details you enter in the quote form: name, phone number, and optionally email, business name, city, the service and design you are interested in, and your message.</li>
+        <li>If you apply for a role, the contact, city and education details you provide, plus any optional age, gender, experience or portfolio link. Career applications are visible only to authorised managers and founders.</li>
         <li>Project information you or our team add in the client portal, such as requirements, files, support requests and payment records.</li>
         <li>Basic technical data needed to run the website securely, such as a one-way hashed network address used to prevent spam. We do not use advertising trackers.</li>
       </ul>
       <h2>How we use it</h2>
       <ul>
         <li>To contact you about your enquiry by phone, WhatsApp or email, as you agreed in the form.</li>
+        <li>To review your job application and contact you about the role, as you agreed in the application form.</li>
         <li>To plan, build, deliver and support your project, and to send you portal notifications.</li>
         <li>To process payments through our payment partner. We never see or store your card or UPI details.</li>
         <li>To keep the service secure and prevent abuse.</li>
@@ -28,7 +30,7 @@ export default function PrivacyPage() {
       <h2>Storage and security</h2>
       <p>Data is stored with reputable cloud providers using encryption in transit, access controls and private file storage. Only staff who need it for your project can see it.</p>
       <h2>Retention</h2>
-      <p>Enquiries that do not become projects are deleted or anonymised after a reasonable period. Project and payment records are kept as long as needed for the service and for legal and tax requirements.</p>
+      <p>Enquiries and job applications that do not proceed are deleted or anonymised after a reasonable period. Project and payment records are kept as long as needed for the service and for legal and tax requirements. You may contact us to request access, correction or deletion of an application.</p>
       <h2>Your rights</h2>
       <p>You can ask to access, correct or delete your personal data, or withdraw consent for marketing contact, at any time by contacting us.</p>
     </LegalPage>

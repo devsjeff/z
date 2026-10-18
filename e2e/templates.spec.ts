@@ -50,6 +50,7 @@ test.describe("template demo previews (public)", () => {
   });
 
   test("the staff gallery requires sign-in", async ({ page }) => {
+    expect((await page.request.get("/api/templates/gym-dark-studio/download")).status()).toBe(401);
     await page.goto("/templates");
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/templates/gym-dark-studio");

@@ -45,8 +45,21 @@ test.describe("public ZEP website (no Supabase required)", () => {
     await expect(page.getByRole("link", { name: /raise a support request/i })).toHaveAttribute("href", /\/login/);
   });
 
+  test("careers page explains both roles and collects an application", async ({ page }) => {
+    await page.goto("/careers");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Grow with us");
+    await expect(page.getByRole("heading", { name: "Web Developer" })).toBeVisible();
+    await expect(page.getByText(/React/).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Business Development Associate" })).toBeVisible();
+    await expect(page.getByText(/no fixed monthly or basic salary/i)).toBeVisible();
+    await expect(page.getByLabel("Full name")).toBeVisible();
+    await expect(page.getByLabel("Email address")).toBeVisible();
+    await expect(page.getByLabel("Mobile \/ WhatsApp number")).toBeVisible();
+    await expect(page.getByRole("button", { name: /submit application/i })).toBeVisible();
+  });
+
   test("every public page opens without a login", async ({ page }) => {
-    for (const path of ["/about", "/services", "/work", "/contact", "/privacy", "/terms", "/refund-policy", "/services-overview"]) {
+    for (const path of ["/about", "/services", "/work", "/contact", "/careers", "/privacy", "/terms", "/refund-policy", "/services-overview"]) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(200);
       await expect(page, path).not.toHaveURL(/\/login/);

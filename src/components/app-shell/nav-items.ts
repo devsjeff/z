@@ -18,7 +18,8 @@ export type NavIcon =
   | "website"
   | "shield"
   | "quotes"
-  | "control";
+  | "control"
+  | "applications";
 
 export interface NavItem {
   href: string;
@@ -42,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/issues", label: "Payment issues", icon: "issues", roles: ["manager", "founder", "developer"] },
   { href: "/reports", label: "Reports", icon: "reports", roles: ["manager", "founder"] },
   { href: "/control", label: "Control panel", icon: "control", roles: ["founder"] },
+  { href: "/careers/applications", label: "Career applications", icon: "applications", roles: ["founder", "manager"] },
   { href: "/team", label: "Team & accounts", icon: "team", roles: ["founder", "manager"] },
   { href: "/audit", label: "Audit log", icon: "audit", roles: ["founder"] },
   { href: "/payments/concerns", label: "Payment concerns", icon: "shield", roles: ["founder"] },

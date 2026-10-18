@@ -65,7 +65,7 @@ export const INDIA_PREMIUM_TEMPLATES: SiteTemplate[] = india.map((s, i) => ({
   style: s.style,
   description: s.description,
   idealFor: s.idealFor,
-  features: ["Five page sample website", "Mobile-first layout", "Local language-ready copy", "Downloadable editable source"],
+  features: ["Five page sample website", "Mobile-first layout", "Local language-ready copy", "Customizable by the assigned developer"],
   pages: ["Home", "Collections", "Experience", "Our Story", "Contact"],
   pageMode: "multi",
   tier: "premium",

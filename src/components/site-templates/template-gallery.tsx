@@ -31,6 +31,8 @@ type BrowseProps = {
   initialCategory?: BusinessCategory | "";
   canSelect: boolean;
   returnProjectId?: string | null;
+  canDownloadAll?: boolean;
+  downloadableTemplateIds?: string[];
 };
 
 type PickProps = {
@@ -49,6 +51,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
   const [previewing, setPreviewing] = useState<SiteTemplate | null>(null);
   const category = props.mode === "pick" ? props.category : browseCategory;
   const results = useMemo(() => searchTemplates(query, category, look), [query, category, look]);
+  const canDownload = (template: SiteTemplate) => props.mode === "browse" && (props.canDownloadAll === true || props.downloadableTemplateIds?.includes(template.id) === true);
 
   return (
     <div className="grid gap-4">
@@ -157,11 +160,11 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                           <Eye /> Preview
                         </Link>
                       </Button>
-                      <Button variant="outline" size="lg" asChild>
+                      {canDownload(t) && <Button variant="outline" size="lg" asChild>
                         <a href={`/api/templates/${t.slug}/download`} download>
                           <Download /> Source
                         </a>
-                      </Button>
+                      </Button>}
                       {props.canSelect && (
                         <Button size="lg" asChild>
                           <Link href={selectHref(t.id, props.returnProjectId)}>Select template</Link>
@@ -205,11 +208,11 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                         <ExternalLink /> Open customer view
                       </a>
                     </Button>
-                    <Button variant="outline" size="sm" asChild>
+                    {canDownload(previewing) && <Button variant="outline" size="sm" asChild>
                       <a href={`/api/templates/${previewing.slug}/download`} download>
                         <Download /> Download source
                       </a>
-                    </Button>
+                    </Button>}
                     <Button variant="outline" size="sm" onClick={() => copyCustomerLink(previewing.slug)}>
                       <Copy /> Copy link
                     </Button>

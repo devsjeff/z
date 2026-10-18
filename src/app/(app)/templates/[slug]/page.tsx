@@ -13,6 +13,7 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { readParam } from "@/components/pagination";
 import { PreviewFrame } from "@/components/site-templates/preview-frame";
 import { CopyDemoLinkButton } from "@/components/site-templates/template-actions";
+import { createClient } from "@/lib/supabase/server";
 
 export async function generateMetadata({ params }: PageProps<"/templates/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -26,6 +27,12 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
   if (!template) notFound();
   const project = await returnableProject(readParam((await searchParams).project), user);
   const canSelect = can(user.role, "project.create");
+  let canDownloadSource = user.role === "founder";
+  if (user.role === "developer") {
+    const supabase = await createClient();
+    const { data } = await supabase.from("projects").select("id").eq("developer_id", user.id).eq("template_id", template.id).limit(1).maybeSingle();
+    canDownloadSource = Boolean(data);
+  }
   const galleryHref = `/templates?category=${template.category}${project ? `&project=${project.id}` : ""}`;
   const selectHref = project ? `/projects/${project.id}/edit?template=${template.id}` : `/projects/new?template=${template.id}`;
 
@@ -61,11 +68,11 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
                 <ExternalLink /> Open customer view
               </a>
             </Button>
-            <Button variant="outline" size="sm" asChild>
+            {canDownloadSource && <Button variant="outline" size="sm" asChild>
               <a href={`/api/templates/${template.slug}/download`} download>
                 <Download /> Download source
               </a>
-            </Button>
+            </Button>}
             <CopyDemoLinkButton slug={template.slug} />
           </>
         }

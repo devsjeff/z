@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BriefcaseBusiness,
   BookOpen,
   CircleAlert,
   FileText,
@@ -45,6 +46,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   shield: ShieldAlert,
   quotes: FileText,
   control: PanelLeft,
+  applications: BriefcaseBusiness,
 };
 
 export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {

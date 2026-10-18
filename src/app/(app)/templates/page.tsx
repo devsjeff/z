@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { readParam } from "@/components/pagination";
 import { TemplateGallery } from "@/components/site-templates/template-gallery";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Website templates" };
 
@@ -18,6 +19,13 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
   const category = readParam(sp.category);
   const project = await returnableProject(readParam(sp.project), user);
   const canSelect = can(user.role, "project.create");
+  const canDownloadAll = user.role === "founder";
+  let downloadableTemplateIds: string[] = [];
+  if (user.role === "developer") {
+    const supabase = await createClient();
+    const { data } = await supabase.from("projects").select("template_id").eq("developer_id", user.id).not("template_id", "is", null);
+    downloadableTemplateIds = [...new Set((data ?? []).map((row) => row.template_id).filter((id): id is string => Boolean(id)))];
+  }
   const backHref = project ? `/projects/${project.id}/edit` : canSelect ? "/projects/new" : null;
 
   return (
@@ -45,6 +53,8 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
         initialCategory={category && isCategory(category) && category !== "other" ? category : ""}
         canSelect={canSelect}
         returnProjectId={project?.id ?? null}
+        canDownloadAll={canDownloadAll}
+        downloadableTemplateIds={downloadableTemplateIds}
       />
     </div>
   );

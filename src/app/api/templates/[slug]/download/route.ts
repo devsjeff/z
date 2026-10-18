@@ -1,4 +1,7 @@
 import { Buffer } from "node:buffer";
+import { getSessionState } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { canAccessTemplateSource } from "@/lib/domain/template-source-access";
 import { getTemplateBySlug, SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 
 export function generateStaticParams() {
@@ -64,6 +67,17 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/temp
   const template = getTemplateBySlug(slug);
   if (!template) return Response.json({ error: "Template not found" }, { status: 404 });
 
+  const session = await getSessionState();
+  if (session.kind !== "active") return Response.json({ error: "Sign in to access template source." }, { status: 401 });
+  const user = session.user;
+  let assigned = false;
+  if (user.role === "developer") {
+    const supabase = await createClient();
+    const { data } = await supabase.from("projects").select("id").eq("developer_id", user.id).eq("template_id", template.id).limit(1).maybeSingle();
+    assigned = Boolean(data);
+  }
+  if (!canAccessTemplateSource(user.role, assigned)) return Response.json({ error: "Template source is available only to the founder or a developer assigned this design." }, { status: 403 });
+
   const source = `import type { SiteTemplate } from "@/lib/site-templates/types";\n\nexport const template: SiteTemplate = ${JSON.stringify(template, null, 2)};\n`;
   const pageDescription = template.pageMode === "multi" ? `Multi-page website (${template.pages.join(", ")})` : "Single-page starter website";
   const readme = `# ${template.name} — editable website template\n\nThis bundle contains the editable template source and its sample content. ${pageDescription}.\n\n## Files\n\n- \`src/template.ts\` — edit colors, typography, navigation, page names, section order, sample copy, and service items.\n- \`template.json\` — the same configuration as plain JSON for other tooling.\n\n## Use in this project\n\n1. Copy \`src/template.ts\` into the app's template catalog.\n2. Import the exported \`template\` into \`src/lib/site-templates/catalog.ts\`.\n3. The shared \`SiteRenderer\` renders the sample design. Multi-page templates navigate between their own page routes.\n4. Replace all fictional sample content before launching for a real business.\n\nThe sample business, reviews, prices, and locations are fictional. Contact controls shown in previews are intentionally not connected.\n`;
@@ -77,7 +91,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/temp
     headers: {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="${template.slug}-source.zip"`,
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "private, no-store",
     },
   });
 }

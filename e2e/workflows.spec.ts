@@ -33,6 +33,7 @@ let projectUrl = "";
 
 test("1. sales agent submits a client request", async ({ page }) => {
   await signIn(page, env.sales!);
+  expect((await page.request.get("/api/templates/gym-dark-studio/download")).status()).toBe(403);
   await page.goto("/projects/new");
   await page.getByRole("radio", { name: /Gym \/ Fitness/ }).click();
   await page.getByLabel(/Business name/).fill(business);
@@ -64,6 +65,7 @@ test("1. sales agent submits a client request", async ({ page }) => {
 
 test("2. manager reviews and assigns a developer", async ({ page }) => {
   await signIn(page, env.manager!);
+  expect((await page.request.get("/api/templates/gym-dark-studio/download")).status()).toBe(403);
   await page.goto(projectUrl);
   await page.getByRole("button", { name: "Start review" }).click();
   await expect(page.getByText("Manager review").first()).toBeVisible();
@@ -76,6 +78,7 @@ test("2. manager reviews and assigns a developer", async ({ page }) => {
 
 test("3. developer updates progress and shares URLs", async ({ page }) => {
   await signIn(page, env.developer!);
+  expect((await page.request.get("/api/templates/gym-dark-studio/download")).status()).toBe(200);
   await page.goto(projectUrl);
   await expect(page.getByText(/agreed design reference/)).toBeVisible();
   await page.getByRole("button", { name: "Start work" }).click();
@@ -101,6 +104,7 @@ test("4. manager approves and delivers; sales sees the live URL", async ({ page 
 
 test("5. an unrelated developer cannot open the project", async ({ page }) => {
   await signIn(page, env.otherDeveloper!);
+  expect((await page.request.get("/api/templates/gym-dark-studio/download")).status()).toBe(403);
   const res = await page.goto(projectUrl);
   expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
@@ -113,6 +117,7 @@ test("6. only the founder manages staff", async ({ page }) => {
   await signIn(page, env.founder!);
   await page.goto("/team");
   await expect(page.getByRole("button", { name: "Invite staff" })).toBeVisible();
+  expect((await page.request.get("/api/templates/gym-dark-studio/download")).status()).toBe(200);
 });
 
 test("7 & 10. simulated payment is applied, refund needs founder approval", async ({ page }) => {

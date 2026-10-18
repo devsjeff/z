@@ -23,6 +23,7 @@ const sections = [
     links: [
       { href: "/projects", title: "Project pipeline", detail: "See every active request and its current stage." },
       { href: "/leads", title: "Enquiries", detail: "Review new enquiries, owners and follow-ups." },
+      { href: "/careers/applications", title: "Career applications", detail: "Review applicants, contact them and track hiring follow-ups." },
       { href: "/quotes", title: "Quotes", detail: "Prepare, send and track customer proposals." },
       { href: "/support", title: "Support desk", detail: "Handle client questions and change requests." },
     ],

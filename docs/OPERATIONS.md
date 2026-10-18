@@ -1,5 +1,20 @@
 # Operations
 
+## Careers inbox
+
+The public `/careers` page accepts applications for Web Developer and Business Development Associate roles. Applications are visible only to managers and founders at `/careers/applications`; updates and deletions are recorded in the audit log. The database migration is `20261023000100_career_applications.sql`.
+
+Apply the migration through the normal Supabase migration process after reviewing the target project:
+
+```bash
+npx supabase migration list
+npx supabase db push
+```
+
+Set `CAREER_IP_HASH_SECRET` to a private random value in the server environment to enable per-network hourly submission limits. The raw network address is never stored. The email-based duplicate limit remains active without this setting. Applicants may submit without signing in; hiring information is available to authorised staff only.
+
+Template source archives are restricted at both the download route and gallery UI: founders can download every design, while developers can download only a design attached to a project assigned to them. Sales, managers, clients and signed-out visitors cannot download source archives. Public design previews remain available to everyone.
+
 ## Cleanup and retention
 
 | Data | Kept | Removed by cleanup |

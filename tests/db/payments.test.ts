@@ -99,9 +99,17 @@ describe("payment requests and approval", () => {
     expect((await payment(id)).status).toBe("created");
   });
 
-  it("lets sales and developers see a payment summary for their projects", async () => {
-    const rows = await t.query(sales, "select status, amount from payments where project_id = $1", [projectId]);
-    expect(rows.length).toBeGreaterThan(0);
+  it("keeps full payment rows private and returns a minimal summary only for assigned staff", async () => {
+    const { id } = await linkedPayment();
+    for (const who of [sales, dev]) {
+      expect(await t.query(who, "select id from payments where project_id = $1", [projectId])).toEqual([]);
+    }
+    expect(await t.query(manager, "select id from payments where id = $1", [id])).toHaveLength(1);
+    const summary = await t.rpc<Record<string, unknown>[]>(dev, "get_project_payment_summaries", { p_project_id: projectId });
+    expect(summary).toContainEqual(expect.objectContaining({ id, kind: "advance", status: "created" }));
+    expect(summary[0]).not.toHaveProperty("amount");
+    expect(summary[0]).not.toHaveProperty("payment_link_url");
+    await expectDbError(t.rpc(dev, "get_project_payment_summaries", { p_project_id: "00000000-0000-0000-0000-000000000000" }), /Project not found/);
     expect(await t.query(sales, "select id from payment_webhook_events")).toEqual([]);
     expect(await t.query(sales, "select id from refund_requests")).toEqual([]);
   });

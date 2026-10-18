@@ -1,4 +1,4 @@
-import { canManageRole, type Role } from "@/lib/domain/roles";
+import { canManageRole, canRevokeAccess, type Role } from "@/lib/domain/roles";
 import type { Tone } from "@/lib/domain/payments";
 
 /**
@@ -71,7 +71,7 @@ export function invitationActions(input: {
   const unaccepted = input.status === "pending" || input.status === "expired";
   return {
     resend: manageable && input.isActive && unaccepted,
-    revoke: manageable && input.isActive && unaccepted,
+    revoke: !input.readOnly && !input.isSelf && canRevokeAccess(input.actorRole, input.targetRole) && input.isActive && unaccepted,
     // Accepted (or unknown) accounts get the normal "email a password link" button.
     accessLink: manageable && input.isActive && !unaccepted,
   };

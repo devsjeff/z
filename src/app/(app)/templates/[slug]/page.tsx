@@ -30,7 +30,13 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
   let canDownloadSource = user.role === "founder";
   if (user.role === "developer") {
     const supabase = await createClient();
-    const { data } = await supabase.from("projects").select("id").eq("developer_id", user.id).eq("template_id", template.id).limit(1).maybeSingle();
+    const { data } = await supabase
+      .from("projects")
+      .select("id")
+      .or(`developer_id.eq.${user.id},co_developer_id.eq.${user.id}`)
+      .eq("template_id", template.id)
+      .limit(1)
+      .maybeSingle();
     canDownloadSource = Boolean(data);
   }
   const galleryHref = `/templates?category=${template.category}${project ? `&project=${project.id}` : ""}`;

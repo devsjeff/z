@@ -92,18 +92,21 @@ src/components/site-templates/        one shared renderer + gallery, scaled live
 | Start work, progress, links, send for review | ✔ | ✔ | — | assigned |
 | Approve delivery, deliver, complete, hold, cancel | ✔ | ✔ | own draft only | — |
 | See internal notes | ✔ | ✔ | — | assigned |
-| See payment summary | ✔ | ✔ | own | assigned |
+| See payment details | ✔ | ✔ | — | — |
+| See payment reference, type and status | ✔ | ✔ | own | assigned |
 | Request payment / refund | ✔ | ✔ | — | — |
 | Approve payment / refund | ✔ | — | — | — |
 | Payment issues | ✔ | ✔ | — | assigned (notes, investigating, technical resolution) |
 | Staff, audit log, business settings | ✔ | — | — | — |
 | Create/edit accounts, set passwords | all roles | developer, sales, client | — | — |
+| Revoke manager/developer/sales/client accounts | ✔ | sales only | — | — |
 | View the portal as another staff member (read-only) | ✔ | — | — | — |
 | Enquiries (leads) | ✔ | ✔ | own referrals (read) | — |
 | Project source & commission | ✔ (edit) | ✔ (edit) | own commission (read) | — |
 | Support desk | ✔ | ✔ | read | read |
 | Packages (create / change prices) | ✔ | — | — | — |
-| Quotes: prepare, revise, approve, send link, request payment | ✔ | ✔ | own enquiries/projects (read) | — |
+| Quotes and deal terms | ✔ | ✔ | — | — |
+| Quotes: prepare, revise, approve, send link, request payment | ✔ | ✔ | — | — |
 
 Client accounts have no access to staff tables. They read their projects only through `get_client_projects()` / `get_client_project(id)`, which return a curated summary (no internal notes, attribution, staff contact details or audit data), and they can create and reply to their own support requests.
 

@@ -75,7 +75,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   // Mirror RLS for the founder's read-only "view as" mode.
   if (user.role === "sales" && project.sales_agent_id !== user.id) notFound();
   if (user.role === "developer" && !isProjectDeveloper(project, user.id)) notFound();
-  const rel = await getProjectRelations(id);
+  const rel = await getProjectRelations(id, user.role);
 
   const actor: TransitionActor | null =
     user.role === "founder" || user.role === "manager"
@@ -502,10 +502,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                         <dt className="text-muted-foreground">Commission rate</dt>
                         <dd className="tabular-nums">{commissionPct}%</dd>
                       </div>
-                      <div className="flex justify-between gap-2">
+                      {isStaff && <div className="flex justify-between gap-2">
                         <dt className="text-muted-foreground">Commission earned so far</dt>
                         <dd className="font-medium tabular-nums">{formatMoney(Math.round((netReceived * commissionPct) / 100), "INR")}</dd>
-                      </div>
+                      </div>}
                     </>
                   )}
                   {discountPct != null && (
@@ -583,11 +583,11 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                     <li key={p.id} className="grid gap-1 rounded-lg border p-3 text-sm">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium">{PAYMENT_KIND_LABELS[p.kind]}</span>
-                        <span className="tabular-nums">{formatMoney(p.amount, p.currency)}</span>
+                        {isStaff && <span className="tabular-nums">{formatMoney(p.amount, p.currency)}</span>}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <PaymentStatusBadge status={p.status} />
-                        <ModeBadge mode={p.mode} />
+                        {isStaff && <ModeBadge mode={p.mode} />}
                       </div>
                       {isStaff && (
                         <Link href={`/payments/${p.id}`} className="text-xs text-primary hover:underline">

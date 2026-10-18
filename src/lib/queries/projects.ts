@@ -13,6 +13,7 @@ import type {
   StatusHistoryRow,
 } from "@/lib/types";
 import type { IntakeFormValues } from "@/lib/validation/intake-form";
+import type { Role } from "@/lib/domain/roles";
 
 export interface ProjectDetail extends ProjectRow {
   client: ClientRow;
@@ -35,8 +36,11 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
   return (data as unknown as ProjectDetail) ?? null;
 }
 
-export async function getProjectRelations(id: string) {
+export async function getProjectRelations(id: string, role?: Role) {
   const supabase = await createClient();
+  const paymentQuery = role === "sales" || role === "developer"
+    ? supabase.rpc("get_project_payment_summaries", { p_project_id: id })
+    : supabase.from("payments").select("*").eq("project_id", id).order("created_at");
   const [pages, assets, updates, history, changes, payments] = await Promise.all([
     supabase.from("project_pages").select("id, name, slug, sort_order, is_default").eq("project_id", id).order("sort_order"),
     supabase
@@ -60,7 +64,7 @@ export async function getProjectRelations(id: string) {
       .select("id, reason, before, after, created_at, changed_by_profile:profiles!project_requirement_changes_changed_by_fkey(id, full_name)")
       .eq("project_id", id)
       .order("created_at", { ascending: false }),
-    supabase.from("payments").select("*").eq("project_id", id).order("created_at"),
+    paymentQuery,
   ]);
   return {
     pages: (pages.data ?? []) as ProjectPageRow[],

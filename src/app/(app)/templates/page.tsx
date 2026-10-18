@@ -23,7 +23,11 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
   let downloadableTemplateIds: string[] = [];
   if (user.role === "developer") {
     const supabase = await createClient();
-    const { data } = await supabase.from("projects").select("template_id").eq("developer_id", user.id).not("template_id", "is", null);
+    const { data } = await supabase
+      .from("projects")
+      .select("template_id")
+      .or(`developer_id.eq.${user.id},co_developer_id.eq.${user.id}`)
+      .not("template_id", "is", null);
     downloadableTemplateIds = [...new Set((data ?? []).map((row) => row.template_id).filter((id): id is string => Boolean(id)))];
   }
   const backHref = project ? `/projects/${project.id}/edit` : canSelect ? "/projects/new" : null;

@@ -61,7 +61,8 @@ describe("duplicate invitations", () => {
     await expectDbError(t.rpc(founder, "assert_can_create_account", { p_target_role: "developer", p_email: (await profile(paused)).email }), /deactivated account/);
 
     const revoked = await invited("developer");
-    await t.rpc(manager, "revoke_account_invitation", { p_user_id: revoked });
+    await expectDbError(t.rpc(manager, "revoke_account_invitation", { p_user_id: revoked }), /only the founder can revoke/i);
+    await t.rpc(founder, "revoke_account_invitation", { p_user_id: revoked });
     await expectDbError(t.rpc(founder, "assert_can_create_account", { p_target_role: "developer", p_email: (await profile(revoked)).email }), /was revoked/);
   });
 
@@ -122,25 +123,36 @@ describe("resend invitation", () => {
 });
 
 describe("revoke invitation", () => {
+  it("allows a manager to revoke sales invitations only", async () => {
+    const pendingSales = await invited("sales");
+    const result = await t.rpc<{ role: string }>(manager, "revoke_account_invitation", { p_user_id: pendingSales });
+    expect(result.role).toBe("sales");
+    expect((await profile(pendingSales)).is_active).toBe(false);
+    const pendingDeveloper = await invited("developer");
+    await expectDbError(t.rpc(manager, "revoke_account_invitation", { p_user_id: pendingDeveloper }), /only the founder can revoke/i);
+    expect((await profile(pendingDeveloper)).is_active).toBe(true);
+  });
+
   it("deactivates a never-signed-in account, marks it revoked and audits it", async () => {
     const id = await invited("client");
-    const res = await t.rpc<{ email: string }>(manager, "revoke_account_invitation", { p_user_id: id });
+    await expectDbError(t.rpc(manager, "revoke_account_invitation", { p_user_id: id }), /only the founder can revoke/i);
+    const res = await t.rpc<{ email: string }>(founder, "revoke_account_invitation", { p_user_id: id });
     const row = await profile(id);
     expect(res.email).toBe(row.email);
     expect(row.is_active).toBe(false);
     expect(row.invite_revoked_at).not.toBeNull();
     expect(row.deactivated_at).not.toBeNull();
     const [log] = await audits(id, "account.invitation_revoked");
-    expect(log.actor_id).toBe(manager);
+    expect(log.actor_id).toBe(founder);
 
     // A revoked account cannot be resent or revoked again…
-    await expectDbError(t.rpc(manager, "assert_can_resend_invitation", { p_user_id: id }), /was revoked/);
-    await expectDbError(t.rpc(manager, "revoke_account_invitation", { p_user_id: id }), /already deactivated/);
+    await expectDbError(t.rpc(founder, "assert_can_resend_invitation", { p_user_id: id }), /was revoked/);
+    await expectDbError(t.rpc(founder, "revoke_account_invitation", { p_user_id: id }), /already deactivated/);
     // …until it is reactivated, which clears the revocation.
-    await t.rpc(manager, "admin_update_staff", { p_user_id: id, p_role: "client", p_is_active: true, p_full_name: "Back Again", p_phone: "+91 98765 43210" });
+    await t.rpc(founder, "admin_update_staff", { p_user_id: id, p_role: "client", p_is_active: true, p_full_name: "Back Again", p_phone: "+91 98765 43210" });
     expect((await profile(id)).invite_revoked_at).toBeNull();
     await t.admin("update public.profiles set last_invited_at = now() - interval '2 hours' where id = $1", [id]);
-    await t.rpc(manager, "assert_can_resend_invitation", { p_user_id: id });
+    await t.rpc(founder, "assert_can_resend_invitation", { p_user_id: id });
   });
 
   it("refuses accounts that already accepted (deactivate them instead)", async () => {
@@ -166,7 +178,7 @@ describe("revoke invitation", () => {
     expect(row.blocked_by_founder).toBe(true);
     await expectDbError(t.rpc(manager, "assert_can_resend_invitation", { p_user_id: byFounder }), /blocked by the founder/);
 
-    const byManager = await invited("developer");
+    const byManager = await invited("sales");
     await t.rpc(manager, "revoke_account_invitation", { p_user_id: byManager });
     const [m] = await t.admin<{ blocked_by_founder: boolean }>("select blocked_by_founder from public.profiles where id = $1", [byManager]);
     expect(m.blocked_by_founder).toBe(false);

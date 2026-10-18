@@ -14,7 +14,7 @@ import {
   inviteLinkTtlSeconds,
   type InvitationStatus,
 } from "@/lib/domain/invitations";
-import { can, canManageRole, manageableRoles, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type Role } from "@/lib/domain/roles";
+import { can, canManageRole, canRevokeAccess, manageableRoles, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type Role } from "@/lib/domain/roles";
 import { formatMoney } from "@/lib/domain/money";
 import { telLink, whatsappLink } from "@/lib/domain/contact";
 import { formatDate } from "@/lib/format";
@@ -354,6 +354,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                         <EditAccountDialog
                           userId={s.id}
                           isSelf={isSelf}
+                          canChangeAccess={canRevokeAccess(user.role, s.role) && (isFounder || s.is_active) && !viewing && !blockedForMe}
                           allowedRoles={manageableRoles(user.role)}
                           initial={{ role: s.role, isActive: s.is_active, fullName: s.full_name, phone: s.phone ?? "", city: s.city ?? "", district: s.district ?? "" }}
                         />

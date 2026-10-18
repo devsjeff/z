@@ -45,8 +45,9 @@ describe("inviteLinkTtlSeconds", () => {
 describe("invitationActions", () => {
   const base = { isSelf: false, isActive: true, status: "pending" as const };
 
-  it("offers resend and revoke for unaccepted invitations the actor may manage", () => {
-    expect(invitationActions({ ...base, actorRole: "manager", targetRole: "developer" })).toEqual({ resend: true, revoke: true, accessLink: false });
+  it("offers managers revoke only for sales; founders may revoke manager invitations", () => {
+    expect(invitationActions({ ...base, actorRole: "manager", targetRole: "developer" })).toEqual({ resend: true, revoke: false, accessLink: false });
+    expect(invitationActions({ ...base, actorRole: "manager", targetRole: "sales" })).toEqual({ resend: true, revoke: true, accessLink: false });
     expect(invitationActions({ ...base, actorRole: "founder", targetRole: "manager", status: "expired" })).toEqual({ resend: true, revoke: true, accessLink: false });
   });
 

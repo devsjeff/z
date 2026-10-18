@@ -41,6 +41,12 @@ export function canManageRole(actor: Role | null | undefined, target: Role): boo
   return manageableRoles(actor).includes(target);
 }
 
+/** Founder controls every revocation; managers may revoke sales accounts only. */
+export function canRevokeAccess(actor: Role | null | undefined, target: Role): boolean {
+  if (actor === "founder") return target !== "founder";
+  return actor === "manager" && target === "sales";
+}
+
 /**
  * Capabilities used by the UI and as a first server-side gate. The database
  * (RLS policies and SECURITY DEFINER functions) enforces the same rules again,
@@ -77,7 +83,7 @@ export const CAPABILITIES = {
   "leads.view": ["founder", "manager", "sales"],
   "leads.manage": ["founder", "manager"],
   "packages.manage": ["founder"],
-  "quotes.view": ["founder", "manager", "sales"],
+  "quotes.view": ["founder", "manager"],
   "quotes.manage": ["founder", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 

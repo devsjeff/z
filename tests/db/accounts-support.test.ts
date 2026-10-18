@@ -54,6 +54,16 @@ describe("account hierarchy", () => {
       t.rpc(manager, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: false, p_full_name: "x", p_phone: null }),
       /cannot manage this account/,
     );
+    await expectDbError(
+      t.rpc(manager, "admin_update_staff", { p_user_id: otherDev, p_role: "developer", p_is_active: false, p_full_name: "Back To Dev", p_phone: null }),
+      /only the founder can revoke or restore/i,
+    );
+    await t.rpc(manager, "admin_update_staff", { p_user_id: sales, p_role: "sales", p_is_active: false, p_full_name: "Sales Agent", p_phone: "+91 98765 43210" });
+    await expectDbError(
+      t.rpc(manager, "admin_update_staff", { p_user_id: sales, p_role: "sales", p_is_active: true, p_full_name: "Sales Agent", p_phone: "+91 98765 43210", p_city: "Agra", p_district: "Agra" }),
+      /only the founder can revoke or restore/i,
+    );
+    await t.rpc(founder, "admin_update_staff", { p_user_id: sales, p_role: "sales", p_is_active: true, p_full_name: "Sales Agent", p_phone: "+91 98765 43210", p_city: "Agra", p_district: "Agra" });
     // The founder can do it.
     await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: false, p_full_name: "Paused", p_phone: null });
     await t.rpc(founder, "admin_update_staff", { p_user_id: otherManager, p_role: "manager", p_is_active: true, p_full_name: "Back", p_phone: "+91 98765 00002" });

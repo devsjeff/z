@@ -73,7 +73,13 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/temp
   let assigned = false;
   if (user.role === "developer") {
     const supabase = await createClient();
-    const { data } = await supabase.from("projects").select("id").eq("developer_id", user.id).eq("template_id", template.id).limit(1).maybeSingle();
+    const { data } = await supabase
+      .from("projects")
+      .select("id")
+      .or(`developer_id.eq.${user.id},co_developer_id.eq.${user.id}`)
+      .eq("template_id", template.id)
+      .limit(1)
+      .maybeSingle();
     assigned = Boolean(data);
   }
   if (!canAccessTemplateSource(user.role, assigned)) return Response.json({ error: "Template source is available only to the founder or a developer assigned this design." }, { status: 403 });

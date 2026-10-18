@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { availableTransitions, isTransitionAllowed, projectNextStep, statusProgressIndex } from "@/lib/domain/project-status";
-import { can, CAPABILITIES, ROLES } from "@/lib/domain/roles";
+import { can, canRevokeAccess, CAPABILITIES, ROLES } from "@/lib/domain/roles";
 import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
 import { isSafeHttpsUrl, safeRedirectPath } from "@/lib/domain/urls";
 import { navFor } from "@/components/app-shell/nav-items";
@@ -61,6 +61,14 @@ describe("project transitions", () => {
 });
 
 describe("role capabilities", () => {
+  it("lets managers revoke sales access only; founders can revoke other staff access", () => {
+    expect(canRevokeAccess("manager", "sales")).toBe(true);
+    for (const role of ["manager", "developer", "client"] as const) {
+      expect(canRevokeAccess("manager", role)).toBe(false);
+      expect(canRevokeAccess("founder", role)).toBe(true);
+    }
+  });
+
   it("reserves financial approvals and staff management for the founder", () => {
     for (const cap of ["payment.approve", "refund.approve", "staff.manage", "audit.view"] as const) {
       expect(ROLES.filter((r) => can(r, cap))).toEqual(["founder"]);

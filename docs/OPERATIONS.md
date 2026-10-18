@@ -15,6 +15,8 @@ Set `CAREER_IP_HASH_SECRET` to a private random value in the server environment 
 
 Template source archives are restricted at both the download route and gallery UI: founders can download every design, while developers can download only a design attached to a project assigned to them. Sales, managers, clients and signed-out visitors cannot download source archives. Public design previews remain available to everyone.
 
+Financial and deal records use database access controls as well as page permissions. Only managers and founders can read full payment records or quote records; assigned sales and developers receive only a payment reference, type and status for their own project. Clients see their own quote only through its expiring customer link. Managers can revoke access for sales accounts only. The founder can revoke manager, developer, sales and client access; only the founder can restore access after it has been revoked. Apply migration `20261025000100_restrict_employee_financial_reads_and_revoke_access.sql` through the reviewed Supabase migration process.
+
 ## Cleanup and retention
 
 | Data | Kept | Removed by cleanup |

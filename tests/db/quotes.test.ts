@@ -249,8 +249,8 @@ describe("quotes", () => {
     await t.admin("update leads set assigned_to = $1 where id = $2", [sales, leadId]);
     const quoteId = await createQuote(founder, { p_lead_id: leadId, p_package_id: packageId });
     expect(await t.query(manager, "select id from quotes where id = $1", [quoteId])).toHaveLength(1);
-    expect(await t.query(sales, "select id from quotes where id = $1", [quoteId])).toHaveLength(1);
-    expect(await t.query(sales, "select id from quote_versions where quote_id = $1", [quoteId])).toHaveLength(1);
+    expect(await t.query(sales, "select id from quotes where id = $1", [quoteId])).toHaveLength(0);
+    expect(await t.query(sales, "select id from quote_versions where quote_id = $1", [quoteId])).toHaveLength(0);
     const otherSales = await t.createStaff("sales");
     for (const who of [dev, client, otherSales]) {
       expect(await t.query(who, "select id from quotes where id = $1", [quoteId])).toEqual([]);
@@ -542,7 +542,7 @@ describe("instant purchase", () => {
       [order.project_id],
     );
     expect(project).toEqual({ acquisition: "agent_referral", referral_agent_id: sales, sales_agent_id: sales });
-    expect(await t.query(sales, "select id from quotes where id = $1", [order.quote_id])).toHaveLength(1);
+    expect(await t.query(sales, "select id from quotes where id = $1", [order.quote_id])).toHaveLength(0);
 
     const phone = "+91 70000 11111";
     const customer = { name: "Spam", phone, email: "", business_name: "", category: "", city: "", message: "" };

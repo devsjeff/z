@@ -160,11 +160,13 @@ export function AddAccountDialog({ allowedRoles }: { allowedRoles: Role[] }) {
 export function EditAccountDialog({
   userId,
   isSelf,
+  canChangeAccess,
   allowedRoles,
   initial,
 }: {
   userId: string;
   isSelf: boolean;
+  canChangeAccess: boolean;
   allowedRoles: Role[];
   initial: { role: Role; isActive: boolean; fullName: string; phone: string; city: string; district: string };
 }) {
@@ -214,7 +216,7 @@ export function EditAccountDialog({
           </div>
         </div>
         <PlaceFields id={`edit-${userId}`} role={role} city={city} district={district} setCity={setCity} setDistrict={setDistrict} />
-        {!isSelf && (
+        {!isSelf && canChangeAccess ? (
           <div className="grid gap-1.5">
             <Label htmlFor={`active-${userId}`}>Access</Label>
             <NativeSelect id={`active-${userId}`} value={isActive ? "active" : "inactive"} onChange={(e) => setIsActive(e.target.value === "active")}>
@@ -222,7 +224,12 @@ export function EditAccountDialog({
               <option value="inactive">Deactivated — access removed</option>
             </NativeSelect>
           </div>
-        )}
+        ) : !isSelf ? (
+          <div className="grid gap-1.5">
+            <Label>Access</Label>
+            <p className="text-sm text-muted-foreground">{isActive ? "Active" : "Deactivated"} · Only the founder can change this account’s access.</p>
+          </div>
+        ) : null}
       </div>
     </ActionDialog>
   );

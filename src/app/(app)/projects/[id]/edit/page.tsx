@@ -22,7 +22,7 @@ export default async function EditProjectPage({ params, searchParams }: PageProp
   const canCorrect = !isDraft && can(user.role, "project.correct") && !["completed", "cancelled"].includes(project.status);
   if (!canEditDraft && !canCorrect) redirect(`/projects/${id}`);
 
-  const { pages, assets } = await getProjectRelations(id);
+  const { pages, assets } = await getProjectRelations(id, user.role);
   return (
     <div className="mx-auto grid max-w-4xl gap-6">
       <PageHeader

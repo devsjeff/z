@@ -333,6 +333,37 @@ export function RevokeInvitationButton({ userId, name, email }: { userId: string
   );
 }
 
+export function RevokeStaffAccessButton({
+  userId,
+  name,
+  role,
+  phone,
+  city,
+  district,
+}: {
+  userId: string;
+  name: string;
+  role: Role;
+  phone: string;
+  city: string;
+  district: string;
+}) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="text-destructive">
+          <Ban /> Revoke access
+        </Button>
+      }
+      title={`Revoke ${name}'s access?`}
+      description="They will lose access to the portal and be signed out. Project records and history are kept. Reassign any active projects before they can continue working."
+      confirmLabel="Revoke access"
+      destructive
+      onConfirm={() => updateStaffAction(userId, { role, isActive: false, fullName: name, phone, city, district })}
+    />
+  );
+}
+
 export function ClientProjectsDialog({
   userId,
   name,

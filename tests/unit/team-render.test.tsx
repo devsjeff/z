@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const manager = { id: "m1", email: "m@example.test", fullName: "Manny Manager", role: "manager", phone: "+91 90000 00001" };
+let renderUser = manager;
 const profiles = [
   { id: "m1", email: "m@example.test", full_name: "Manny Manager", role: "manager", phone: "+91 90000 00001", is_active: true, city: "Pune", district: "Pune", blocked_by_founder: false, created_at: "2026-01-01", last_invited_at: null, deactivated_at: null },
   { id: "s1", email: "s1@example.test", full_name: "Sita Sales", role: "sales", phone: "+91 90000 00002", is_active: true, city: "Indore", district: "Indore", blocked_by_founder: false, created_at: "2026-01-01", last_invited_at: null, deactivated_at: null },
@@ -24,7 +25,7 @@ vi.mock("next/navigation", () => ({
   redirect: () => undefined,
   notFound: () => undefined,
 }));
-vi.mock("@/lib/auth/session", () => ({ requireCapability: async () => manager, requireUser: async () => manager }));
+vi.mock("@/lib/auth/session", () => ({ requireCapability: async () => renderUser, requireUser: async () => renderUser }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     from: (table: string) => {
@@ -43,6 +44,14 @@ async function render(searchParams: Record<string, string> = {}) {
 }
 
 describe("team page", () => {
+  it("shows the founder a direct revoke action for active manager and developer accounts", async () => {
+    renderUser = { ...manager, id: "f1", role: "founder", fullName: "Founder" };
+    const html = await render();
+    expect(html).toContain("Revoke access");
+    expect(html.match(/Revoke access/g)).toHaveLength(3); // manager, sales and active developer rows
+    renderUser = manager;
+  });
+
   it("shows areas, founder blocks, missing details and lifetime numbers", async () => {
     const html = await render();
     expect(html).toContain("Blocked by founder");

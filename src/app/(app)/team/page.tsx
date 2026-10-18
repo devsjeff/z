@@ -30,6 +30,7 @@ import {
   EditAccountDialog,
   ResendInvitationButton,
   RevokeInvitationButton,
+  RevokeStaffAccessButton,
   SendAccessLinkButton,
   SetPasswordDialog,
   ViewAsButton,
@@ -337,6 +338,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                     <div className="flex flex-wrap justify-end gap-1">
                       {isFounder && !viewing && s.is_active && !isSelf && ["manager", "developer", "sales"].includes(s.role) && (
                         <ViewAsButton userId={s.id} name={s.full_name} />
+                      )}
+                      {isFounder && !viewing && s.is_active && !isSelf && s.role !== "founder" && (
+                        <RevokeStaffAccessButton userId={s.id} name={s.full_name} role={s.role} phone={s.phone ?? ""} city={s.city ?? ""} district={s.district ?? ""} />
                       )}
                       {manageable && s.role === "client" && clientsSupported && (
                         <ClientProjectsDialog userId={s.id} name={s.full_name} granted={accessByUser.get(s.id) ?? []} available={available} />

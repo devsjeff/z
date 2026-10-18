@@ -4,8 +4,10 @@ import { EDUCATION_TEMPLATES, HOTEL_TEMPLATES, RETAIL_TEMPLATES, SALON_TEMPLATES
 import { AUTOMOBILE_TEMPLATES, EVENT_TEMPLATES, INTERIOR_TEMPLATES, PHOTOGRAPHY_TEMPLATES, REAL_ESTATE_TEMPLATES } from "./catalog/more";
 import { PREMIUM_TEMPLATES } from "./catalog/premium";
 import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
-import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook } from "./types";
+import { LATEST_TEMPLATES } from "./catalog/latest";
+import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
 import { templateTier } from "./tiers";
+export { templateTier };
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
 export const SITE_TEMPLATES: readonly SiteTemplate[] = [
@@ -25,12 +27,38 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...EVENT_TEMPLATES,
   ...PREMIUM_TEMPLATES,
   ...INDIA_PREMIUM_TEMPLATES,
+  ...LATEST_TEMPLATES,
 ].map((template) => ({
   ...template,
   pageMode: template.pageMode ?? (templateTier(template) === "premium" ? "multi" : "single"),
 }));
 
 export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
+
+/** Curated visual tiers. Premium designs receive the largest previews; custom is a no-template option. */
+export const WEBSITE_TIER_LABELS: Record<WebsiteTier, string> = {
+  basic: "Basic",
+  standard: "Standard",
+  premium: "Premium",
+  custom: "Custom",
+};
+export const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = {
+  basic: "Up to 5 pages, mobile-first layout, WhatsApp and call buttons, map, enquiry form and service prices.",
+  standard: "Up to 12 pages, brand-matched design, English and Hindi, SEO setup, gallery, reviews and FAQ.",
+  premium: "Up to 20 pages, bespoke editorial design, advanced booking or ordering flows, SEO and analytics, priority launch support.",
+  custom: "A one-off design and feature plan. Scope, milestones and rupee price are agreed in writing before work starts.",
+};
+
+/** Fictional menu/service prices shown inside a sample site, never the agency's project quote. */
+export function samplePriceRange(template: SiteTemplate): { low: number; high: number; count: number } | null {
+  const prices = [
+    ...(template.demo.services ?? []).flatMap((item) => item.price === undefined ? [] : [item.price]),
+    ...(template.demo.plans ?? []).map((plan) => plan.price),
+    ...(template.demo.menu ?? []).flatMap((group) => group.items.flatMap((item) => item.price === undefined ? [] : [item.price])),
+  ];
+  if (!prices.length) return null;
+  return { low: Math.min(...prices), high: Math.max(...prices), count: prices.length };
+}
 
 /** Same rule as the database CHECK on projects.template_id. */
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]{3,80}$/;
@@ -99,6 +127,7 @@ export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot 
     style: template.style,
     pages: [...template.pages],
     features: [...template.features],
+    tier: templateTier(template),
   };
 }
 

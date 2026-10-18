@@ -8,8 +8,11 @@ import {
   getTemplate,
   isTemplateAllowedFor,
   resolveTemplateSelection,
+  templateTier,
   TEMPLATE_ID_PATTERN,
 } from "@/lib/site-templates/catalog";
+
+const WEBSITE_PACKAGES = ["Basic", "Standard", "Premium", "Custom", "Starter", "Business"] as const;
 
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -109,6 +112,7 @@ export const detailsSchema = z.object({
     .min(0)
     .max(MAX_AMOUNT_SUBUNITS, "Budget is too large.")
     .nullable(),
+  quoteAmount: z.number().int().min(0).max(MAX_AMOUNT_SUBUNITS).nullable(),
   referenceUrls: z
     .array(z.string().trim().refine(isSafeHttpsUrl, "Each reference link must start with https://"))
     .max(10, "Add at most 10 reference links."),
@@ -156,8 +160,25 @@ export function checkDesign(v: DesignInput, ctx: z.RefinementCtx, required: bool
 }
 
 export const designSchema = z
-  .object({ category: z.enum(BUSINESS_CATEGORIES).optional(), ...designFields })
-  .superRefine((v, ctx) => checkDesign(v, ctx, true));
+  .object({ category: z.enum(BUSINESS_CATEGORIES).optional(), packageName: z.string().trim().max(120).default(""), ...designFields })
+  .superRefine((v, ctx) => {
+    checkDesign(v, ctx, true);
+    if (!(WEBSITE_PACKAGES as readonly string[]).includes(v.packageName)) {
+      ctx.addIssue({ code: "custom", path: ["packageName"], message: "Choose Basic, Standard, Premium or Custom." });
+      return;
+    }
+    const normalized = v.packageName.toLowerCase() === "starter" ? "basic" : v.packageName.toLowerCase() === "business" ? "standard" : v.packageName.toLowerCase();
+    if (normalized === "custom" && v.designMode !== "custom") {
+      ctx.addIssue({ code: "custom", path: ["designMode"], message: "Choose Custom design for the Custom website package." });
+    } else if (normalized !== "custom" && v.designMode === "custom") {
+      ctx.addIssue({ code: "custom", path: ["designMode"], message: "Choose the matching package for this Custom design, or select a template." });
+    } else if (v.designMode === "template") {
+      const template = getTemplate(v.templateId);
+      if (template && templateTier(template) !== normalized) {
+        ctx.addIssue({ code: "custom", path: ["templateId"], message: `Choose a ${normalized} design for the selected package.` });
+      }
+    }
+  });
 
 // ---------------------------------------------------------------- full / draft
 
@@ -168,7 +189,12 @@ const submitBase = clientSchema
   .extend(designFields);
 
 /** Full submission: every step must be valid. */
-export const intakeSubmitSchema = submitBase.superRefine((v, ctx) => checkDesign(v, ctx, true));
+export const intakeSubmitSchema = submitBase.superRefine((v, ctx) => {
+  checkDesign(v, ctx, true);
+  if (!(WEBSITE_PACKAGES as readonly string[]).includes(v.packageName)) {
+    ctx.addIssue({ code: "custom", path: ["packageName"], message: "Choose a website package before submitting." });
+  }
+});
 export type IntakeSubmit = z.infer<typeof intakeSubmitSchema>;
 
 /**
@@ -201,6 +227,7 @@ export const intakeDraftSchema = z
     priority: z.enum(PRIORITIES).default("normal"),
     packageName: z.string().trim().max(120).default(""),
     budgetEstimate: z.number().int().min(0).max(MAX_AMOUNT_SUBUNITS).nullable().default(null),
+    quoteAmount: z.number().int().min(0).max(MAX_AMOUNT_SUBUNITS).nullable().default(null),
     referenceUrls: z.array(z.string().trim().max(2048)).max(10).default([]),
     requirements: z.string().trim().max(5000).default(""),
     confirmed: z.boolean().default(false),
@@ -246,6 +273,7 @@ export function toRpcPayload(input: IntakeDraft) {
       priority: input.priority,
       package_name: input.packageName,
       budget_estimate: input.budgetEstimate,
+      quote_amount: input.quoteAmount,
       reference_urls: input.referenceUrls.filter(Boolean),
       requirements: input.requirements,
       page_mode: input.pageMode,

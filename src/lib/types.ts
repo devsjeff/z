@@ -51,6 +51,7 @@ export interface ProjectRow {
   requirements: string;
   package_name: string;
   budget_estimate: number | null;
+  quote_amount: number | null;
   reference_urls: string[];
   page_mode: "default" | "custom";
   confirmed: boolean;
@@ -88,6 +89,7 @@ export interface ProjectSnapshot {
   requirements: string;
   package_name: string;
   budget_estimate: number | null;
+  quote_amount?: number | null;
   reference_urls: string[];
   deadline: string | null;
   priority: Priority;

@@ -169,6 +169,7 @@ export function toFormValues(project: ProjectDetail, pages: ProjectPageRow[]): I
     priority: project.priority,
     packageName: project.package_name,
     budgetText: project.budget_estimate !== null ? subunitsToMajorString(project.budget_estimate) : "",
+    quoteText: project.quote_amount !== null ? subunitsToMajorString(project.quote_amount) : "",
     referenceUrlsText: project.reference_urls.join("\n"),
     requirements: project.requirements,
     confirmed: project.confirmed,

@@ -138,6 +138,7 @@ export function intakePayload(overrides: { client?: object; project?: object; pa
       priority: "normal",
       package_name: "Standard",
       budget_estimate: 2500000,
+      quote_amount: 10000000000,
       reference_urls: ["https://example.com/inspiration"],
       requirements: "Bright, energetic design.",
       page_mode: "default",

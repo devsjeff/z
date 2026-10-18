@@ -2,30 +2,27 @@
 
 The website and operating system for **ZEP Tech Solution**, a web development agency. It runs the whole path from a visitor's first enquiry to a live website, payment and after-sales support:
 
-- **Public website** (`/`, `/designs`, `/support-centre`): services, 42 live sample designs across 14 business types, FAQ, and a **free-quote form** that lands in the team's Enquiries inbox.
-- **Sales agents** show clients designs, fill in a guided request and track their projects. Each agent has a private **referral link**; enquiries that arrive through it are credited to them.
-- **Managers** review requests, assign developers, handle enquiries and support, request payments, and **create developer, sales and client accounts** (email + password).
+- **Public website** (`/`, `/designs`, `/pricing`, `/support-centre`): services, 82 live sample designs across 14 business categories, Basic / Standard / Premium options, online checkout for eligible packages, FAQ, and a quote form that lands in the team's Enquiries inbox.
+- **Sales agents** show clients designs, create quotes and guided requests, manage their assigned enquiry pipeline and follow-ups, and track projects. Each agent has a private **referral link**; enquiries that arrive through it are credited to them.
+- **Managers** review requests, assign developers, manage the enquiry pipeline and activity history, handle support, prepare quotes, request payments, and **create developer, sales and client accounts** (email + password).
 - **Developers** see only their assigned projects, post progress and share preview/live links.
 - **The founder (CEO)** has full control: creates and removes managers and anyone else, sets emails and passwords, approves payments and refunds, sets commission/discount rates, sees the audit log, and can **view the portal as any manager, sales agent or developer** (read-only).
 - **Clients** log in to a separate **client portal** to follow progress, see payments, and raise bug reports, questions, change requests or remote-support requests.
 - A built-in **Help assistant** (bottom-right) answers common questions from a hand-written FAQ. It uses **no AI and no external service**.
 
-> **Two database updates are waiting.** If you set the portal up before these changes, run `npx supabase db push` to apply
-> `20261017000100_accounts_clients_support.sql` (client accounts, support desk, account hierarchy, 5 new business types) and
-> `20261018000100_leads_referrals.sql` (public enquiries, referral links, commission/discount). Until then those screens show a
-> "needs the latest database update" note instead of failing.
+> **Database setup:** migrations are versioned in `supabase/migrations/`. After linking a Supabase project, run `npx supabase db push` to apply every migration that is not yet installed. The current schema includes client accounts and support, referrals and lead attribution, follow-up reminders and activity history, package pricing and quotes, website tiers, and assignment controls.
 
 > **Status at a glance**
 >
-> | Area | State |
-> |---|---|
-> | App, UI, business rules, migrations, RLS policies | Implemented. Unit and database tests pass locally. |
-> | Database security (RLS, functions, storage policy) | Verified against real PostgreSQL in-process (PGlite) with Supabase-like roles. |
-> | Website template gallery and public demo previews | Implemented. Rendering, catalog rules, selection storage and access rules are covered by tests; demo pages checked in a browser. The signed-in gallery screens need a Supabase project to view. |
-> | Supabase Auth / Storage / email delivery | Implemented. **Not yet verified against a live Supabase project** (none was connected during development). |
-> | Razorpay | Implemented (Payment Links, webhooks, refunds, reconciliation). **Not verified against Razorpay.** Default mode is **SIMULATED** (no real money; clearly labelled). |
-> | Scheduled cleanup | Implemented (dry-run by default). **Not scheduled** until you deploy and set `CRON_SECRET`. |
-> | Backups, SMS / phone OTP | Not configured. Phone numbers are stored on staff profiles; OTP sign-in is a documented optional enhancement. |
+> | Area                                               | State                                                                                                                                                                               |
+> | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+> | App, UI, business rules, migrations, RLS policies  | Implemented. Run `npm run check` and review CI for the current verification status.                                                                                                 |
+> | Database security (RLS, functions, storage policy) | Verified against real PostgreSQL in-process (PGlite) with Supabase-like roles.                                                                                                      |
+> | Website template gallery and public demo previews  | Implemented. 82 live sample designs across 14 categories, with Basic / Standard / Premium tiers, search and filters. The signed-in gallery screens need a Supabase project to view. |
+> | Supabase Auth / Storage / email delivery           | Implemented. **Not yet verified against a live Supabase project** (none was connected during development).                                                                          |
+> | Razorpay                                           | Implemented (Payment Links, webhooks, refunds, reconciliation). **Not verified against Razorpay.** Default mode is **SIMULATED** (no real money; clearly labelled).                 |
+> | Scheduled cleanup                                  | Implemented (dry-run by default). **Not scheduled** until you deploy and set `CRON_SECRET`.                                                                                         |
+> | Backups, SMS / phone OTP                           | Not configured. Phone numbers are stored on staff profiles; OTP sign-in is a documented optional enhancement.                                                                       |
 
 ---
 
@@ -53,16 +50,16 @@ Open http://localhost:3000. You will see the sign-in page with a "Setup required
 
 - **Node.js 20.9 or newer.** Developed on Node 24. Check with `node -v`.
 - **A Supabase account** (free tier is fine): https://supabase.com
-- *Optional:* **Docker Desktop**, only if you want to run Supabase on your own computer instead of in the cloud.
-- *Optional:* **A Razorpay account**, only for real payment links. The app works in simulated mode without one.
+- _Optional:_ **Docker Desktop**, only if you want to run Supabase on your own computer instead of in the cloud.
+- _Optional:_ **A Razorpay account**, only for real payment links. The app works in simulated mode without one.
 
 ### 2.2 Create the Supabase project
 
 1. In the Supabase Dashboard, click **New project**. Choose a region near your team (e.g. Mumbai) and a strong database password. Save that password in your password manager.
 2. Open **Project Settings → API keys** and copy:
    - the **Project URL**
-   - the **Publishable key** (`sb_publishable_…`, or the legacy *anon* key)
-   - the **Secret key** (`sb_secret_…`, or the legacy *service_role* key). **Keep this secret.** It bypasses all access rules.
+   - the **Publishable key** (`sb_publishable_…`, or the legacy _anon_ key)
+   - the **Secret key** (`sb_secret_…`, or the legacy _service_role_ key). **Keep this secret.** It bypasses all access rules.
 3. Open **Authentication → Sign In / Providers**:
    - Turn **OFF "Allow new users to sign up"**. Staff are added only by founder invitations.
    - Keep the **Email** provider enabled. Set the minimum password length to **10**.
@@ -74,6 +71,7 @@ Open http://localhost:3000. You will see the sign-in page with a "Setup required
    - **Reset password**: use the content of [`supabase/templates/recovery.html`](supabase/templates/recovery.html)
 
    Without this change, invitation and reset links will not sign people in.
+
 6. **Email delivery:** Supabase's built-in email sender is only for testing and allows very few emails per hour. Before inviting real staff, set up a real email provider under **Authentication → Emails → SMTP Settings** (e.g. Resend, SendGrid, Amazon SES).
 
 ### 2.3 Apply the database migrations
@@ -94,7 +92,7 @@ npx supabase db push
 
 `YOUR_PROJECT_REF` is the id in your project URL (`https://YOUR_PROJECT_REF.supabase.co`). The link step asks for the database password from step 2.2.
 
-**Check it worked:** in the Dashboard, **Table Editor** should list `profiles`, `projects`, `payments` and the other tables, each marked *RLS enabled*. **Storage** should show a **private** bucket called `project-assets`.
+**Check it worked:** in the Dashboard, **Table Editor** should list `profiles`, `projects`, `payments` and the other tables, each marked _RLS enabled_. **Storage** should show a **private** bucket called `project-assets`.
 
 <details>
 <summary>Alternative: run Supabase locally with Docker</summary>
@@ -108,6 +106,7 @@ This prints a local API URL and keys. `supabase/config.toml` already disables pu
 ```bash
 npx supabase db reset
 ```
+
 </details>
 
 ### 2.4 Configure environment variables
@@ -118,20 +117,20 @@ Copy the example file and fill in the values:
 cp .env.example .env.local
 ```
 
-| Variable | Public? | What it is |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | public | Supabase Project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | public | Publishable (anon) key. Safe in the browser because every table has RLS. |
-| `NEXT_PUBLIC_APP_URL` | public | This app's URL, e.g. `http://localhost:3000` |
-| `SUPABASE_SECRET_KEY` | **server only** | Secret / service-role key |
-| `PAYMENTS_MODE` | server only | `simulated` (default) or `razorpay` |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | **server only** | Razorpay API keys (use `rzp_test_…` first) |
-| `RAZORPAY_WEBHOOK_SECRET` | **server only** | The secret you type when creating the Razorpay webhook |
-| `CRON_SECRET` | **server only** | Random string of 32+ characters. Protects the cleanup job and the detailed health check. |
-| `CLEANUP_ALLOW_DESTRUCTIVE` | server only | Must be exactly `true` before cleanup deletes anything |
-| `CLEANUP_DRAFT_RETENTION_DAYS` | server only | Days before an untouched draft can be cleaned up (default 60, minimum 14) |
-| `DEMO_USER_PASSWORD` | dev only | Password for demo users created by `npm run seed:demo` |
-| `E2E_*` | dev only | Demo accounts for the Playwright workflow tests |
+| Variable                                  | Public?         | What it is                                                                               |
+| ----------------------------------------- | --------------- | ---------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                | public          | Supabase Project URL                                                                     |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | public          | Publishable (anon) key. Safe in the browser because every table has RLS.                 |
+| `NEXT_PUBLIC_APP_URL`                     | public          | This app's URL, e.g. `http://localhost:3000`                                             |
+| `SUPABASE_SECRET_KEY`                     | **server only** | Secret / service-role key                                                                |
+| `PAYMENTS_MODE`                           | server only     | `simulated` (default) or `razorpay`                                                      |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | **server only** | Razorpay API keys (use `rzp_test_…` first)                                               |
+| `RAZORPAY_WEBHOOK_SECRET`                 | **server only** | The secret you type when creating the Razorpay webhook                                   |
+| `CRON_SECRET`                             | **server only** | Random string of 32+ characters. Protects the cleanup job and the detailed health check. |
+| `CLEANUP_ALLOW_DESTRUCTIVE`               | server only     | Must be exactly `true` before cleanup deletes anything                                   |
+| `CLEANUP_DRAFT_RETENTION_DAYS`            | server only     | Days before an untouched draft can be cleaned up (default 60, minimum 14)                |
+| `DEMO_USER_PASSWORD`                      | dev only        | Password for demo users created by `npm run seed:demo`                                   |
+| `E2E_*`                                   | dev only        | Demo accounts for the Playwright workflow tests                                          |
 
 Never put a secret in a variable that starts with `NEXT_PUBLIC_`; those values are sent to every browser.
 
@@ -177,21 +176,22 @@ This creates demo staff (`demo.founder@example.test`, `demo.manager@…`, `demo.
 
 ### 2.8 Updating an existing installation
 
-The template gallery adds one migration, `supabase/migrations/20261016000100_site_templates.sql`. It adds the five new business categories, optional state/PIN/address fields, and the project's design selection. Existing projects are untouched and show "No design recorded". Apply it like any other migration:
+Pull the latest application code, then apply all migrations that are not yet installed:
 
 ```bash
 npx supabase db push
 ```
 
-No new environment variables or external services are needed.
+This advances the existing database through the versioned schema changes. Review the migration files in `supabase/migrations/` before applying changes to a production project. Recent migrations include design snapshots, client accounts and support, referral attribution and the lead CRM, team assignment, payment integrity, quotes and packages, and website tiers. No new environment variables or external services are needed for these features.
 
 ---
 
 ## 3. ZEP website, accounts and client portal
 
-**Public website.** `/` (home), `/designs` (gallery with category filter and search) and `/support-centre` are public. Every design opens a live sample at `/demo/<design>`. "I like this design" and "Ask for a quote" pre-fill the **free-quote form**. The form is protected by a hidden honeypot field, a minimum fill time and database rate limits (3 per phone per day, 5 per network per hour). Submissions are stored by the server with the service role (`submit_public_lead`) and appear under **Enquiries** (`/leads`).
+**Public website.** `/` (home), `/designs` (gallery with category filter and search), `/pricing`, `/checkout/<package>`, and `/support-centre` are public. Every design opens a live sample at `/demo/<design>`. "I like this design" and "Ask for a quote" pre-fill the enquiry form. The form is protected by a hidden honeypot field, a minimum fill time and database rate limits (3 per phone per day, 5 per network per hour). Submissions are stored by the server with the service role (`submit_public_lead`) and appear under **Enquiries** (`/leads`).
 
 **Commission and direct-customer discount (internal only).** Nothing about this appears on public pages or in the client portal, and client accounts cannot read the rates.
+
 - A project created by a sales agent, or an enquiry that came through an agent's referral link (`/?ref=CODE`, remembered for 30 days in an http-only cookie), is marked **agent** / **agent referral** and earns that agent the commission rate.
 - A customer who comes directly (website without a referral, or a request created by a manager/founder) is marked **direct** and gets the direct-customer discount rate.
 - The founder sets both rates (0–50%) in **Settings → Business settings**. Each project keeps the rate it was created with; founders and managers can correct the source on the project page ("Source & commission"). **Reports → Agent commission** totals commission on money actually received after refunds.
@@ -202,12 +202,14 @@ No new environment variables or external services are needed.
 
 **Client portal** (`/portal`): progress, stage timeline, preview/live links, payment links and receipts, support requests (bug, question, remote support, change request) with replies from the team, notifications and password change. Staff handle requests in **Support desk** (`/support`); internal notes there are never shown to clients.
 
+**Enquiry CRM** (`/leads`): new → contacted → qualified → quote sent → won / lost pipeline, assigned owner, next follow-up date, overdue reminders, notes and call/status activity history. Original referral and creator attribution stays attached when the owner changes. Sales users see their own or assigned enquiries; managers and the founder can review the full pipeline.
+
 ## 4. Website template gallery
 
 Sales agents can show clients real website designs on a phone or laptop, then send the exact choice to developers.
 
 - **Where:** "Website templates" in the menu (`/templates`), and the **Design** step of every new request.
-- **What's included:** 42 designs, 3 for each business type: Gym / Fitness, Restaurant / Café, Hospital / Clinic, Catering, Salon / Spa, Coaching / Education, Hotel / Travel, Local shop / Retail, Professional / Home services, Real estate / Builder, Photography / Studio, Automobile / Garage, Interior design, and Events / Wedding planner. The last five need the `20261017` database update before they can be saved on a request. "Other business" can use any design, or **Custom design / No template**.
+- **What's included:** 82 designs across 14 business categories: Gym / Fitness, Restaurant / Café, Hospital / Clinic, Catering, Salon / Spa, Coaching / Education, Hotel / Travel, Local shop / Retail, Professional / Home services, Real estate / Builder, Photography / Studio, Automobile / Garage, Interior design, and Events / Wedding planner. **Other business** can use any design, or **Custom design / No template**.
 - **Preview:** each design renders live (not a screenshot) at **Desktop, Tablet and Mobile** widths. Cards show the design itself, its style, who it suits, its default pages and features. Search by name, style or feature (e.g. "dark", "menu", "WhatsApp").
 - **Customer link:** "Copy link" or "Open customer view" gives a public page at `/demo/<design>`. It contains **only fixed sample content** (a fictional business, labelled "SAMPLE DESIGN"), with no client, project, payment or staff information and no working phone numbers. It is safe to send on WhatsApp.
 - **Selecting:** choosing a design fills the request's recommended pages from that design (still fully editable). The project stores the design id, version and a **snapshot**, so later catalog changes never silently change an agreed request.
@@ -241,11 +243,11 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 
 ## 6. Testing
 
-| Command | What it covers |
-|---|---|
-| `npm test` | Unit tests (validation, transitions, permissions, money, URLs, uploads, signatures, webhooks, help bot) **and** database tests. The database tests apply the real migrations to in-memory PostgreSQL and check RLS, cross-role denial, privilege escalation, idempotent payments, refunds, storage access and cleanup safety. |
+| Command            | What it covers                                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`         | Unit tests (validation, transitions, permissions, money, URLs, uploads, signatures, webhooks, help bot) **and** database tests. The database tests apply the real migrations to in-memory PostgreSQL and check RLS, cross-role denial, privilege escalation, idempotent payments, refunds, storage access and cleanup safety.                                |
 | `npm run test:e2e` | Playwright. **Smoke tests** always run (auth redirects, webhook signature rejection, security headers). **Workflow tests** (sales → manager → developer → delivery, access denial, staff management, simulated payment and refund) run only when the `E2E_*` variables point at demo users in a non-production Supabase project; otherwise they are skipped. |
-| `npm run check` | Lint + type check + all Vitest tests |
+| `npm run check`    | Lint + type check + all Vitest tests                                                                                                                                                                                                                                                                                                                         |
 
 `e2e/checkout.spec.ts` checks the public pricing, checkout and quote pages without Supabase. Its full purchase test (package → design → server price → payment page, never marked paid) also runs when `E2E_CHECKOUT=1` is set against a seeded, simulated-mode test project (`npm run seed:demo` creates the pre-approved "Starter Website" package).
 
@@ -286,7 +288,7 @@ E2E_PASSWORD=<same as DEMO_USER_PASSWORD>
 │   │   ├── domain/            roles, project status rules, page templates, money, uploads, urls
 │   │   ├── payments/          Razorpay client, signatures, webhook parsing, payment service
 │   │   ├── maintenance/       cleanup job, cron auth
-│   │   ├── site-templates/    template catalog (27 designs), types, selection rules
+│   │   ├── site-templates/    template catalog (82 designs), tiers, types, selection rules
 │   │   ├── help/              Q&A knowledge base + matcher (no AI)
 │   │   ├── supabase/          server / browser / admin clients
 │   │   ├── auth/session.ts    data-access layer (who is signed in, role checks)
@@ -317,6 +319,6 @@ E2E_PASSWORD=<same as DEMO_USER_PASSWORD>
 - Currency is INR. Amounts are stored as integer paise; the schema accepts any 3-letter currency for future use.
 - Customer-facing payments use **Razorpay Payment Links**: no checkout page to host, and the link can be shared on WhatsApp. Order signature verification is also implemented for a future Standard Checkout flow.
 - Allowed uploads: PNG, JPG, WebP, GIF, PDF, at most 10 MB each and 20 per project. SVG is refused because it can contain scripts.
-- Sales agents can see the payment *summary* (amount and status) of their own projects but cannot create or change payments.
+- Sales agents can see the payment _summary_ (amount and status) of their own projects but cannot create or change payments.
 - Managers can raise refund requests; only the founder can approve them.
 - Default retention: abandoned drafts after 60 days, read notifications after 90 days, orphaned uploads after 24 hours. Payments, refunds, webhook events, audit logs and submitted projects are never deleted by cleanup.

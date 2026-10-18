@@ -255,6 +255,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 {(isStaff || actor === "sales_owner") && (
                   <DetailRow label="Budget estimate">{project.budget_estimate !== null ? formatMoney(project.budget_estimate) : "—"}</DetailRow>
                 )}
+                <DetailRow label="Written project quote">{project.quote_amount !== null ? formatMoney(project.quote_amount) : "Not entered"}</DetailRow>
                 <DetailRow label="Reference links">
                   {project.reference_urls.length ? (
                     <ul className="grid gap-1">

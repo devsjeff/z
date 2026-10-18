@@ -108,8 +108,8 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "templates-show-client",
     question: "How do I show website designs to a client?",
     answer:
-      "Open “Website templates” from the menu, or the Design step of a new request. Filter by the client's business type, tap a design to preview it, and switch between Desktop, Tablet and Mobile to show how it looks on each. Tap “Select template” to use it for the request, or choose “Custom design” if the client wants something different. Every design shows a fictional sample business — the real website uses the client's own name, photos and prices.",
-    keywords: ["template", "templates", "design", "designs", "show client", "gallery", "preview", "sample website", "look", "theme"],
+      "Open “Website templates” or the Design step of a new request. Filter by business type and package tier (Basic, Standard, Premium or Custom), then preview a larger design on Desktop, Tablet or Mobile. Premium designs get a full-width preview. Prices inside a sample website belong to the fictional example business, not the website build. The final rupee quote is confirmed in writing before payment and the selected package and recorded estimate appear in the customer's portal. After a request is submitted, staff cannot downgrade its package; a founder must review any correction.",
+    keywords: ["template", "templates", "design", "designs", "show client", "gallery", "preview", "sample website", "look", "theme", "basic", "standard", "premium", "custom", "price"],
     roles: ["sales", "manager", "founder"],
     related: ["templates-customer-link", "new-request"],
     link: { href: "/templates", label: "Open website templates" },
@@ -127,7 +127,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "templates-developer",
     question: "What does the selected template mean for my work?",
     answer:
-      "It is the design reference agreed with the client: the look, colours and section layout. It is not a finished website and does not deploy anything. Build the site with the client's real details, photos and prices from the project page, then share your own preview and live URLs as usual. If the catalog design changed after it was chosen, follow the saved version shown on the project.",
+      "It is the design reference agreed with the client: the look, colours and section layout. The package tier is also recorded, and a submitted Premium project cannot be downgraded by staff. A template is not a finished website and does not deploy anything. Build the site with the client's real details, photos and prices from the project page, then share your own preview and live URLs as usual. If the catalog design changed after it was chosen, follow the saved version shown on the project.",
     keywords: ["template", "design reference", "selected template", "which design", "design", "version"],
     roles: ["developer", "manager", "founder"],
     related: ["dev-share-link"],

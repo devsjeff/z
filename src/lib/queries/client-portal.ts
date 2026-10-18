@@ -15,6 +15,8 @@ export interface ClientProject {
   preview_url: string | null;
   live_url: string | null;
   updated_at: string;
+  package_name: string;
+  quote_amount: number | null;
   design: { name: string; slug?: string | null } | null;
   open_tickets: number;
   pages?: string[];

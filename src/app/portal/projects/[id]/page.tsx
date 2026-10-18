@@ -48,6 +48,22 @@ export default async function ClientProjectPage({ params }: PageProps<"/portal/p
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="grid content-start gap-6">
+          <Card className="border-primary/30 bg-primary/5">
+            <CardHeader>
+              <CardTitle>Your website package</CardTitle>
+              <CardDescription>The package and written project quote recorded for this project.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Selected tier</p>
+                <p className="mt-1 text-lg font-bold">{p.package_name || "To be confirmed"}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Written project quote</p>
+                <p className="mt-1 text-lg font-bold tabular-nums">{p.quote_amount !== null ? formatMoney(p.quote_amount) : "Not entered yet"}</p>
+              </div>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle>Progress</CardTitle>

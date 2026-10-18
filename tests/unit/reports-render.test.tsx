@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/server", () => {
 
 async function render() {
   const { default: ReportsPage } = await import("@/app/(app)/reports/page");
-  return renderToStaticMarkup(await ReportsPage({ searchParams: Promise.resolve({}) } as never));
+  return renderToStaticMarkup(await ReportsPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }));
 }
 
 describe("reports page", () => {

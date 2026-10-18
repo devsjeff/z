@@ -61,8 +61,8 @@ import {
   type AssetKind,
 } from "@/lib/domain/uploads";
 import { INDIAN_STATES, PHONE_HELP } from "@/lib/domain/contact";
-import { demoPath, getTemplate, isTemplateAllowedFor, templatePageEntries } from "@/lib/site-templates/catalog";
-import type { SiteTemplate } from "@/lib/site-templates/types";
+import { demoPath, getTemplate, isTemplateAllowedFor, templatePageEntries, templateTier, WEBSITE_TIER_LABELS } from "@/lib/site-templates/catalog";
+import type { SiteTemplate, WebsiteTier } from "@/lib/site-templates/types";
 import { TemplateGallery } from "@/components/site-templates/template-gallery";
 import { ScaledPreview } from "@/components/site-templates/scaled-preview";
 import {
@@ -135,6 +135,7 @@ const STEPS = [
 /** Map form values to the draft payload validated on the server. */
 function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): IntakeDraft {
   const budget = v.budgetText.trim() === "" ? null : parseMajorToSubunits(v.budgetText);
+  const quote = v.quoteText.trim() === "" ? null : parseMajorToSubunits(v.quoteText);
   return {
     contactName: v.contactName,
     phone: v.phone,
@@ -156,6 +157,7 @@ function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): In
     priority: v.priority,
     packageName: v.packageName,
     budgetEstimate: budget ?? null,
+    quoteAmount: quote ?? null,
     referenceUrls: v.referenceUrlsText
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -168,6 +170,7 @@ function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): In
 const FIELD_ALIASES: Record<string, Path<IntakeFormValues>> = {
   referenceUrls: "referenceUrlsText",
   budgetEstimate: "budgetText",
+  quoteAmount: "quoteText",
 };
 
 export function IntakeWizard({
@@ -239,6 +242,10 @@ export function IntakeWizard({
         setError("budgetText", { message: "Enter an amount like 25000 or 25000.50." });
         okay = false;
       }
+      if (v.quoteText.trim() !== "" && parseMajorToSubunits(v.quoteText) === null) {
+        setError("quoteText", { message: "Enter an amount like 25000 or 25000.50." });
+        okay = false;
+      }
       const r = detailsSchema.safeParse(draft);
       if (!r.success) {
         applyIssues(r.error.issues);
@@ -285,18 +292,42 @@ export function IntakeWizard({
   }
 
   function selectTemplate(template: SiteTemplate) {
+    setValue("packageName", WEBSITE_TIER_LABELS[templateTier(template)], { shouldDirty: true });
     setValue("designMode", "template", { shouldDirty: true });
     setValue("templateId", template.id, { shouldDirty: true });
-    clearErrors(["designMode", "templateId"]);
+    clearErrors(["designMode", "templateId", "packageName"]);
     if (getValues("pageMode") === "default" || getValues("pages").length === 0) pages.replace(templatePageEntries(template));
     toast.success(`Selected “${template.name}”. Its pages are now the recommended page list.`);
   }
 
   function selectCustomDesign() {
+    setValue("packageName", WEBSITE_TIER_LABELS.custom, { shouldDirty: true });
     setValue("designMode", "custom", { shouldDirty: true });
     setValue("templateId", "", { shouldDirty: true });
-    clearErrors(["designMode", "templateId"]);
+    clearErrors(["designMode", "templateId", "packageName"]);
     if (getValues("pageMode") === "default") pages.replace(recommendedPages());
+  }
+
+  function selectPackageTier(tier: WebsiteTier | "") {
+    if (!tier) {
+      setValue("packageName", "", { shouldDirty: true });
+      clearErrors("packageName");
+      return;
+    }
+    setValue("packageName", WEBSITE_TIER_LABELS[tier], { shouldDirty: true });
+    clearErrors("packageName");
+    if (tier === "custom") {
+      selectCustomDesign();
+      return;
+    }
+    const current = getValues("designMode") === "template" ? getTemplate(getValues("templateId")) : undefined;
+    if (current && templateTier(current) !== tier) {
+      setValue("designMode", "", { shouldDirty: true });
+      setValue("templateId", "", { shouldDirty: true });
+      toast.info(`Choose a ${WEBSITE_TIER_LABELS[tier]} design to match this package.`);
+    } else if (getValues("designMode") === "custom") {
+      setValue("designMode", "", { shouldDirty: true });
+    }
   }
 
   function setPageMode(modeValue: "default" | "custom") {
@@ -458,6 +489,10 @@ export function IntakeWizard({
     const parsed = values.budgetText.trim() ? parseMajorToSubunits(values.budgetText) : null;
     return parsed ? formatMoney(parsed) : null;
   }, [values.budgetText]);
+  const quotePreview = useMemo(() => {
+    const parsed = values.quoteText.trim() ? parseMajorToSubunits(values.quoteText) : null;
+    return parsed ? formatMoney(parsed) : null;
+  }, [values.quoteText]);
 
   return (
     <div ref={formTopRef} className="grid gap-6 scroll-mt-20">
@@ -592,6 +627,10 @@ export function IntakeWizard({
                   Tap a design to preview it on desktop, tablet or phone. You can also send the client the customer link — it only shows sample content.
                 </p>
               </div>
+              <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:p-5">
+                <h3 className="font-semibold">Choose the website package with the customer</h3>
+                <p className="mt-1 text-sm text-muted-foreground">The quote is tailored to the business and confirmed before work starts. The selected package is recorded with the request.</p>
+              </div>
               {selectedTemplate ? (
                 <div className="grid items-center gap-4 rounded-xl border border-primary/40 bg-primary/5 p-4 sm:grid-cols-[200px_1fr]">
                   <div className="overflow-hidden rounded-lg border">
@@ -613,7 +652,7 @@ export function IntakeWizard({
               ) : values.designMode === "custom" ? (
                 <p className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm font-medium">Custom design selected — no template.</p>
               ) : null}
-              <FieldError message={errors.designMode?.message ?? errors.templateId?.message} />
+              <FieldError message={errors.packageName?.message ?? errors.designMode?.message ?? errors.templateId?.message} />
               {!values.category ? (
                 <p className="text-sm text-muted-foreground">Choose a business category on the first step to see matching designs.</p>
               ) : (
@@ -622,6 +661,8 @@ export function IntakeWizard({
                   category={values.category}
                   designMode={values.designMode}
                   selectedId={values.templateId || null}
+                  packageTier={(["basic", "standard", "premium", "custom"] as const).find((tier) => WEBSITE_TIER_LABELS[tier] === values.packageName) ?? ""}
+                  onSelectTier={selectPackageTier}
                   onSelectTemplate={selectTemplate}
                   onSelectCustom={selectCustomDesign}
                 />
@@ -734,16 +775,21 @@ export function IntakeWizard({
                   ))}
                 </NativeSelect>
               </Field>
-              <Field label="Package" htmlFor="packageName" error={errors.packageName?.message}>
-                <Input id="packageName" {...register("packageName")} placeholder="e.g. Standard, Premium (optional)" maxLength={120} />
-              </Field>
               <Field
-                label="Budget estimate (₹)"
+                label="Customer budget estimate (₹)"
                 htmlFor="budgetText"
                 error={errors.budgetText?.message}
-                hint={budgetPreview ? `= ${budgetPreview}` : "Optional"}
+                hint={budgetPreview ? `= ${budgetPreview}; internal planning estimate` : "Optional — the amount the customer expects to spend"}
               >
                 <Input id="budgetText" inputMode="decimal" {...register("budgetText")} placeholder="25000" />
+              </Field>
+              <Field
+                label="Written project quote (₹)"
+                htmlFor="quoteText"
+                error={errors.quoteText?.message}
+                hint={quotePreview ? `= ${quotePreview}; shown to the customer in their portal` : "Enter the agreed total before requesting payment"}
+              >
+                <Input id="quoteText" inputMode="decimal" {...register("quoteText")} placeholder="25000" />
               </Field>
               <Field label="Reference links" htmlFor="referenceUrlsText" error={errors.referenceUrlsText?.message} hint="Websites the client likes. One https:// link per line, up to 10." className="md:col-span-2">
                 <Textarea id="referenceUrlsText" rows={3} {...register("referenceUrlsText")} placeholder={"https://example.com\nhttps://another-example.com"} />
@@ -890,7 +936,8 @@ export function IntakeWizard({
                 <ReviewItem label="Deadline">{formatDate(values.deadline)}</ReviewItem>
                 <ReviewItem label="Priority">{PRIORITY_LABELS[values.priority]}</ReviewItem>
                 <ReviewItem label="Package">{values.packageName || "—"}</ReviewItem>
-                <ReviewItem label="Budget">{budgetPreview ?? "—"}</ReviewItem>
+                <ReviewItem label="Customer budget estimate">{budgetPreview ?? "Not provided"}</ReviewItem>
+                <ReviewItem label="Written project quote">{quotePreview ?? "Not entered"}</ReviewItem>
                 <ReviewItem label="Reference links">{values.referenceUrlsText.trim() ? values.referenceUrlsText.split(/\r?\n/).filter(Boolean).length : "None"}</ReviewItem>
                 <ReviewItem label="Notes">{values.requirements ? `${values.requirements.slice(0, 120)}${values.requirements.length > 120 ? "…" : ""}` : "—"}</ReviewItem>
               </ReviewSection>

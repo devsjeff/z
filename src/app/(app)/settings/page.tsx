@@ -67,7 +67,7 @@ export default async function SettingsPage() {
                 agencyName={typeof map.agency_name === "string" ? map.agency_name : "Our Agency"}
                 defaultDeadlineDays={typeof map.default_deadline_days === "number" ? map.default_deadline_days : 21}
                 defaultPriority={(PRIORITIES as readonly string[]).includes(map.default_priority) ? (map.default_priority as Priority) : "normal"}
-                commissionPercent={Number(map.agent_commission_percent ?? 10) || 0}
+                commissionPercent={Number(map.agent_commission_percent ?? 30) || 0}
                 discountPercent={Number(map.direct_discount_percent ?? 10) || 0}
                 developerCapacity={Number(map.developer_capacity ?? 2) || 2}
               />

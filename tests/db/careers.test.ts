@@ -34,6 +34,11 @@ describe("career application access and review", () => {
     await expectDbError(t.rpc("service", "submit_career_application", sample()), /just received/);
   });
 
+  it("aligns the untouched referral commission default with the public 30% offer", async () => {
+    const [setting] = await t.query<{ value: string }>("service", "select value #>> '{}' as value from app_settings where key = 'agent_commission_percent'");
+    expect(Number(setting.value)).toBe(30);
+  });
+
   it("keeps applicant details staff-only and permits managers to update the pipeline", async () => {
     const reference = await t.rpc<string>("service", "submit_career_application", sample("private@example.test"));
     const [app] = await t.query<{ id: string; reference: string; status: string }>(manager, "select id, reference, status from career_applications where reference = $1", [reference]);

@@ -186,7 +186,7 @@ describe("intake payload with a design", () => {
   it("builds the snapshot on the server from the catalog, never from the browser", () => {
     const draft = intakeDraftSchema.parse({ ...base, designMode: "template", templateId: "cafe-casual", templateSnapshot: { name: "forged" } });
     const payload = toRpcPayload(draft);
-    expect(payload.project).toMatchObject({ design_mode: "template", template_id: "cafe-casual", template_version: 1 });
+    expect(payload.project).toMatchObject({ design_mode: "template", template_id: "cafe-casual", template_version: getTemplate("cafe-casual")!.version });
     expect((payload.project as { template_snapshot: { name: string } }).template_snapshot.name).toBe(getTemplate("cafe-casual")!.name);
     expect(JSON.stringify(payload)).not.toContain("forged");
     expect(payload.client.phone).toBe("+91 98765 43210");

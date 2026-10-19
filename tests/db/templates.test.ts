@@ -44,7 +44,7 @@ describe("saving and reopening a template selection", () => {
   it("persists id, version and snapshot, and keeps them when the draft is re-saved", async () => {
     const id = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...withTemplate() });
     const [row] = await designOf(sales, id);
-    expect(row).toMatchObject({ design_mode: "template", template_id: "gym-dark-studio", template_version: 1 });
+    expect(row).toMatchObject({ design_mode: "template", template_id: "gym-dark-studio", template_version: gymDark.version });
     expect(row.template_snapshot?.name).toBe(gymDark.name);
 
     // Re-save with "keep": the stored snapshot is preserved even if a different one is sent.
@@ -71,7 +71,7 @@ describe("saving and reopening a template selection", () => {
       [{ template_id: "../etc/passwd" }, /valid design template/],
       [{ template_id: "x" }, /valid design template/],
       [{ template_snapshot: { ...buildTemplateSnapshot(gymDark), id: "gym-bright-local" } }, /details are not valid/],
-      [{ template_version: 2 }, /details are not valid/],
+      [{ template_version: gymDark.version + 1 }, /details are not valid/],
       [{ template_version: 0 }, /version is not valid/],
       [{ template_snapshot: null }, /details are not valid/],
       [{ template_snapshot: { ...buildTemplateSnapshot(gymDark), padding: "x".repeat(20000) } }, /details are not valid/],

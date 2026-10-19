@@ -121,6 +121,49 @@
     box-shadow 420ms ease;
 }
 
+.template-art-halo {
+  background: radial-gradient(circle at 34% 34%, color-mix(in srgb, var(--t-accent) 82%, transparent), transparent 68%);
+  filter: blur(2px);
+  animation: template-halo-drift 13s ease-in-out infinite alternate;
+}
+
+.template-art-icon {
+  animation: template-icon-float 7s ease-in-out infinite;
+}
+
+@keyframes template-halo-drift {
+  from {
+    transform: translate3d(-2%, 1%, 0) scale(0.94);
+  }
+
+  to {
+    transform: translate3d(3%, -3%, 0) scale(1.08);
+  }
+}
+
+@keyframes template-icon-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes template-section-enter {
+  from {
+    opacity: 0.7;
+    transform: translateY(28px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .template-artwork::after {
   position: absolute;
   z-index: 1;
@@ -138,6 +181,20 @@
 
 .template-artwork:hover::after {
   transform: translateX(120%);
+}
+
+[data-template] a:focus-visible,
+[data-template] summary:focus-visible {
+  outline: 2px solid var(--t-primary);
+  outline-offset: 4px;
+}
+
+@supports (animation-timeline: view()) {
+  .template-scroll-reveal {
+    animation: template-section-enter linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 32%;
+  }
 }
 
 [data-motion="depth"] .template-depth-card {
@@ -160,7 +217,11 @@
 @media (prefers-reduced-motion: reduce) {
   .template-artwork,
   .template-artwork::after,
+  .template-art-halo,
+  .template-art-icon,
+  .template-scroll-reveal,
   [data-motion="depth"] .template-depth-card {
+    animation: none !important;
     transition: none;
   }
 

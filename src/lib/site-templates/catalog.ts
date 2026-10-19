@@ -6,9 +6,50 @@ import { PREMIUM_TEMPLATES } from "./catalog/premium";
 import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
 import { LATEST_TEMPLATES } from "./catalog/latest";
 import { SPECIALTY_TEMPLATES } from "./catalog/specialty";
-import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
+import type { SectionConfig, SectionKind, SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
 import { templateTier } from "./tiers";
 export { templateTier };
+
+function expandedSections(template: SiteTemplate): SectionConfig[] {
+  const sections = [...template.sections];
+  const page = sections.some((section) => section.page) ? "Home" : undefined;
+  const present = () => new Set(sections.map((section) => section.kind));
+  const insertBeforeClosing = (section: SectionConfig) => {
+    const closeAt = sections.findIndex((item) => item.kind === "cta" || item.kind === "contact");
+    sections.splice(closeAt < 0 ? sections.length : closeAt, 0, section);
+  };
+
+  if (!present().has("highlights")) {
+    sections.unshift({ kind: "highlights", variant: "b", title: "A few things to know", page });
+  }
+  if (!present().has("about")) {
+    const highlightsAt = sections.findIndex((section) => section.kind === "highlights");
+    sections.splice(highlightsAt + 1, 0, { kind: "about", variant: "b", title: "A little about us", page });
+  }
+  if (!present().has("gallery") && template.demo.gallery.length > 0) {
+    insertBeforeClosing({ kind: "gallery", variant: "a", title: "A closer look", subtitle: "A sample selection from this design.", page });
+  }
+  if (!present().has("cta")) {
+    const contactAt = sections.findIndex((section) => section.kind === "contact");
+    sections.splice(contactAt < 0 ? sections.length : contactAt, 0, { kind: "cta", title: template.demo.primaryCta, page });
+  }
+
+  const available: { kind: SectionKind; title: string; hasContent: boolean }[] = [
+    { kind: "services", title: "Explore the services", hasContent: Boolean(template.demo.services?.length) },
+    { kind: "menu", title: "A taste of the menu", hasContent: Boolean(template.demo.menu?.length) },
+    { kind: "pricing", title: "Packages and pricing", hasContent: Boolean(template.demo.plans?.length) },
+    { kind: "schedule", title: "Hours and schedule", hasContent: Boolean(template.demo.schedule?.length) },
+    { kind: "team", title: "Meet the team", hasContent: Boolean(template.demo.team?.length) },
+    { kind: "faq", title: "Common questions", hasContent: Boolean(template.demo.faqs?.length) },
+    { kind: "testimonials", title: "Sample kind words", hasContent: Boolean(template.demo.testimonials?.length) },
+  ];
+  for (const item of available) {
+    if (sections.length >= 6) break;
+    if (!item.hasContent || present().has(item.kind)) continue;
+    insertBeforeClosing({ kind: item.kind, title: item.title, page });
+  }
+  return sections;
+}
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
 export const SITE_TEMPLATES: readonly SiteTemplate[] = [
@@ -32,6 +73,17 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...SPECIALTY_TEMPLATES,
 ].map((template) => ({
   ...template,
+  // The refreshed visual system and expanded page structure are a new design
+  // revision. Existing projects keep their stored template snapshot.
+  version: template.version + 1,
+  demo: {
+    ...template.demo,
+    about: template.demo.about ?? {
+      text: template.demo.intro,
+      points: template.demo.highlights.slice(0, 3).map((item) => `${item.title}: ${item.text}`),
+    },
+  },
+  sections: expandedSections(template),
   pageMode: template.pageMode ?? (templateTier(template) === "premium" ? "multi" : "single"),
 }));
 

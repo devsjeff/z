@@ -17,7 +17,6 @@ import {
   ServicesGrid,
   ShowcaseSection,
   SupportSection,
-  TeamSection,
   TechSection,
   WhyUsSection,
 } from "./sections";
@@ -124,7 +123,6 @@ export default function HomePage() {
       <WhyUsSection />
       <PortalSection />
       <TechSection />
-      <TeamSection />
       <SupportSection />
       <OverviewSection />
       <FaqSection />

@@ -50,6 +50,31 @@ describe("career application access and review", () => {
     await expectDbError(t.rpc(sales, "manage_career_application", { p_id: app.id, p_status: "declined", p_is_important: false, p_internal_note: "", p_delete: false }), /permission/i);
   });
 
+  it("removes an application when an authorized manager confirms deletion", async () => {
+    const reference = await t.rpc<string>("service", "submit_career_application", sample("delete@example.test"));
+    const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);
+
+    await t.rpc(manager, "manage_career_application", {
+      p_id: app.id,
+      p_status: "new",
+      p_is_important: false,
+      p_internal_note: "",
+      p_delete: true,
+    });
+
+    expect(await t.query(manager, "select id from career_applications where id = $1", [app.id])).toHaveLength(0);
+    await expectDbError(
+      t.rpc(sales, "manage_career_application", {
+        p_id: app.id,
+        p_status: "new",
+        p_is_important: false,
+        p_internal_note: "",
+        p_delete: true,
+      }),
+      /permission/i,
+    );
+  });
+
   it("lets managers approve an applicant only with a matching active staff account", async () => {
     const reference = await t.rpc<string>("service", "submit_career_application", sample("approved@example.test"));
     const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);

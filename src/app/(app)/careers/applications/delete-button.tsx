@@ -1,14 +1,24 @@
 "use client";
 
-import { useState } from "react";
 import { Trash2 } from "lucide-react";
+import { ActionDialog } from "@/components/forms/action-dialog";
 import { Button } from "@/components/ui/button";
 import { deleteCareerApplication } from "./actions";
 
 export function DeleteApplicationButton({ id }: { id: string }) {
-  const [confirming, setConfirming] = useState(false);
-  return <form action={deleteCareerApplication} className="flex items-center gap-2">
-    <input type="hidden" name="id" value={id}/>
-    {confirming ? <><span className="text-xs text-red-200">Delete permanently?</span><Button type="submit" size="sm" variant="destructive">Confirm</Button><Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancel</Button></> : <Button type="button" size="sm" variant="ghost" aria-label="Delete application" onClick={() => setConfirming(true)}><Trash2 className="size-4"/>Delete</Button>}
-  </form>;
+  return (
+    <ActionDialog
+      trigger={<Button type="button" size="sm" variant="ghost" className="text-destructive"><Trash2 className="size-4" />Delete</Button>}
+      title="Delete this application permanently?"
+      description="This removes the application and its private review notes. This cannot be undone."
+      confirmLabel="Delete application"
+      pendingLabel="Deleting…"
+      destructive
+      refreshAfter={false}
+      onConfirm={async () => {
+        const result = await deleteCareerApplication(id);
+        return result.ok ? { ok: true, message: result.message } : { ok: false, error: result.error };
+      }}
+    />
+  );
 }

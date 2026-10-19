@@ -11,6 +11,7 @@ export function ApproveApplicationButton({ id, name, role }: { id: string; name:
     title="Approve this applicant?"
     description={`${name} will be added as a ${role} and receive a secure email invitation to set a password.`}
     confirmLabel="Approve & send invitation"
+    refreshAfter={false}
     onConfirm={async () => {
       const result = await approveCareerApplication(id);
       return result.ok ? { ok: true, message: result.message } : { ok: false, error: result.error };

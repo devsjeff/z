@@ -6,15 +6,14 @@ import { PageHeader } from "@/components/page-header";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
-import { updateCareerApplication } from "./actions";
 import { DeleteApplicationButton } from "./delete-button";
 import { ApproveApplicationButton } from "./approve-button";
+import { CareerApplicationReviewForm } from "./review-form";
 import { whatsappLink } from "@/lib/domain/contact";
 
 export const metadata: Metadata = { title: "Career applications" };
 type Application = { id: string; reference: string; role: string; full_name: string; email: string; phone: string; city: string; education: string; age: number | null; gender: string; experience: string; resume_url: string; status: string; is_important: boolean; internal_note: string; created_at: string; approved_user_id?: string | null };
 const roleName = (role: string) => role === "web_developer" ? "Web Developer" : "Business Development Associate";
-const statuses = ["new", "reviewing", "shortlisted", "contacted", "declined"] as const;
 
 export default async function CareerApplicationsPage() {
   const actor = await requireRole("manager", "founder");
@@ -34,12 +33,7 @@ export default async function CareerApplicationsPage() {
         <p className="text-xs text-muted-foreground">Applied {formatDate(app.created_at)}</p>
       </div>
       {actor.viewedBy ? <p className="text-sm text-amber-700">View-as mode is read-only. Stop viewing as this user to manage applications.</p> : <div className="grid content-start gap-3 rounded-xl bg-muted/50 p-4">
-        {app.status === "approved" || app.approved_user_id ? <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800">Approved and invited as {roleName(app.role)}. Manage access from Team.</p> : <><ApproveApplicationButton id={app.id} name={app.full_name} role={roleName(app.role)}/><form action={updateCareerApplication} className="grid gap-3"><input type="hidden" name="id" value={app.id}/>
-          <label className="grid gap-1 text-sm">Status<select className="h-10 rounded-lg border bg-background px-3" name="status" defaultValue={app.status}>{statuses.map((status)=><option key={status} value={status}>{status.charAt(0).toUpperCase()+status.slice(1)}</option>)}</select></label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="important" defaultChecked={app.is_important} className="size-4 accent-amber-500"/>Mark as important</label>
-          <label className="grid gap-1 text-sm">Private team note<textarea name="note" defaultValue={app.internal_note} maxLength={2000} rows={2} className="rounded-lg border bg-background px-3 py-2" placeholder="Interview notes or follow-up reminder"/></label>
-          <Button type="submit" size="sm">Save review details</Button>
-        </form><DeleteApplicationButton id={app.id}/></>}
+        {app.status === "approved" || app.approved_user_id ? <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800">Approved and invited as {roleName(app.role)}. Manage access from Team.</p> : <><ApproveApplicationButton id={app.id} name={app.full_name} role={roleName(app.role)}/><CareerApplicationReviewForm id={app.id} status={app.status} important={app.is_important} note={app.internal_note}/><DeleteApplicationButton id={app.id}/></>}
       </div>}
     </article>)}</div>
   </div>;

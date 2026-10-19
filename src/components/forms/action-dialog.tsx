@@ -32,6 +32,8 @@ export function ActionDialog({
   noteRequired = false,
   notePlaceholder,
   destructive = false,
+  pendingLabel,
+  refreshAfter = true,
   children,
   onConfirm,
 }: {
@@ -43,6 +45,9 @@ export function ActionDialog({
   noteRequired?: boolean;
   notePlaceholder?: string;
   destructive?: boolean;
+  pendingLabel?: string;
+  /** Set false when the server action revalidates the current route itself. */
+  refreshAfter?: boolean;
   children?: React.ReactNode;
   onConfirm: (note: string, form: FormData) => Promise<ClientActionResult>;
 }) {
@@ -61,14 +66,18 @@ export function ActionDialog({
     const form = new FormData(event.currentTarget);
     setError(null);
     startTransition(async () => {
-      const result = await onConfirm(note.trim(), form);
-      if (result.ok) {
-        toast.success(result.message ?? "Saved");
-        setOpen(false);
-        setNote("");
-        router.refresh();
-      } else {
-        setError(result.error);
+      try {
+        const result = await onConfirm(note.trim(), form);
+        if (result.ok) {
+          toast.success(result.message ?? "Saved");
+          setOpen(false);
+          setNote("");
+          if (refreshAfter) router.refresh();
+        } else {
+          setError(result.error);
+        }
+      } catch {
+        setError("The action could not be completed. Refresh the page and try again.");
       }
     });
   }
@@ -110,7 +119,7 @@ export function ActionDialog({
             </Button>
             <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending}>
               {pending && <Loader2 className="animate-spin" />}
-              {confirmLabel}
+              {pending ? pendingLabel ?? confirmLabel : confirmLabel}
             </Button>
           </DialogFooter>
         </form>
@@ -125,13 +134,17 @@ export function useServerAction() {
   const router = useRouter();
   function run(fn: () => Promise<ClientActionResult>, onDone?: () => void) {
     startTransition(async () => {
-      const result = await fn();
-      if (result.ok) {
-        toast.success(result.message ?? "Saved");
-        router.refresh();
-        onDone?.();
-      } else {
-        toast.error(result.error);
+      try {
+        const result = await fn();
+        if (result.ok) {
+          toast.success(result.message ?? "Saved");
+          router.refresh();
+          onDone?.();
+        } else {
+          toast.error(result.error);
+        }
+      } catch {
+        toast.error("The action could not be completed. Refresh the page and try again.");
       }
     });
   }

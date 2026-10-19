@@ -3,36 +3,38 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { isViewingAs, requireRealUser } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authEmailRedirect } from "@/lib/app-url";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 
-const schema = z.object({ id: z.uuid(), status: z.enum(["new", "reviewing", "shortlisted", "contacted", "declined"]), important: z.enum(["on", "off"]), note: z.string().max(2000) });
-async function authorize() {
-  const user = await requireRealUser();
-  if (user.role !== "manager" && user.role !== "founder") throw new Error("You do not have permission to manage applications.");
-  if (await isViewingAs(user)) throw new Error("Stop view-as mode to make changes.");
+const reviewSchema = z.object({ status: z.enum(["new", "reviewing", "shortlisted", "contacted", "declined"]), important: z.enum(["on", "off"]), note: z.string().max(2000) });
+export type CareerReviewState = { error?: string; message?: string };
+
+export async function updateCareerApplication(id: string, _previous: CareerReviewState, formData: FormData): Promise<CareerReviewState> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return { error: auth.error.ok ? "You do not have permission to manage applications." : auth.error.error };
+  if (auth.user.role !== "manager" && auth.user.role !== "founder") return { error: "Only a manager or founder can manage career applications." };
+  if (!z.uuid().safeParse(id).success) return { error: "Invalid application." };
+  const parsed = reviewSchema.safeParse({ status: formData.get("status"), important: formData.get("important") ?? "off", note: formData.get("note") ?? "" });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the review details and try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("manage_career_application", { p_id: id, p_status: parsed.data.status, p_is_important: parsed.data.important === "on", p_internal_note: parsed.data.note, p_delete: false });
+  if (error) return { error: dbErrorMessage(error, "manage_career_application") };
+  revalidatePath("/careers/applications");
+  return { message: "Application review saved." };
 }
 
-export async function updateCareerApplication(formData: FormData) {
-  await authorize();
-  const parsed = schema.safeParse({ id: formData.get("id"), status: formData.get("status"), important: formData.get("important") ?? "off", note: formData.get("note") ?? "" });
-  if (!parsed.success) throw new Error("Check the application update and try again.");
+export async function deleteCareerApplication(id: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (auth.user.role !== "manager" && auth.user.role !== "founder") return fail("Only a manager or founder can delete career applications.");
+  const validId = z.uuid().safeParse(id);
+  if (!validId.success) return fail("Invalid application.");
   const supabase = await createClient();
-  const { error } = await supabase.rpc("manage_career_application", { p_id: parsed.data.id, p_status: parsed.data.status, p_is_important: parsed.data.important === "on", p_internal_note: parsed.data.note, p_delete: false });
-  if (error) throw new Error(error.message || "Could not update application.");
+  const { error } = await supabase.rpc("manage_career_application", { p_id: validId.data, p_status: "new", p_is_important: false, p_internal_note: "", p_delete: true });
+  if (error) return fail(dbErrorMessage(error, "manage_career_application"));
   revalidatePath("/careers/applications");
-}
-
-export async function deleteCareerApplication(formData: FormData) {
-  await authorize();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) throw new Error("Invalid application.");
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("manage_career_application", { p_id: id.data, p_status: "new", p_is_important: false, p_internal_note: "", p_delete: true });
-  if (error) throw new Error(error.message || "Could not delete application.");
-  revalidatePath("/careers/applications");
+  return ok(undefined, "Application deleted.");
 }
 
 export async function approveCareerApplication(id: string): Promise<ActionResult> {

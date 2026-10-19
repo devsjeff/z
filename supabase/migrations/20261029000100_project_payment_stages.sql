@@ -354,7 +354,7 @@ begin
     if p_kind = 'advance' then
       v_amount := private.booking_amount(v_total);
       if p_amount <> v_amount then
-        raise exception 'The booking payment is INR % (about 30%, rounded to the nearest INR 1,000).', to_char(v_amount / 100.0, 'FM999999999990.00');
+        raise exception 'The booking payment is INR % (about 30%%, rounded to the nearest INR 1,000).', to_char(v_amount / 100.0, 'FM999999999990.00');
       end if;
     elsif p_kind = 'final' then
       if v_project.status <> 'ready_for_delivery' then
@@ -418,7 +418,7 @@ begin
     if p_kind = 'advance' then
       v_amount := private.booking_amount(v_version.total);
       if p_amount is not null and p_amount <> v_amount then
-        raise exception 'The booking payment is INR % (about 30%, rounded to the nearest INR 1,000).', to_char(v_amount / 100.0, 'FM999999999990.00');
+        raise exception 'The booking payment is INR % (about 30%%, rounded to the nearest INR 1,000).', to_char(v_amount / 100.0, 'FM999999999990.00');
       end if;
     elsif p_kind = 'final' then
       if v_project.status <> 'ready_for_delivery' then raise exception 'Request the final balance after the manager approves the preview.'; end if;

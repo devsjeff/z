@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, MessageCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,14 @@ import {
   updatePasswordAction,
   type AuthFormState,
 } from "./actions";
+
+function LoginHelp() {
+  const digits = (process.env.NEXT_PUBLIC_CONTACT_WHATSAPP ?? "").replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const message = "Hi ZEP, I’m unable to log in to my account. I tried requesting a password reset but did not receive the email. Could you help me?";
+  const href = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  return <p className="text-center text-sm text-muted-foreground">First time signing in? Use <span className="font-medium">Forgot password?</span> to set your password. If the reset email does not arrive, <a className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline" href={href} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4"/>message the manager on WhatsApp</a>.</p>;
+}
 
 function FormMessage({ state }: { state: AuthFormState }) {
   if (state.error) {
@@ -56,6 +64,7 @@ export function LoginForm({ next }: { next?: string }) {
       <SubmitButton size="lg" pendingText="Signing in…">
         Sign in
       </SubmitButton>
+      <LoginHelp />
     </form>
   );
 }
@@ -72,6 +81,7 @@ export function ForgotPasswordForm() {
       <SubmitButton size="lg" pendingText="Sending…">
         Send reset link
       </SubmitButton>
+      <LoginHelp />
     </form>
   );
 }

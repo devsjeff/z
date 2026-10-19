@@ -49,4 +49,25 @@ describe("career application access and review", () => {
     expect(updated).toEqual({ status: "shortlisted", is_important: true, internal_note: "Contact this week" });
     await expectDbError(t.rpc(sales, "manage_career_application", { p_id: app.id, p_status: "declined", p_is_important: false, p_internal_note: "", p_delete: false }), /permission/i);
   });
+
+  it("lets managers approve an applicant only with a matching active staff account", async () => {
+    const reference = await t.rpc<string>("service", "submit_career_application", sample("approved@example.test"));
+    const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);
+    const developer = await t.createStaff("developer");
+    await t.admin("update profiles set email = 'approved@example.test' where id = $1", [developer]);
+
+    await expectDbError(t.rpc(sales, "approve_career_application", { p_id: app.id, p_user_id: developer }), /permission/i);
+    await t.rpc(manager, "approve_career_application", { p_id: app.id, p_user_id: developer });
+    const [approved] = await t.query<{ status: string; approved_user_id: string }>(manager, "select status, approved_user_id from career_applications where id = $1", [app.id]);
+    expect(approved).toEqual({ status: "approved", approved_user_id: developer });
+    await expectDbError(t.rpc(manager, "approve_career_application", { p_id: app.id, p_user_id: developer }), /already been approved/i);
+    await expectDbError(t.rpc(manager, "manage_career_application", { p_id: app.id, p_status: "reviewing", p_is_important: false, p_internal_note: "", p_delete: false }), /already approved/i);
+  });
+
+  it("rejects approval when the invited account email does not match the applicant", async () => {
+    const reference = await t.rpc<string>("service", "submit_career_application", sample("different@example.test"));
+    const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);
+    const developer = await t.createStaff("developer");
+    await expectDbError(t.rpc(manager, "approve_career_application", { p_id: app.id, p_user_id: developer }), /does not match/i);
+  });
 });

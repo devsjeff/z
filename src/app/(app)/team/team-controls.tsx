@@ -185,7 +185,7 @@ export function EditAccountDialog({
         </Button>
       }
       title={`Edit ${initial.fullName}`}
-      description="Deactivating blocks sign-in and all data access immediately. History is kept."
+      description="Revoking access blocks sign-in and portal access. Restoring access re-enables the existing account. The account and its project history are never deleted here."
       confirmLabel="Save"
       destructive={initial.isActive && !isActive}
       onConfirm={() => updateStaffAction(userId, { role, isActive, fullName, phone, city, district })}
@@ -220,8 +220,8 @@ export function EditAccountDialog({
           <div className="grid gap-1.5">
             <Label htmlFor={`active-${userId}`}>Account access</Label>
             <NativeSelect id={`active-${userId}`} value={isActive ? "active" : "inactive"} onChange={(e) => setIsActive(e.target.value === "active")}>
-              <option value="active">Active — sign-in allowed</option>
-              <option value="inactive">Revoke access — block sign-in</option>
+              <option value="active">{initial.isActive ? "Active — sign-in allowed" : "Restore access — allow sign-in"}</option>
+              <option value="inactive">{initial.isActive ? "Revoke access — block sign-in" : "Keep access revoked — sign-in blocked"}</option>
             </NativeSelect>
           </div>
         ) : !isSelf ? (
@@ -360,6 +360,36 @@ export function RevokeStaffAccessButton({
       confirmLabel="Revoke access"
       destructive
       onConfirm={() => updateStaffAction(userId, { role, isActive: false, fullName: name, phone, city, district })}
+    />
+  );
+}
+
+export function RestoreStaffAccessButton({
+  userId,
+  name,
+  role,
+  phone,
+  city,
+  district,
+}: {
+  userId: string;
+  name: string;
+  role: Role;
+  phone: string;
+  city: string;
+  district: string;
+}) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          <RefreshCw /> Restore access
+        </Button>
+      }
+      title={`Restore ${name}'s access?`}
+      description="This reactivates the existing account and allows sign-in again. Account and project history are retained."
+      confirmLabel="Restore access"
+      onConfirm={() => updateStaffAction(userId, { role, isActive: true, fullName: name, phone, city, district })}
     />
   );
 }

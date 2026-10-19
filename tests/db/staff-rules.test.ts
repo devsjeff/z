@@ -62,12 +62,15 @@ describe("founder blocks", () => {
     expect(log).toBeDefined();
   });
 
-  it("only the founder can unblock, and a manager's own deactivation is not a founder block", async () => {
+  it("lets managers revoke and restore sales, while developer access stays founder controlled", async () => {
     await edit(founder, dev, "developer", true);
     const [row] = await t.admin<{ blocked_by_founder: boolean }>("select blocked_by_founder from profiles where id = $1", [dev]);
     expect(row.blocked_by_founder).toBe(false);
-    await edit(manager, dev, "developer", false);
-    await edit(manager, dev, "developer", true);
+    await expectDbError(edit(manager, dev, "developer", false), /Only the founder can revoke or restore/);
+    await edit(manager, sales, "sales", false);
+    await edit(manager, sales, "sales", true);
+    const [salesRow] = await t.admin<{ is_active: boolean; blocked_by_founder: boolean }>("select is_active, blocked_by_founder from profiles where id = $1", [sales]);
+    expect(salesRow).toEqual({ is_active: true, blocked_by_founder: false });
     // Nobody can set the flag directly.
     await expectDbError(t.query(manager, "update profiles set blocked_by_founder = false where id = $1", [dev]), /permission denied/);
   });

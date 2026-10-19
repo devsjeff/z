@@ -31,6 +31,7 @@ import {
   ResendInvitationButton,
   RevokeInvitationButton,
   RevokeStaffAccessButton,
+  RestoreStaffAccessButton,
   SendAccessLinkButton,
   SetPasswordDialog,
   ViewAsButton,
@@ -342,6 +343,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                       {isFounder && !viewing && s.is_active && !isSelf && s.role !== "founder" && (
                         <RevokeStaffAccessButton userId={s.id} name={s.full_name} role={s.role} phone={s.phone ?? ""} city={s.city ?? ""} district={s.district ?? ""} />
                       )}
+                      {!s.is_active && !viewing && !isSelf && canRevokeAccess(user.role, s.role) && !blockedForMe && (
+                        <RestoreStaffAccessButton userId={s.id} name={s.full_name} role={s.role} phone={s.phone ?? ""} city={s.city ?? ""} district={s.district ?? ""} />
+                      )}
                       {manageable && s.role === "client" && clientsSupported && (
                         <ClientProjectsDialog userId={s.id} name={s.full_name} granted={accessByUser.get(s.id) ?? []} available={available} />
                       )}
@@ -358,9 +362,10 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                         <EditAccountDialog
                           userId={s.id}
                           isSelf={isSelf}
-                          canChangeAccess={canRevokeAccess(user.role, s.role) && (isFounder || s.is_active) && !viewing && !blockedForMe}
+                          canChangeAccess={canRevokeAccess(user.role, s.role) && !viewing && !blockedForMe}
                           allowedRoles={manageableRoles(user.role)}
                           initial={{ role: s.role, isActive: s.is_active, fullName: s.full_name, phone: s.phone ?? "", city: s.city ?? "", district: s.district ?? "" }}
+                          key={`${s.id}:${s.role}:${s.is_active}`}
                         />
                       )}
                       {blockedForMe && <span className="px-2 text-xs text-muted-foreground">Blocked by founder — founder only</span>}

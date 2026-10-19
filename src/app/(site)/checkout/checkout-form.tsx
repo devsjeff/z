@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2, Lock, ReceiptText } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/domain/money";
+import { bookingAmount } from "@/lib/domain/payments";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import type { PriceBreakdown } from "@/lib/domain/pricing";
 import type { PublicPackage } from "@/lib/domain/quotes";
@@ -19,7 +20,17 @@ import { placeOrderAction, previewCheckoutAction } from "./actions";
 const field =
   "h-12 w-full rounded-xl border border-white/12 bg-[#120a22] px-4 text-base text-white placeholder:text-white/35 outline-none transition focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30 disabled:opacity-60";
 
-function Field({ label, error, children, optional }: { label: string; error?: string; children: React.ReactNode; optional?: boolean }) {
+function Field({
+  label,
+  error,
+  children,
+  optional,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+  optional?: boolean;
+}) {
   return (
     <label className="grid gap-1.5 text-sm font-semibold text-white">
       <span>
@@ -38,7 +49,17 @@ export interface DesignOption {
   category: string;
 }
 
-export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }: { pkg: PublicPackage; designs: DesignOption[]; presetDesign: string; allowCustom?: boolean }) {
+export function CheckoutForm({
+  pkg,
+  designs,
+  presetDesign,
+  allowCustom = false,
+}: {
+  pkg: PublicPackage;
+  designs: DesignOption[];
+  presetDesign: string;
+  allowCustom?: boolean;
+}) {
   const router = useRouter();
   const [startedAt] = useState(() => Date.now());
   const [pending, start] = useTransition();
@@ -46,7 +67,9 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
   const [addons, setAddons] = useState<string[]>([]);
   const preset = designs.find((d) => d.id === presetDesign);
   const [category, setCategory] = useState(preset?.category ?? "");
-  const [templateId, setTemplateId] = useState(preset?.id ?? (allowCustom && presetDesign === CUSTOM_DESIGN_ID ? CUSTOM_DESIGN_ID : ""));
+  const [templateId, setTemplateId] = useState(
+    preset?.id ?? (allowCustom && presetDesign === CUSTOM_DESIGN_ID ? CUSTOM_DESIGN_ID : ""),
+  );
   const [form, setForm] = useState({ name: "", phone: "", email: "", businessName: "", city: "", message: "", website: "" });
   const [consent, setConsent] = useState(false);
   const [price, setPrice] = useState<PriceBreakdown | null>(null);
@@ -54,11 +77,14 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const shownDesigns = designs.filter((d) => !category || category === "other" || d.category === category);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm({ ...form, [k]: e.target.value });
   const editing = price === null;
   // Live preview of the chosen design with the customer's own details.
   const chosen = templateId && templateId !== CUSTOM_DESIGN_ID ? getTemplate(templateId) : undefined;
-  const preview = chosen ? personaliseTemplate(chosen, { businessName: form.businessName || form.name, city: form.city, about: form.message }) : null;
+  const preview = chosen
+    ? personaliseTemplate(chosen, { businessName: form.businessName || form.name, city: form.city, about: form.message })
+    : null;
 
   function review(event: React.FormEvent) {
     event.preventDefault();
@@ -100,7 +126,11 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
   }
 
   return (
-    <form onSubmit={review} className="grid gap-6 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl shadow-black/40 sm:p-8" noValidate>
+    <form
+      onSubmit={review}
+      className="grid gap-6 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl shadow-black/40 sm:p-8"
+      noValidate
+    >
       {/* Honeypot: hidden from people, filled by bots. */}
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>
@@ -139,7 +169,7 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
                   onChange={(e) => setAddons(e.target.checked ? [...addons, a.code] : addons.filter((x) => x !== a.code))}
                 />
                 <span className="flex-1">{a.name}</span>
-                <span className="tabular-nums text-white/70">+ {formatMoney(a.price, pkg.currency)}</span>
+                <span className="text-white/70 tabular-nums">+ {formatMoney(a.price, pkg.currency)}</span>
               </label>
             ))}
           </div>
@@ -164,7 +194,12 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
             </select>
           </Field>
           <Field label="Website design" error={fieldErrors.templateId}>
-            <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={cn(field, "appearance-none")} required>
+            <select
+              value={templateId}
+              onChange={(e) => setTemplateId(e.target.value)}
+              className={cn(field, "appearance-none")}
+              required
+            >
               <option value="">Choose a design</option>
               {allowCustom && <option value={CUSTOM_DESIGN_ID}>Custom design — made only for my brand</option>}
               {shownDesigns.map((d) => (
@@ -177,7 +212,7 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
         </div>
         <a
           href={`/designs?package=${pkg.slug}${category && category !== "other" ? `&category=${category}` : ""}`}
-          className="w-fit text-sm text-primary hover:underline"
+          className="text-primary w-fit text-sm hover:underline"
         >
           ← Browse designs with live previews
         </a>
@@ -195,13 +230,14 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
             <ScaledPreview template={preview.template} />
           </div>
           <p className="text-xs text-white/55">
-            This is a guide, not your finished website. Our developer builds the real site with your content. Sample parts that will be replaced:{" "}
-            {preview.replacedSamples.join(" · ")}.
+            This is a guide, not your finished website. Our developer builds the real site with your content. Sample parts that
+            will be replaced: {preview.replacedSamples.join(" · ")}.
           </p>
         </section>
       ) : templateId === CUSTOM_DESIGN_ID ? (
         <p className="rounded-2xl border border-white/10 bg-[#120a22] p-4 text-sm text-white/65">
-          Custom design: after you order, our designer contacts you for your brand colours, reference websites and content, then shares design previews for approval.
+          Custom design: after you order, our designer contacts you for your brand colours, reference websites and content, then
+          shares design previews for approval.
         </p>
       ) : null}
 
@@ -212,23 +248,58 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
             <input value={form.name} onChange={set("name")} className={field} autoComplete="name" maxLength={120} required />
           </Field>
           <Field label="Business name" optional error={fieldErrors.businessName}>
-            <input value={form.businessName} onChange={set("businessName")} className={field} autoComplete="organization" maxLength={160} />
+            <input
+              value={form.businessName}
+              onChange={set("businessName")}
+              className={field}
+              autoComplete="organization"
+              maxLength={160}
+            />
           </Field>
           <Field label="Phone / WhatsApp number" error={fieldErrors.phone}>
-            <input value={form.phone} onChange={set("phone")} type="tel" inputMode="tel" className={field} autoComplete="tel" placeholder="98765 43210" maxLength={25} required />
+            <input
+              value={form.phone}
+              onChange={set("phone")}
+              type="tel"
+              inputMode="tel"
+              className={field}
+              autoComplete="tel"
+              placeholder="98765 43210"
+              maxLength={25}
+              required
+            />
           </Field>
           <Field label="Email" optional error={fieldErrors.email}>
-            <input value={form.email} onChange={set("email")} type="email" className={field} autoComplete="email" maxLength={254} />
+            <input
+              value={form.email}
+              onChange={set("email")}
+              type="email"
+              className={field}
+              autoComplete="email"
+              maxLength={254}
+            />
           </Field>
           <Field label="City" optional error={fieldErrors.city}>
             <input value={form.city} onChange={set("city")} className={field} autoComplete="address-level2" maxLength={120} />
           </Field>
         </div>
         <Field label="Anything we should know?" optional error={fieldErrors.message}>
-          <textarea value={form.message} onChange={set("message")} rows={3} maxLength={2000} className={cn(field, "h-auto py-3")} placeholder="Colours you like, pages you need…" />
+          <textarea
+            value={form.message}
+            onChange={set("message")}
+            rows={3}
+            maxLength={2000}
+            className={cn(field, "h-auto py-3")}
+            placeholder="Colours you like, pages you need…"
+          />
         </Field>
         <label className="flex items-start gap-3 text-sm text-white/75">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-4 accent-[#c6f432]" />
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="mt-1 size-4 accent-[#c6f432]"
+          />
           <span>
             I agree that ZEP Tech Solution may call, WhatsApp or email me about this order, and I accept the{" "}
             <a href="/terms" target="_blank" className="text-primary underline">
@@ -248,22 +319,52 @@ export function CheckoutForm({ pkg, designs, presetDesign, allowCustom = false }
           {pending ? <Loader2 className="animate-spin" /> : <ReceiptText />} Review price
         </Button>
       ) : (
-        <section aria-labelledby="review-heading" className="grid gap-4 rounded-2xl border border-primary/40 bg-[#120a22] p-5">
+        <section aria-labelledby="review-heading" className="border-primary/40 grid gap-4 rounded-2xl border bg-[#120a22] p-5">
           <h2 id="review-heading" className="text-lg font-bold">
             3. Review your order
           </h2>
-          <PriceSummary price={price} label="Total to pay" />
+          <PriceSummary price={price} label="Total project price" />
+          <div className="grid gap-2 rounded-xl border border-white/10 bg-white/[.03] p-4 text-sm sm:grid-cols-2">
+            <div>
+              <p className="text-xs text-white/55">Booking payment to start</p>
+              <p className="mt-1 font-semibold tabular-nums">{formatMoney(bookingAmount(price.total), pkg.currency)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-white/55">Remaining after your preview</p>
+              <p className="mt-1 font-semibold tabular-nums">
+                {formatMoney(price.total - bookingAmount(price.total), pkg.currency)}
+              </p>
+            </div>
+            <p className="text-xs leading-5 text-white/55 sm:col-span-2">
+              The booking amount is about 30%, rounded to the nearest ₹1,000. We begin after the payment is confirmed. The
+              remaining balance is due after you review the website preview and before live-site handover.
+            </p>
+          </div>
           {pkg.terms && <p className="text-xs whitespace-pre-wrap text-white/55">{pkg.terms}</p>}
           <div className="flex flex-wrap gap-3">
-            <Button type="button" size="lg" disabled={pending} onClick={confirm} className="h-13 flex-1 rounded-full text-base tracking-wide uppercase">
-              {pending ? <Loader2 className="animate-spin" /> : <Lock />} Confirm order & continue to payment
+            <Button
+              type="button"
+              size="lg"
+              disabled={pending}
+              onClick={confirm}
+              className="h-13 flex-1 rounded-full text-base tracking-wide uppercase"
+            >
+              {pending ? <Loader2 className="animate-spin" /> : <Lock />} Confirm order & view payment
             </Button>
-            <Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => setPrice(null)} className="h-13 rounded-full border-white/20 bg-transparent">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={pending}
+              onClick={() => setPrice(null)}
+              className="h-13 rounded-full border-white/20 bg-transparent"
+            >
               <ArrowLeft /> Change
             </Button>
           </div>
           <p className="text-xs text-white/50">
-            The price is calculated by our server. You pay only on our secure payment page — we never ask for payment to a personal UPI ID or bank account.
+            The price and booking amount are calculated by our server. Pay only through the secure ZEP payment link; we never ask
+            you to pay a personal UPI ID or bank account.
           </p>
         </section>
       )}

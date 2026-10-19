@@ -36,11 +36,51 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
   return (data as unknown as ProjectDetail) ?? null;
 }
 
+/** Accepted quote total is the committed price; draft estimates are not used for payment requests. */
+export async function getProjectAgreedTotal(
+  projectId: string,
+  fallback: number | null,
+  leadId: string | null = null,
+): Promise<number | null> {
+  const supabase = await createClient();
+  let quote = await supabase
+    .from("quotes")
+    .select("id, accepted_version")
+    .eq("project_id", projectId)
+    .eq("status", "accepted")
+    .not("accepted_version", "is", null)
+    .order("accepted_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!quote.data && leadId) {
+    quote = await supabase
+      .from("quotes")
+      .select("id, accepted_version")
+      .eq("lead_id", leadId)
+      .eq("status", "accepted")
+      .not("accepted_version", "is", null)
+      .order("accepted_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+  }
+  if (quote.data) {
+    const { data } = await supabase
+      .from("quote_versions")
+      .select("total")
+      .eq("quote_id", quote.data.id)
+      .eq("version", quote.data.accepted_version!)
+      .maybeSingle();
+    if (data) return Number(data.total);
+  }
+  return fallback;
+}
+
 export async function getProjectRelations(id: string, role?: Role) {
   const supabase = await createClient();
-  const paymentQuery = role === "sales" || role === "developer"
-    ? supabase.rpc("get_project_payment_summaries", { p_project_id: id })
-    : supabase.from("payments").select("*").eq("project_id", id).order("created_at");
+  const paymentQuery =
+    role === "sales" || role === "developer"
+      ? supabase.rpc("get_project_payment_summaries", { p_project_id: id })
+      : supabase.from("payments").select("*").eq("project_id", id).order("created_at");
   const [pages, assets, updates, history, changes, payments] = await Promise.all([
     supabase.from("project_pages").select("id, name, slug, sort_order, is_default").eq("project_id", id).order("sort_order"),
     supabase
@@ -56,12 +96,16 @@ export async function getProjectRelations(id: string, role?: Role) {
       .limit(200),
     supabase
       .from("project_status_history")
-      .select("id, from_status, to_status, note, created_at, changed_by_profile:profiles!project_status_history_changed_by_fkey(id, full_name)")
+      .select(
+        "id, from_status, to_status, note, created_at, changed_by_profile:profiles!project_status_history_changed_by_fkey(id, full_name)",
+      )
       .eq("project_id", id)
       .order("created_at", { ascending: true }),
     supabase
       .from("project_requirement_changes")
-      .select("id, reason, before, after, created_at, changed_by_profile:profiles!project_requirement_changes_changed_by_fkey(id, full_name)")
+      .select(
+        "id, reason, before, after, created_at, changed_by_profile:profiles!project_requirement_changes_changed_by_fkey(id, full_name)",
+      )
       .eq("project_id", id)
       .order("created_at", { ascending: false }),
     paymentQuery,
@@ -86,13 +130,19 @@ export const NO_PROJECT = "00000000-0000-0000-0000-000000000000";
 export async function developerProjectIds(developerId: string): Promise<string[]> {
   if (!/^[0-9a-f-]{36}$/i.test(developerId)) return [NO_PROJECT];
   const supabase = await createClient();
-  const both = await supabase.from("projects").select("id").or(`developer_id.eq.${developerId},co_developer_id.eq.${developerId}`);
+  const both = await supabase
+    .from("projects")
+    .select("id")
+    .or(`developer_id.eq.${developerId},co_developer_id.eq.${developerId}`);
   const rows = both.error ? (await supabase.from("projects").select("id").eq("developer_id", developerId)).data : both.data;
   return (rows ?? []).map((r) => r.id as string).concat(NO_PROJECT);
 }
 
 /** Is this user on the project (lead or second developer)? */
-export function isProjectDeveloper(project: { developer_id: string | null; co_developer_id?: string | null }, userId: string): boolean {
+export function isProjectDeveloper(
+  project: { developer_id: string | null; co_developer_id?: string | null },
+  userId: string,
+): boolean {
   return project.developer_id === userId || project.co_developer_id === userId;
 }
 
@@ -111,7 +161,12 @@ export async function getPersonName(id: string): Promise<string | null> {
 
 export async function getActiveSalesAgents(): Promise<PersonRef[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("id, full_name").eq("role", "sales").eq("is_active", true).order("full_name");
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "sales")
+    .eq("is_active", true)
+    .order("full_name");
   return data ?? [];
 }
 
@@ -131,7 +186,17 @@ export async function getDeveloperWorkload(): Promise<DeveloperLoad[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_developer_workload");
   if (!error && Array.isArray(data)) {
-    return (data as { developer_id: string; full_name: string; active_projects: number; overdue_projects: number; capacity: number; available: boolean; project_refs: string[] }[]).map((d) => ({
+    return (
+      data as {
+        developer_id: string;
+        full_name: string;
+        active_projects: number;
+        overdue_projects: number;
+        capacity: number;
+        available: boolean;
+        project_refs: string[];
+      }[]
+    ).map((d) => ({
       id: d.developer_id,
       full_name: d.full_name,
       active: d.active_projects,
@@ -141,7 +206,14 @@ export async function getDeveloperWorkload(): Promise<DeveloperLoad[]> {
       refs: d.project_refs ?? [],
     }));
   }
-  return (await getActiveDevelopers()).map((d) => ({ ...d, active: null, overdue: 0, capacity: null, available: true, refs: [] }));
+  return (await getActiveDevelopers()).map((d) => ({
+    ...d,
+    active: null,
+    overdue: 0,
+    capacity: null,
+    available: true,
+    refs: [],
+  }));
 }
 
 export async function getActiveDevelopers(): Promise<PersonRef[]> {

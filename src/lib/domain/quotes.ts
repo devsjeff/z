@@ -1,4 +1,5 @@
 import type { GstMode, PackageAddon, PackageMode, PriceLine } from "./pricing";
+import type { PaymentKind } from "./payments";
 
 export const QUOTE_STATUSES = ["draft", "approved", "sent", "accepted", "declined", "withdrawn"] as const;
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
@@ -75,7 +76,14 @@ export interface QuoteVersionRow {
   quote_id: string;
   version: number;
   package_id: string;
-  package_snapshot: { name: string; slug: string; description: string; features: string[]; included_pages: number; delivery_days: number };
+  package_snapshot: {
+    name: string;
+    slug: string;
+    description: string;
+    features: string[];
+    included_pages: number;
+    delivery_days: number;
+  };
   extra_pages: number;
   addon_codes: string[];
   lines: PriceLine[];
@@ -122,6 +130,7 @@ export interface PublicQuote {
   declined_at: string | null;
   payment: {
     reference: string;
+    kind: PaymentKind;
     status: string;
     amount: number;
     currency: string;

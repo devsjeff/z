@@ -52,6 +52,8 @@ export interface ProjectRow {
   package_name: string;
   budget_estimate: number | null;
   quote_amount: number | null;
+  /** 0 = existing contract retained its old payment rules; 1 = staged plan. */
+  payment_plan_version?: 0 | 1;
   reference_urls: string[];
   page_mode: "default" | "custom";
   confirmed: boolean;

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { ArrowRight, ExternalLink, FolderKanban, LifeBuoy, Palette, Plus } from "lucide-react";
 import { requireClient } from "@/lib/auth/session";
 import { getClientProjects } from "@/lib/queries/client-portal";
-import { STATUS_DESCRIPTIONS } from "@/lib/domain/project-status";
+import { CLIENT_STATUS_DESCRIPTIONS } from "@/lib/domain/project-status";
 import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/page-header";
-import { ProjectStatusBadge } from "@/components/status-badges";
+import { ClientProjectStatusBadge } from "@/components/status-badges";
 import { formatMoney } from "@/lib/domain/money";
+import { CLIENT_PAYMENT_KIND_LABELS, CLIENT_PAYMENT_STATUS_LABELS } from "@/lib/domain/payments";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 
 export const metadata: Metadata = { title: "My projects" };
@@ -22,9 +23,11 @@ export default async function PortalHome() {
   return (
     <div className="grid gap-8">
       <section className="relative overflow-hidden rounded-3xl border bg-[radial-gradient(circle_at_15%_20%,rgba(124,58,237,0.35),transparent_55%),radial-gradient(circle_at_90%_90%,rgba(47,107,255,0.25),transparent_50%)] p-6 sm:p-10">
-        <p className="text-sm font-semibold tracking-widest text-primary uppercase">Welcome back</p>
+        <p className="text-primary text-sm font-semibold tracking-widest uppercase">Your client dashboard</p>
         <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Hello, {firstName}</h1>
-        <p className="mt-2 max-w-xl text-muted-foreground">Follow your website being built, open preview links, and reach the ZEP team whenever you need help.</p>
+        <p className="text-muted-foreground mt-2 max-w-xl">
+          See what stage your website is at, check payments, and open your approved preview or live site.
+        </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button size="lg" asChild>
             <Link href="/portal/support/new">
@@ -52,17 +55,17 @@ export default async function PortalHome() {
           <h2 className="text-xl font-bold">Your projects</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {projects.map((p) => (
-              <article key={p.id} className="grid gap-4 rounded-2xl border bg-card p-5 shadow-lg shadow-black/20">
+              <article key={p.id} className="bg-card grid gap-4 rounded-2xl border p-5 shadow-lg shadow-black/20">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="text-lg font-bold">{p.business_name}</h3>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       {p.reference} · updated {formatDate(p.updated_at)}
                     </p>
                   </div>
-                  <ProjectStatusBadge status={p.status} />
+                  <ClientProjectStatusBadge status={p.status} />
                 </div>
-                <p className="text-sm text-muted-foreground">{STATUS_DESCRIPTIONS[p.status]}</p>
+                <p className="text-muted-foreground text-sm">{CLIENT_STATUS_DESCRIPTIONS[p.status]}</p>
                 <div className="grid gap-1.5">
                   <div className="flex justify-between text-sm">
                     <span>Progress</span>
@@ -72,24 +75,58 @@ export default async function PortalHome() {
                 </div>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <dt className="text-xs text-muted-foreground">Website package</dt>
+                    <dt className="text-muted-foreground text-xs">Website package</dt>
                     <dd className="font-semibold">{p.package_name || "To be confirmed"}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Written project quote</dt>
-                    <dd className="font-semibold tabular-nums">{p.quote_amount !== null ? formatMoney(p.quote_amount) : "Not entered yet"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Target date</dt>
+                    <dt className="text-muted-foreground text-xs">Target date</dt>
                     <dd>{formatDate(p.deadline)}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Design</dt>
+                    <dt className="text-muted-foreground text-xs">Design</dt>
                     <dd className="flex items-center gap-1">
-                      <Palette className="size-3.5 text-primary" /> {p.design?.name ?? "To be confirmed"}
+                      <Palette className="text-primary size-3.5" /> {p.design?.name ?? "To be confirmed"}
                     </dd>
                   </div>
                 </dl>
+                {p.payment_summary?.total != null && (
+                  <div className="bg-muted/20 grid gap-1 rounded-xl border p-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">Payments</span>
+                      <span className="tabular-nums">
+                        {formatMoney(p.payment_summary.paid)} received of {formatMoney(p.payment_summary.total)}
+                      </span>
+                    </div>
+                    {p.payment_summary.next_payment ? (
+                      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span>
+                          {CLIENT_PAYMENT_KIND_LABELS[p.payment_summary.next_payment.kind]} ·{" "}
+                          {CLIENT_PAYMENT_STATUS_LABELS[p.payment_summary.next_payment.status]}
+                        </span>
+                        {p.payment_summary.next_payment.pay_url ? (
+                          <a
+                            className="text-primary font-semibold hover:underline"
+                            href={p.payment_summary.next_payment.pay_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Pay {formatMoney(p.payment_summary.next_payment.amount)}
+                          </a>
+                        ) : (
+                          <span>{formatMoney(p.payment_summary.next_payment.amount)}</span>
+                        )}
+                      </div>
+                    ) : p.payment_summary.balance > 0 ? (
+                      <p className="text-muted-foreground text-xs">
+                        {p.status === "ready_for_delivery"
+                          ? `Your preview is approved. The final payment link for ${formatMoney(p.payment_summary.balance)} will appear here after ZEP approval.`
+                          : `The remaining ${formatMoney(p.payment_summary.balance)} is due after your preview is approved.`}
+                      </p>
+                    ) : (
+                      <p className="text-muted-foreground text-xs">Your project payments are complete.</p>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {p.live_url && (
                     <Button size="sm" asChild>

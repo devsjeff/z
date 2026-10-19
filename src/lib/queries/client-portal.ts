@@ -19,9 +19,25 @@ export interface ClientProject {
   quote_amount: number | null;
   design: { name: string; slug?: string | null } | null;
   open_tickets: number;
+  payment_summary?: {
+    total: number | null;
+    paid: number;
+    balance: number;
+    next_payment: { kind: PaymentKind; amount: number; status: PaymentStatus; pay_url: string | null } | null;
+  };
   pages?: string[];
   timeline?: { status: ProjectStatus; at: string }[];
-  payments?: { reference: string; kind: PaymentKind; amount: number; currency: string; status: PaymentStatus; mode: string | null; pay_url: string | null }[];
+  payments?: {
+    reference: string;
+    kind: PaymentKind;
+    amount: number;
+    amount_paid: number;
+    amount_refunded: number;
+    currency: string;
+    status: PaymentStatus;
+    mode: string | null;
+    pay_url: string | null;
+  }[];
 }
 
 export async function getClientProjects(): Promise<{ projects: ClientProject[]; error: { code?: string } | null }> {

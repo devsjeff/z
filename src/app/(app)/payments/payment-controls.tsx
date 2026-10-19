@@ -24,7 +24,7 @@ import {
   submitApprovedRefundAction,
 } from "./actions";
 
-export function RequestPaymentDialog({ projectId }: { projectId: string }) {
+export function LegacyRequestPaymentDialog({ projectId }: { projectId: string }) {
   const [kind, setKind] = useState<PaymentKind>("advance");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -32,7 +32,11 @@ export function RequestPaymentDialog({ projectId }: { projectId: string }) {
   const parsed = amount ? parseMajorToSubunits(amount) : null;
   return (
     <ActionDialog
-      trigger={<Button variant="outline" size="sm">Request payment</Button>}
+      trigger={
+        <Button variant="outline" size="sm">
+          Request payment
+        </Button>
+      }
       title="Request a payment"
       description="The founder must approve this before a payment link is created for the client."
       confirmLabel="Send for approval"
@@ -52,13 +56,28 @@ export function RequestPaymentDialog({ projectId }: { projectId: string }) {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="pay-amount">Amount (₹)</Label>
-            <Input id="pay-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="12500" />
-            <p className="text-xs text-muted-foreground">{amount ? (parsed ? formatMoney(parsed) : "Enter a valid amount") : " "}</p>
+            <Input
+              id="pay-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="12500"
+            />
+            <p className="text-muted-foreground text-xs">
+              {amount ? (parsed ? formatMoney(parsed) : "Enter a valid amount") : " "}
+            </p>
           </div>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="pay-desc">Description (shown to the client)</Label>
-          <Textarea id="pay-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder="e.g. 50% advance for website design" />
+          <Textarea
+            id="pay-desc"
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={500}
+            placeholder="e.g. 50% advance for website design"
+          />
         </div>
         <label className="flex items-start gap-2 text-sm">
           <Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} className="mt-0.5" />
@@ -66,6 +85,46 @@ export function RequestPaymentDialog({ projectId }: { projectId: string }) {
         </label>
       </div>
     </ActionDialog>
+  );
+}
+
+/** New contracts have fixed stages and database-computed amounts. */
+export function RequestPaymentDialog({
+  projectId,
+  kind,
+  amount,
+}: {
+  projectId: string;
+  kind: "advance" | "final";
+  amount: number;
+}) {
+  const label = kind === "advance" ? "Request booking payment" : "Request final balance";
+  const description =
+    kind === "advance"
+      ? `Request the approved booking amount of ${formatMoney(amount)}. The founder must approve it before a secure link is created.`
+      : `Request the exact remaining balance of ${formatMoney(amount)} after preview approval. The founder must approve it before a secure link is created.`;
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          {label}
+        </Button>
+      }
+      title={label}
+      description={description}
+      confirmLabel="Send to founder for approval"
+      onConfirm={() =>
+        requestPaymentAction(projectId, {
+          kind,
+          amount: subunitsToMajorString(amount),
+          description:
+            kind === "advance"
+              ? "Booking payment — about 30%, rounded to nearest ₹1,000"
+              : "Final balance after preview approval",
+          notifyCustomer: true,
+        })
+      }
+    />
   );
 }
 
@@ -161,10 +220,20 @@ export function SimulateButtons({ paymentId }: { paymentId: string }) {
         <FlaskConical className="size-3.5" /> Simulation (development only — no real money)
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => simulateOutcomeAction(paymentId, "paid"))}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => run(() => simulateOutcomeAction(paymentId, "paid"))}
+        >
           Simulate: customer pays
         </Button>
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => simulateOutcomeAction(paymentId, "failed"))}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => run(() => simulateOutcomeAction(paymentId, "failed"))}
+        >
           Simulate: payment fails
         </Button>
       </div>
@@ -172,12 +241,24 @@ export function SimulateButtons({ paymentId }: { paymentId: string }) {
   );
 }
 
-export function RequestRefundDialog({ paymentId, refundable, currency }: { paymentId: string; refundable: number; currency: string }) {
+export function RequestRefundDialog({
+  paymentId,
+  refundable,
+  currency,
+}: {
+  paymentId: string;
+  refundable: number;
+  currency: string;
+}) {
   const [amount, setAmount] = useState(subunitsToMajorString(refundable));
   const [reason, setReason] = useState("");
   return (
     <ActionDialog
-      trigger={<Button variant="outline" size="sm">Request refund</Button>}
+      trigger={
+        <Button variant="outline" size="sm">
+          Request refund
+        </Button>
+      }
       title="Request a refund"
       description={`Refundable balance: ${formatMoney(refundable, currency)}. The founder must approve before anything is sent to the provider.`}
       confirmLabel="Send for approval"
@@ -190,7 +271,14 @@ export function RequestRefundDialog({ paymentId, refundable, currency }: { payme
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="refund-reason">Reason</Label>
-          <Textarea id="refund-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} placeholder="Why is this refund needed?" />
+          <Textarea
+            id="refund-reason"
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={1000}
+            placeholder="Why is this refund needed?"
+          />
         </div>
       </div>
     </ActionDialog>
@@ -209,7 +297,11 @@ export function RefundDecision({ refundId, amountLabel }: { refundId: string; am
         onConfirm={(note) => reviewRefundAction(refundId, true, note)}
       />
       <ActionDialog
-        trigger={<Button size="sm" variant="outline">Reject</Button>}
+        trigger={
+          <Button size="sm" variant="outline">
+            Reject
+          </Button>
+        }
         title="Reject this refund?"
         confirmLabel="Reject"
         noteLabel="Reason"

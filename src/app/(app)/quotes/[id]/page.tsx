@@ -6,7 +6,13 @@ import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/domain/roles";
 import { formatMoney } from "@/lib/domain/money";
-import { PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONE, type PaymentStatus } from "@/lib/domain/payments";
+import {
+  bookingAmount,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUS_TONE,
+  type PaymentKind,
+  type PaymentStatus,
+} from "@/lib/domain/payments";
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_TONES, type QuoteStatus, type QuoteVersionRow } from "@/lib/domain/quotes";
 import { formatDate, formatDateTime, isoDateFromToday } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -51,24 +57,54 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
   const [{ data: q }, { data: v }, { data: pays }] = await Promise.all([
-    supabase.from("quotes").select("*, lead:leads(reference, name), project:projects(reference, title, status)").eq("id", id).maybeSingle(),
+    supabase
+      .from("quotes")
+      .select("*, lead:leads(reference, name), project:projects(reference, title, status)")
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("quote_versions")
-      .select("*, creator:profiles!quote_versions_created_by_fkey(full_name), approver:profiles!quote_versions_approved_by_fkey(full_name)")
+      .select(
+        "*, creator:profiles!quote_versions_created_by_fkey(full_name), approver:profiles!quote_versions_approved_by_fkey(full_name)",
+      )
       .eq("quote_id", id)
       .order("version", { ascending: false }),
-    supabase.from("payments").select("id, reference, status, amount, kind, created_at").eq("quote_id", id).order("created_at"),
+    supabase
+      .from("payments")
+      .select("id, reference, status, amount, amount_paid, amount_refunded, kind, created_at")
+      .eq("quote_id", id)
+      .order("created_at"),
   ]);
   const quote = q as unknown as QuoteRow | null;
   if (!quote) notFound();
   const versions = (v ?? []) as unknown as QuoteVersionRow[];
-  const payments = (pays ?? []) as { id: string; reference: string; status: PaymentStatus; amount: number; kind: string; created_at: string }[];
+  const payments = (pays ?? []) as {
+    id: string;
+    reference: string;
+    status: PaymentStatus;
+    amount: number;
+    amount_paid: number;
+    amount_refunded: number;
+    kind: PaymentKind;
+    created_at: string;
+  }[];
   const shownVersion = versions.find((x) => x.version === (quote.accepted_version ?? quote.current_version)) ?? versions[0];
   const today = isoDateFromToday(0);
-  const status: QuoteStatus | "expired" = quote.status === "sent" && shownVersion && shownVersion.valid_until < today ? "expired" : quote.status;
+  const status: QuoteStatus | "expired" =
+    quote.status === "sent" && shownVersion && shownVersion.valid_until < today ? "expired" : quote.status;
   const manage = can(user.role, "quotes.manage");
-  const requested = payments.filter((p) => !["rejected", "cancelled", "expired"].includes(p.status)).reduce((s, p) => s + Number(p.amount), 0);
-  const remaining = shownVersion ? Number(shownVersion.total) - requested : 0;
+  const total = shownVersion ? Number(shownVersion.total) : 0;
+  const received = payments.reduce((sum, p) => sum + Math.max(0, Number(p.amount_paid) - Number(p.amount_refunded)), 0);
+  const hasOpen = (kind: PaymentKind) =>
+    payments.some((p) => p.kind === kind && !["rejected", "cancelled", "expired"].includes(p.status));
+  const projectStatus = quote.project?.status;
+  const canRequestBooking =
+    quote.status === "accepted" &&
+    !hasOpen("advance") &&
+    total > received &&
+    (!projectStatus || ["draft", "submitted", "manager_review", "awaiting_assignment"].includes(projectStatus));
+  const canRequestFinal =
+    quote.status === "accepted" && projectStatus === "ready_for_delivery" && total > received && !hasOpen("final");
   const editable = manage && ["draft", "approved", "sent", "declined"].includes(quote.status);
 
   return (
@@ -88,11 +124,17 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
             <>
               {quote.status === "draft" && <ApproveQuoteButton quoteId={quote.id} />}
               {["approved", "sent"].includes(quote.status) && status !== "expired" && (
-                <IssueLinkButton quoteId={quote.id} label={quote.status === "approved" ? "Create customer link" : "New customer link"} />
+                <IssueLinkButton
+                  quoteId={quote.id}
+                  label={quote.status === "approved" ? "Create customer link" : "New customer link"}
+                />
               )}
               {quote.status === "accepted" && <IssueLinkButton quoteId={quote.id} label="New link (to pay)" />}
-              {quote.status === "accepted" && can(user.role, "payment.request") && remaining > 0 && (
-                <RequestQuotePaymentDialog quoteId={quote.id} remainingLabel={formatMoney(remaining)} />
+              {can(user.role, "payment.request") && canRequestBooking && (
+                <RequestQuotePaymentDialog quoteId={quote.id} kind="advance" amount={bookingAmount(total)} />
+              )}
+              {can(user.role, "payment.request") && canRequestFinal && (
+                <RequestQuotePaymentDialog quoteId={quote.id} kind="final" amount={total - received} />
               )}
               {editable && (
                 <Button variant="outline" asChild>
@@ -108,8 +150,9 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
       />
       {quote.status === "accepted" && (
         <p className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-          Accepted by <strong>{quote.accepted_by_name}</strong> on {formatDateTime(quote.accepted_at)} (version {quote.accepted_version}). The quote is
-          locked. Accepting is not a payment — money is recorded only when the customer pays through the official payment link.
+          Accepted by <strong>{quote.accepted_by_name}</strong> on {formatDateTime(quote.accepted_at)} (version{" "}
+          {quote.accepted_version}). The quote is locked. Accepting is not a payment — money is recorded only when the customer
+          pays through the official payment link.
         </p>
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -119,16 +162,16 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
               <CardHeader>
                 <CardTitle>{shownVersion.package_snapshot.name}</CardTitle>
                 <CardDescription>
-                  {shownVersion.package_snapshot.included_pages} pages included · about {shownVersion.package_snapshot.delivery_days} days · valid until{" "}
-                  {formatDate(shownVersion.valid_until)}
+                  {shownVersion.package_snapshot.included_pages} pages included · about{" "}
+                  {shownVersion.package_snapshot.delivery_days} days · valid until {formatDate(shownVersion.valid_until)}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4">
                 <PriceTable price={{ ...shownVersion, total: Number(shownVersion.total) }} />
                 {shownVersion.adjustment !== 0 && (
-                  <p className="text-xs text-muted-foreground">Adjustment reason (internal): {shownVersion.adjustment_reason}</p>
+                  <p className="text-muted-foreground text-xs">Adjustment reason (internal): {shownVersion.adjustment_reason}</p>
                 )}
-                {shownVersion.terms && <p className="text-sm whitespace-pre-wrap text-muted-foreground">{shownVersion.terms}</p>}
+                {shownVersion.terms && <p className="text-muted-foreground text-sm whitespace-pre-wrap">{shownVersion.terms}</p>}
               </CardContent>
             </Card>
           )}
@@ -155,13 +198,14 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
                       <TableCell className="text-right tabular-nums">{formatMoney(Number(x.total))}</TableCell>
                       <TableCell className="text-sm">
                         {x.creator?.full_name ?? (quote.source === "instant" ? "Online checkout" : "—")}
-                        <p className="text-xs text-muted-foreground">{formatDateTime(x.created_at)}</p>
+                        <p className="text-muted-foreground text-xs">{formatDateTime(x.created_at)}</p>
                       </TableCell>
                       <TableCell className="max-w-64 text-sm">
                         {x.change_reason ?? (x.version === 1 ? "First version" : "—")}
                         {x.adjustment !== 0 && (
-                          <p className="text-xs text-muted-foreground">
-                            {x.adjustment < 0 ? "Discount" : "Extra charge"} {formatMoney(Math.abs(Number(x.adjustment)))}: {x.adjustment_reason}
+                          <p className="text-muted-foreground text-xs">
+                            {x.adjustment < 0 ? "Discount" : "Extra charge"} {formatMoney(Math.abs(Number(x.adjustment)))}:{" "}
+                            {x.adjustment_reason}
                           </p>
                         )}
                       </TableCell>
@@ -169,7 +213,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
                         {x.approver ? (
                           <>
                             {x.approver.full_name}
-                            <p className="text-xs text-muted-foreground">{formatDateTime(x.approved_at)}</p>
+                            <p className="text-muted-foreground text-xs">{formatDateTime(x.approved_at)}</p>
                           </>
                         ) : (
                           <span className="text-muted-foreground">Not approved</span>
@@ -227,12 +271,18 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
           <Card>
             <CardHeader>
               <CardTitle>Payments</CardTitle>
-              <CardDescription>Requests linked to this quote. Each needs founder approval; only verified provider events mark them paid.</CardDescription>
+              <CardDescription>
+                Requests linked to this quote. Each needs founder approval; only verified provider events mark them paid.
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-2 text-sm">
               {payments.length === 0 && <p className="text-muted-foreground">None yet.</p>}
               {payments.map((p) => (
-                <Link key={p.id} href={`/payments/${p.id}`} className="flex items-center justify-between gap-2 rounded-lg border p-2 hover:bg-muted/50">
+                <Link
+                  key={p.id}
+                  href={`/payments/${p.id}`}
+                  className="hover:bg-muted/50 flex items-center justify-between gap-2 rounded-lg border p-2"
+                >
                   <span className="font-mono text-xs">{p.reference}</span>
                   <span className="tabular-nums">{formatMoney(Number(p.amount))}</span>
                   <ToneBadge tone={PAYMENT_STATUS_TONE[p.status]}>{PAYMENT_STATUS_LABELS[p.status]}</ToneBadge>

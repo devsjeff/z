@@ -39,7 +39,11 @@ export function TransitionButtons({ projectId, transitions }: { projectId: strin
           <ActionDialog
             key={t.to}
             trigger={
-              <Button variant={t.destructive ? "destructive" : t.to === "revision_requested" ? "outline" : "secondary"} disabled={!!t.blockedReason} className="w-full justify-start">
+              <Button
+                variant={t.destructive ? "destructive" : t.to === "revision_requested" ? "outline" : "secondary"}
+                disabled={!!t.blockedReason}
+                className="w-full justify-start"
+              >
                 {t.label}
               </Button>
             }
@@ -60,7 +64,9 @@ export function TransitionButtons({ projectId, transitions }: { projectId: strin
         ) : (
           <Button
             key={t.to}
-            variant={t.to === "ready_for_delivery" || t.to === "delivered" || t.to === "internal_review" ? "default" : "secondary"}
+            variant={
+              t.to === "ready_for_delivery" || t.to === "delivered" || t.to === "internal_review" ? "default" : "secondary"
+            }
             disabled={pending || !!t.blockedReason}
             className="w-full justify-start"
             onClick={() => run(() => transitionAction(projectId, t.to, ""))}
@@ -73,7 +79,7 @@ export function TransitionButtons({ projectId, transitions }: { projectId: strin
       {transitions
         .filter((t) => t.blockedReason)
         .map((t) => (
-          <p key={`${t.to}-reason`} className="text-xs text-muted-foreground">
+          <p key={`${t.to}-reason`} className="text-muted-foreground text-xs">
             {t.label}: {t.blockedReason}
           </p>
         ))}
@@ -116,13 +122,19 @@ export function AssignTeam({
   const free = developers.filter((d) => d.available).length;
   return (
     <ActionDialog
-      trigger={<Button variant={leadId ? "outline" : "default"} className="w-full">{leadId ? "Change developers" : "Assign developers"}</Button>}
+      trigger={
+        <Button variant={leadId ? "outline" : "default"} className="w-full">
+          {leadId ? "Change developers" : "Assign developers"}
+        </Button>
+      }
       title={leadId ? "Change developers" : "Assign developers"}
       description="Choose a lead developer and, for bigger projects, a second developer. Both are notified and get access immediately. A developer stays busy until the project is completed."
       confirmLabel="Assign"
       noteLabel="Note for the developers"
       onConfirm={(note) =>
-        lead ? assignTeamAction(projectId, lead, co || null, note) : Promise.resolve({ ok: false as const, error: "Choose a lead developer." })
+        lead
+          ? assignTeamAction(projectId, lead, co || null, note)
+          : Promise.resolve({ ok: false as const, error: "Choose a lead developer." })
       }
     >
       <div className="grid gap-3">
@@ -149,10 +161,11 @@ export function AssignTeam({
           </NativeSelect>
         </div>
         {developers.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No active developers. Add one from Team &amp; accounts.</p>
+          <p className="text-muted-foreground text-xs">No active developers. Add one from Team &amp; accounts.</p>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            {free} of {developers.length} developers can take a new project. Full developers are greyed out; the founder can change the limit in Settings.
+          <p className="text-muted-foreground text-xs">
+            {free} of {developers.length} developers can take a new project. Full developers are greyed out; the founder can
+            change the limit in Settings.
           </p>
         )}
       </div>
@@ -163,7 +176,11 @@ export function AssignTeam({
 export function RemoveCoDeveloper({ projectId, name }: { projectId: string; name: string }) {
   return (
     <ActionDialog
-      trigger={<Button variant="ghost" size="sm">Remove {name}</Button>}
+      trigger={
+        <Button variant="ghost" size="sm">
+          Remove {name}
+        </Button>
+      }
       title={`Remove ${name} from this project?`}
       description="The lead developer keeps the project. The removed developer loses access and is notified."
       confirmLabel="Remove"
@@ -180,7 +197,11 @@ export function PlanForm({ projectId, priority, deadline }: { projectId: string;
   const [d, setD] = useState(deadline ?? "");
   return (
     <ActionDialog
-      trigger={<Button variant="outline" size="sm">Change priority / deadline</Button>}
+      trigger={
+        <Button variant="outline" size="sm">
+          Change priority / deadline
+        </Button>
+      }
       title="Priority and deadline"
       description="Changes are recorded and the developer is notified."
       confirmLabel="Save"
@@ -207,7 +228,17 @@ export function PlanForm({ projectId, priority, deadline }: { projectId: string;
   );
 }
 
-export function LinksForm({ projectId, previewUrl, liveUrl }: { projectId: string; previewUrl: string | null; liveUrl: string | null }) {
+export function LinksForm({
+  projectId,
+  previewUrl,
+  liveUrl,
+  canPublish,
+}: {
+  projectId: string;
+  previewUrl: string | null;
+  liveUrl: string | null;
+  canPublish: boolean;
+}) {
   const [preview, setPreview] = useState(previewUrl ?? "");
   const [live, setLive] = useState(liveUrl ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -231,14 +262,35 @@ export function LinksForm({ projectId, previewUrl, liveUrl }: { projectId: strin
     <form onSubmit={save} className="grid gap-3">
       <div className="grid gap-1.5">
         <Label htmlFor="preview-url">Preview URL</Label>
-        <Input id="preview-url" type="url" value={preview} onChange={(e) => setPreview(e.target.value)} placeholder="https://preview.example.com" aria-invalid={!!errors.previewUrl} />
-        {errors.previewUrl && <p className="text-xs text-destructive">{errors.previewUrl}</p>}
+        <Input
+          id="preview-url"
+          type="url"
+          value={preview}
+          onChange={(e) => setPreview(e.target.value)}
+          placeholder="https://preview.example.com"
+          aria-invalid={!!errors.previewUrl}
+        />
+        {errors.previewUrl && <p className="text-destructive text-xs">{errors.previewUrl}</p>}
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="live-url">Live URL</Label>
-        <Input id="live-url" type="url" value={live} onChange={(e) => setLive(e.target.value)} placeholder="https://www.client-site.com" aria-invalid={!!errors.liveUrl} />
-        {errors.liveUrl && <p className="text-xs text-destructive">{errors.liveUrl}</p>}
-      </div>
+      {canPublish ? (
+        <div className="grid gap-1.5">
+          <Label htmlFor="live-url">Live website URL</Label>
+          <Input
+            id="live-url"
+            type="url"
+            value={live}
+            onChange={(e) => setLive(e.target.value)}
+            placeholder="https://www.client-site.com"
+            aria-invalid={!!errors.liveUrl}
+          />
+          {errors.liveUrl && <p className="text-destructive text-xs">{errors.liveUrl}</p>}
+          <p className="text-muted-foreground text-xs">Available only after the final payment is verified.</p>
+        </div>
+      ) : (
+        <p className="bg-muted/30 text-muted-foreground rounded-lg border p-3 text-xs">
+          Only a manager or founder can record the live website after full payment. Add the preview link here for review.
+        </p>
+      )}
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
         Save links
@@ -256,7 +308,10 @@ export function ProgressForm({ projectId, percent }: { projectId: string; percen
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => updateProgressAction(projectId, value, note), () => setNote(""));
+        run(
+          () => updateProgressAction(projectId, value, note),
+          () => setNote(""),
+        );
       }}
     >
       <div className="grid gap-1.5">
@@ -275,7 +330,14 @@ export function ProgressForm({ projectId, percent }: { projectId: string; percen
           className="w-full accent-[var(--primary)]"
         />
       </div>
-      <Textarea aria-label="Progress note" placeholder="What did you finish? (optional, shown in the timeline)" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={5000} />
+      <Textarea
+        aria-label="Progress note"
+        placeholder="What did you finish? (optional, shown in the timeline)"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        rows={2}
+        maxLength={5000}
+      />
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
         Update progress
@@ -292,7 +354,15 @@ const KIND_LABELS: Record<string, string> = {
   requirement_change: "Requirement change",
 };
 
-export function UpdateComposer({ projectId, kinds, canChooseVisibility }: { projectId: string; kinds: string[]; canChooseVisibility: boolean }) {
+export function UpdateComposer({
+  projectId,
+  kinds,
+  canChooseVisibility,
+}: {
+  projectId: string;
+  kinds: string[];
+  canChooseVisibility: boolean;
+}) {
   const [kind, setKind] = useState(kinds[0]);
   const [body, setBody] = useState("");
   const [visibility, setVisibility] = useState<"everyone" | "internal">("everyone");
@@ -303,13 +373,23 @@ export function UpdateComposer({ projectId, kinds, canChooseVisibility }: { proj
       onSubmit={(e) => {
         e.preventDefault();
         if (!body.trim()) return void toast.error("Write a message first.");
-        run(() => addUpdateAction(projectId, { kind, body, visibility }), () => setBody(""));
+        run(
+          () => addUpdateAction(projectId, { kind, body, visibility }),
+          () => setBody(""),
+        );
       }}
     >
       <Label htmlFor="update-body" className="sr-only">
         Message
       </Label>
-      <Textarea id="update-body" rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write an update or comment…" maxLength={5000} />
+      <Textarea
+        id="update-body"
+        rows={3}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        placeholder="Write an update or comment…"
+        maxLength={5000}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <NativeSelect aria-label="Update type" value={kind} onChange={(e) => setKind(e.target.value)} className="w-48">
           {kinds.map((k) => (
@@ -319,7 +399,12 @@ export function UpdateComposer({ projectId, kinds, canChooseVisibility }: { proj
           ))}
         </NativeSelect>
         {canChooseVisibility && (
-          <NativeSelect aria-label="Who can see this" value={visibility} onChange={(e) => setVisibility(e.target.value as "everyone" | "internal")} className="w-56">
+          <NativeSelect
+            aria-label="Who can see this"
+            value={visibility}
+            onChange={(e) => setVisibility(e.target.value as "everyone" | "internal")}
+            className="w-56"
+          >
             <option value="everyone">Visible to everyone on the project</option>
             <option value="internal">Internal (hidden from sales)</option>
           </NativeSelect>
@@ -354,7 +439,9 @@ export function AssetUploader({ projectId }: { projectId: string }) {
         toast.error(signed.error);
         continue;
       }
-      const res = await supabase.storage.from(ASSET_BUCKET).uploadToSignedUrl(signed.data.path, signed.data.token, file, { contentType: file.type });
+      const res = await supabase.storage
+        .from(ASSET_BUCKET)
+        .uploadToSignedUrl(signed.data.path, signed.data.token, file, { contentType: file.type });
       if (res.error) {
         toast.error(`"${file.name}" failed to upload.`);
         continue;

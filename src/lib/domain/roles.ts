@@ -6,7 +6,7 @@ export const STAFF_ROLES: StaffRole[] = ["founder", "manager", "sales", "develop
 export const ROLE_LABELS: Record<Role, string> = {
   founder: "Founder",
   manager: "Manager",
-  sales: "Sales agent",
+  sales: "Sales Associate",
   developer: "Developer",
   client: "Client",
 };
@@ -14,7 +14,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   founder: "Full control: every account, payment, refund, setting and report.",
   manager: "Runs projects; adds developer, sales and client accounts; sees reports and support.",
-  sales: "Files client requests, shares designs, earns commission on referrals.",
+  sales: "Finds businesses that need a website, guides enquiries, and tracks referrals.",
   developer: "Builds assigned projects, shares links, answers support requests.",
   client: "Customer login: follows their project and raises bugs or questions.",
 };

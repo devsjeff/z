@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, Clock, CreditCard, FlaskConical, Hourglass, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/domain/money";
+import { bookingAmount } from "@/lib/domain/payments";
 import type { PublicQuote } from "@/lib/domain/quotes";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getPublicQuote } from "@/lib/queries/public-packages";
@@ -27,8 +28,19 @@ function PaymentPanel({ quote }: { quote: PublicQuote }) {
   if (!p) {
     return (
       <div className="flex gap-3 rounded-2xl border border-white/10 bg-[#120a22] p-5 text-sm text-white/75">
-        <Hourglass className="size-5 shrink-0 text-primary" />
-        <p>Thank you! Our team will send you a secure payment link for this quote. It will also appear on this page.</p>
+        <Hourglass className="text-primary size-5 shrink-0" />
+        <p>Your booking payment link will appear here after approval. Nothing has been charged yet.</p>
+      </div>
+    );
+  }
+  if (p.paid && (p.kind === "final" || p.amount >= quote.total)) {
+    return (
+      <div className="flex gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-950/40 p-5 text-sm" role="status">
+        <CheckCircle2 className="size-5 shrink-0 text-emerald-300" />
+        <p>
+          <strong>Full payment received</strong> — {formatMoney(p.amount, p.currency)} ({p.reference}). ZEP will prepare the live
+          website handover.
+        </p>
       </div>
     );
   }
@@ -37,14 +49,36 @@ function PaymentPanel({ quote }: { quote: PublicQuote }) {
       <div className="flex gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-950/40 p-5 text-sm" role="status">
         <CheckCircle2 className="size-5 shrink-0 text-emerald-300" />
         <p>
-          <strong>Payment received</strong> — {formatMoney(p.amount, p.currency)} ({p.reference}). Our team will contact you to start the work.
+          <strong>Booking payment received</strong> — {formatMoney(p.amount, p.currency)}. The team can now start your website.
+        </p>
+      </div>
+    );
+  }
+  if (p.status === "awaiting_approval") {
+    return (
+      <div className="flex gap-3 rounded-2xl border border-white/10 bg-[#120a22] p-5 text-sm text-white/75" role="status">
+        <Hourglass className="text-primary size-5 shrink-0" />
+        <p>
+          Your payment request is waiting for ZEP approval. Nothing has been charged; the secure link will appear here when it is
+          ready.
+        </p>
+      </div>
+    );
+  }
+  if (p.status === "rejected" || p.status === "cancelled") {
+    return (
+      <div className="flex gap-3 rounded-2xl border border-white/10 bg-[#120a22] p-5 text-sm text-white/75" role="status">
+        <Clock className="text-primary size-5 shrink-0" />
+        <p>
+          This payment request is no longer active. Nothing is due through this link; ZEP will update the request or share a new
+          secure link.
         </p>
       </div>
     );
   }
   if (p.pay_url) {
     return (
-      <div className="grid gap-3 rounded-2xl border border-primary/40 bg-[#120a22] p-5">
+      <div className="border-primary/40 grid gap-3 rounded-2xl border bg-[#120a22] p-5">
         {p.mode === "simulated" && (
           <p className="flex items-center gap-2 text-xs font-bold tracking-widest text-amber-300 uppercase">
             <FlaskConical className="size-4" /> Test mode — no real money
@@ -52,12 +86,13 @@ function PaymentPanel({ quote }: { quote: PublicQuote }) {
         )}
         <Button asChild size="lg" className="h-13 rounded-full text-base tracking-wide uppercase">
           <a href={p.pay_url} rel="noopener noreferrer">
-            <CreditCard /> Pay {formatMoney(p.amount, p.currency)} securely
+            <CreditCard /> Pay {p.kind === "final" ? "final balance" : "booking amount"} · {formatMoney(p.amount, p.currency)}
           </a>
         </Button>
         <p className="text-xs text-white/50">
           {p.status === "failed" ? "Your last attempt did not go through. You can try again. " : ""}
-          Payments are processed by Razorpay. Your order is confirmed only after the payment succeeds.
+          Payments are processed securely. Your booking or handover step moves forward only after the payment provider confirms
+          it.
         </p>
       </div>
     );
@@ -71,10 +106,10 @@ function PaymentPanel({ quote }: { quote: PublicQuote }) {
   }
   return (
     <div className="flex gap-3 rounded-2xl border border-white/10 bg-[#120a22] p-5 text-sm text-white/75" role="status">
-      <Clock className="size-5 shrink-0 text-primary" />
+      <Clock className="text-primary size-5 shrink-0" />
       <p>
-        <strong>We are confirming your order.</strong> Your secure payment link for {formatMoney(p.amount, p.currency)} will appear on this page shortly,
-        and we will also send it by SMS or email. Nothing has been charged yet.
+        <strong>Your payment link is being prepared.</strong> The secure link for {formatMoney(p.amount, p.currency)} will appear
+        here shortly. Nothing has been charged yet.
       </p>
     </div>
   );
@@ -87,7 +122,9 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
   if (!result.ok) {
     return (
       <section className="mx-auto grid max-w-xl justify-items-center gap-4 px-4 py-24 text-center">
-        <h1 className="text-3xl font-extrabold">{result.reason === "invalid" ? "This link is invalid or has expired" : "We could not open this page"}</h1>
+        <h1 className="text-3xl font-extrabold">
+          {result.reason === "invalid" ? "This link is invalid or has expired" : "We could not open this page"}
+        </h1>
         <p className="text-white/65">
           {result.reason === "invalid"
             ? "Quote links are personal and work for a limited time. Please contact us and we will send you a new one."
@@ -101,11 +138,12 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
   }
 
   const q = result.quote;
+  const booking = bookingAmount(q.total);
   const isOrder = q.source === "instant";
   return (
     <div className="mx-auto grid max-w-5xl gap-8 px-4 py-14">
       <header className="grid gap-2">
-        <p className="text-xs font-bold tracking-[0.22em] text-primary uppercase">
+        <p className="text-primary text-xs font-bold tracking-[0.22em] uppercase">
           {isOrder ? "Your order" : "Your quote"} · {q.reference}
           {q.version > 1 && ` · version ${q.version}`}
         </p>
@@ -124,18 +162,36 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
           {q.package.description && <p className="text-white/70">{q.package.description}</p>}
           <ul className="grid gap-2 text-sm text-white/80">
             <li className="flex items-center gap-2.5">
-              <CheckCircle2 className="size-4 text-primary" /> {q.package.included_pages} pages included
+              <CheckCircle2 className="text-primary size-4" /> {q.package.included_pages} pages included
             </li>
             {q.package.features.map((f) => (
               <li key={f} className="flex items-center gap-2.5">
-                <CheckCircle2 className="size-4 text-primary" /> {f}
+                <CheckCircle2 className="text-primary size-4" /> {f}
               </li>
             ))}
             <li className="flex items-center gap-2.5">
-              <Clock className="size-4 text-primary" /> Ready in about {q.package.delivery_days} days after payment
+              <Clock className="text-primary size-4" /> Build timeline starts after booking payment is confirmed (
+              {q.package.delivery_days} days estimated)
             </li>
           </ul>
           <PriceSummary price={q} />
+          {q.status === "accepted" && (
+            <div className="grid gap-2 rounded-xl border border-white/10 bg-[#120a22] p-4 text-sm">
+              <p className="font-semibold">Two clear payment steps</p>
+              <p className="flex justify-between gap-3 text-white/70">
+                <span>Booking payment before work starts</span>
+                <strong className="text-white">{formatMoney(booking, q.currency)}</strong>
+              </p>
+              <p className="flex justify-between gap-3 text-white/70">
+                <span>Remaining after preview approval</span>
+                <strong className="text-white">{formatMoney(q.total - booking, q.currency)}</strong>
+              </p>
+              <p className="text-xs leading-5 text-white/50">
+                The booking amount is about 30%, rounded to the nearest ₹1,000. We hand over the live website after the final
+                payment is confirmed.
+              </p>
+            </div>
+          )}
           {q.terms && (
             <div className="grid gap-1 border-t border-white/10 pt-4">
               <p className="text-sm font-semibold">Terms</p>
@@ -166,9 +222,9 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
             </p>
           )}
           <p className="flex items-start gap-2 text-xs text-white/55">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-            ZEP Tech Solution only takes payment through the secure payment button on this page. Never pay anyone to a personal UPI ID or bank
-            account — if someone asks you to, please tell us.
+            <ShieldCheck className="text-primary mt-0.5 size-4 shrink-0" />
+            ZEP Tech Solution only takes payment through the secure payment button on this page. Never pay anyone to a personal
+            UPI ID or bank account — if someone asks you to, please tell us.
           </p>
         </aside>
       </div>

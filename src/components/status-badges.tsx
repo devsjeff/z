@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { STATUS_LABELS, type ProjectStatus } from "@/lib/domain/project-status";
+import { CLIENT_STATUS_LABELS, STATUS_LABELS, type ProjectStatus } from "@/lib/domain/project-status";
 import {
   ISSUE_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -53,6 +53,10 @@ const PROJECT_TONE: Record<ProjectStatus, Tone> = {
 
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <ToneBadge tone={PROJECT_TONE[status]}>{STATUS_LABELS[status]}</ToneBadge>;
+}
+
+export function ClientProjectStatusBadge({ status }: { status: ProjectStatus }) {
+  return <ToneBadge tone={PROJECT_TONE[status]}>{CLIENT_STATUS_LABELS[status]}</ToneBadge>;
 }
 
 const PRIORITY_TONE: Record<Priority, Tone> = { low: "muted", normal: "neutral", high: "warning", urgent: "danger" };

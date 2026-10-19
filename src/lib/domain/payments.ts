@@ -33,6 +33,23 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   disputed: "Disputed / under review",
 };
 
+export const CLIENT_PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  awaiting_approval: "Waiting for ZEP approval",
+  rejected: "Request needs an update",
+  approved: "Payment link being prepared",
+  created: "Payment due",
+  authorized: "Payment being confirmed",
+  partially_paid: "Payment incomplete",
+  paid: "Paid",
+  failed: "Payment did not go through",
+  expired: "Payment link expired",
+  cancelled: "Payment request cancelled",
+  refund_pending: "Refund in progress",
+  partially_refunded: "Partly refunded",
+  refunded: "Refunded",
+  disputed: "Payment under review",
+};
+
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "muted";
 
 export const PAYMENT_STATUS_TONE: Record<PaymentStatus, Tone> = {
@@ -60,6 +77,25 @@ export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
   final: "Final payment",
   other: "Other",
 };
+
+export const CLIENT_PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
+  advance: "Booking payment",
+  milestone: "Project payment",
+  final: "Final balance",
+  other: "Other payment",
+};
+
+/**
+ * Booking amount used for a written project total: roughly 30%, rounded to the
+ * nearest ₹1,000, with a ₹1,000 minimum (capped at the project total). Amounts
+ * are paise. Keep this integer formula aligned with private.booking_amount().
+ */
+export function bookingAmount(total: number): number {
+  if (!Number.isSafeInteger(total) || total <= 0) return 0;
+  const thirtyPercent = Math.floor((total * 30 + 50) / 100);
+  const nearestThousand = Math.floor((thirtyPercent + 50_000) / 100_000) * 100_000;
+  return Math.min(total, Math.max(100_000, nearestThousand));
+}
 
 export const REFUND_STATUSES = ["requested", "approved", "rejected", "processing", "processed", "failed"] as const;
 export type RefundStatus = (typeof REFUND_STATUSES)[number];

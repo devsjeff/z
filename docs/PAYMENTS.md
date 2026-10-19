@@ -12,20 +12,25 @@
 
 ## How a payment flows
 
-1. A manager (or the founder) clicks **Request payment** on a project → status *Awaiting founder approval*.
-2. The founder approves → the server creates a Razorpay Payment Link (`accept_partial: false`, `reference_id` = our `PAY-…` reference, `notes.payment_ref`). Status becomes *Link sent*. Optional: Razorpay sends the link by SMS/email.
-3. Staff copy the link from the payment page and share it with the client.
-4. The client pays. Razorpay sends a webhook. The server:
+1. The customer accepts the written project total. The booking amount is about 30%, rounded to the nearest ₹1,000 (with a ₹1,000 minimum, capped at the total).
+2. A booking-payment request waits for founder approval, unless the customer checks out with a package the founder explicitly pre-approved for online payment. The server creates a Razorpay Payment Link with partial payment disabled.
+3. The project can be reviewed while payment is pending, but it cannot be assigned to a developer or moved into active work until the provider confirms the booking payment.
+4. The developer adds a preview URL and submits the work for review. The manager approves the preview; the system then creates a final-balance request for the founder to approve.
+5. The client can view the approved preview and pay the remaining balance. Staff cannot add the live website URL or mark a new-plan project handed over until the full net amount is provider-confirmed.
+6. After the final payment is verified, a manager or founder records the actual live URL and marks the project delivered. Buying or attaching a domain is still handled through the configured domain provider and recorded by staff; this repository does not include an automated registrar integration.
+7. Razorpay sends a webhook. The server:
    - verifies `X-Razorpay-Signature` = HMAC-SHA256(raw body, webhook secret) with a constant-time comparison,
    - records the event by `X-Razorpay-Event-Id` (a unique constraint makes duplicates no-ops),
    - checks the amount and currency against the stored request before marking it *Paid*.
-5. If the client returns through the callback URL, the redirect signature is verified **against the link id and reference stored in our database**, and the status is then fetched from Razorpay's API. The redirect alone never marks anything paid.
-6. **Check status with Razorpay** on the payment page does the same server-to-server reconciliation at any time.
+8. If the client returns through the callback URL, the redirect signature is verified **against the link id and reference stored in our database**, and the status is then fetched from Razorpay's API. The redirect alone never marks anything paid.
+9. **Check status with Razorpay** on the payment page does the same server-to-server reconciliation at any time.
 
 ## Website orders and quotes
 
-- **Online checkout** creates a payment request with `quote_id` set. It is `approved` immediately only for packages the founder marked "Pre-approve online payments" (`requested_by` / `approved_by` = the founder who approved that package price; audit `payment.preapproved`). Otherwise it is `awaiting_approval` and the founder approves it like any request. The link is created by the same `createLinkForPayment` code; Razorpay sends it by SMS/email (`notify_customer = true`) and the customer also sees it on their order page.
-- **Accepted quotes** never create payments by themselves. Staff use "Request payment" (full remaining amount or an instalment), which calls `request_payment`.
+- **Online checkout** records the complete agreed total, but requests only the booking amount first. It is `approved` immediately only for packages the founder marked "Pre-approve online payments" (`requested_by` / `approved_by` = the founder who approved that package price; audit `payment.preapproved`). Otherwise it waits for founder approval. The final balance is requested only after manager preview approval.
+- **Accepted quotes** use the same two stages. The database calculates the exact amount for each stage; staff cannot enter an arbitrary payment amount for new-plan projects.
+- Projects created before the staged-payment migration are grandfathered to their previous payment behavior. Do not change their payment plan casually; check the accepted quote and payment history first.
+- The existing founder override remains available only for those grandfathered projects and is audit-logged. The two-stage plan has no handover override: verify the full provider-confirmed balance first.
 - Real links need `PAYMENTS_MODE=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Payment confirmation still comes only from the webhook or reconciliation.
 
 ## Event → status mapping

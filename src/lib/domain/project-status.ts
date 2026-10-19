@@ -23,15 +23,15 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export const STATUS_LABELS: Record<ProjectStatus, string> = {
   draft: "Draft",
-  submitted: "Submitted",
-  manager_review: "Manager review",
-  awaiting_assignment: "Awaiting assignment",
+  submitted: "Request received",
+  manager_review: "Checking request",
+  awaiting_assignment: "Needs developer",
   assigned: "Assigned",
-  in_progress: "In progress",
-  internal_review: "Internal review",
-  revision_requested: "Revision requested",
-  ready_for_delivery: "Ready for delivery",
-  delivered: "Delivered",
+  in_progress: "Building website",
+  internal_review: "Preview review",
+  revision_requested: "Changes requested",
+  ready_for_delivery: "Preview approved",
+  delivered: "Website handed over",
   completed: "Completed",
   on_hold: "On hold",
   cancelled: "Cancelled",
@@ -46,11 +46,45 @@ export const STATUS_DESCRIPTIONS: Record<ProjectStatus, string> = {
   in_progress: "The developer is building the website.",
   internal_review: "Work is ready and a manager is reviewing it.",
   revision_requested: "Changes were requested. The developer is updating the site.",
-  ready_for_delivery: "Approved internally. Ready to hand over to the client.",
+  ready_for_delivery: "Preview approved. The remaining balance must be confirmed before live handover.",
   delivered: "The client has the live website.",
   completed: "Project closed.",
   on_hold: "Paused. Will resume from the previous stage.",
   cancelled: "Cancelled. No further work.",
+};
+
+/** Plain-language stages shown to customers in the portal. */
+export const CLIENT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  draft: "Request being prepared",
+  submitted: "Request received",
+  manager_review: "Checking your requirements",
+  awaiting_assignment: "Getting ready to start",
+  assigned: "Developer assigned",
+  in_progress: "Website being built",
+  internal_review: "Quality check",
+  revision_requested: "Making updates",
+  ready_for_delivery: "Preview ready",
+  delivered: "Website handed over",
+  completed: "Project complete",
+  on_hold: "Waiting for an update",
+  cancelled: "Cancelled",
+};
+
+export const CLIENT_STATUS_DESCRIPTIONS: Record<ProjectStatus, string> = {
+  draft: "Your request is being completed before it is sent to the project team.",
+  submitted: "Your request has reached the team. We are checking the details and confirming the booking payment.",
+  manager_review: "We are checking your requirements and confirming the next steps.",
+  awaiting_assignment: "Your booking payment is confirmed. We are preparing the project for the developer.",
+  assigned: "A developer has been assigned to your website.",
+  in_progress: "Your developer is building the website. Progress updates will appear here.",
+  internal_review: "The team is checking the preview before sharing it with you.",
+  revision_requested: "The developer is working on the requested updates.",
+  ready_for_delivery:
+    "Your approved preview is ready. Pay the remaining balance below; we will hand over the live website after the payment is confirmed.",
+  delivered: "The final payment is confirmed and your live website has been handed over.",
+  completed: "Your website project is complete. You can contact support if you need help.",
+  on_hold: "The project is paused. The team will contact you with an update.",
+  cancelled: "This project has been cancelled. Contact the team if you need help.",
 };
 
 /** What this person should do next — used on dashboards and project pages. */
@@ -66,7 +100,10 @@ export function projectNextStep(
   }
   if (status === "submitted" || status === "manager_review") {
     return manager
-      ? { title: "Review this request", body: "Check the requirements. Assign a developer, or send it back to sales if something is missing." }
+      ? {
+          title: "Review this request",
+          body: "Check the requirements. Assign a developer, or send it back to sales if something is missing.",
+        }
       : { title: "Waiting on a manager", body: "A manager will review the request and assign a developer." };
   }
   if (status === "awaiting_assignment") {
@@ -76,13 +113,22 @@ export function projectNextStep(
   }
   if (status === "assigned") {
     return role === "developer" || manager
-      ? { title: "Start building", body: "Open the brief, follow the chosen design, and mark the project In progress when you begin." }
+      ? {
+          title: "Start building",
+          body: "Open the brief, follow the chosen design, and mark the project In progress when you begin.",
+        }
       : { title: "Developer assigned", body: "Work should start shortly. You will see progress updates here." };
   }
   if (status === "in_progress") {
     return role === "developer" || manager
-      ? { title: "Build and share a preview", body: "Post progress, then add a preview link before sending it for internal review. A preview is not a live website." }
-      : { title: "Website is being built", body: "The developer is working. A preview link will appear here when it is ready to look at." };
+      ? {
+          title: "Build and share a preview",
+          body: "Post progress, then add a preview link before sending it for internal review. A preview is not a live website.",
+        }
+      : {
+          title: "Website is being built",
+          body: "The developer is working. A preview link will appear here when it is ready to look at.",
+        };
   }
   if (status === "internal_review") {
     return manager
@@ -96,16 +142,27 @@ export function projectNextStep(
   }
   if (status === "ready_for_delivery") {
     return manager
-      ? { title: "Hand over the live site", body: "Confirm the live URL is correct, then mark delivered. Do not mark delivered without a real live link." }
-      : { title: "Ready to go live", body: "Internally approved. A manager will share the live website when it is published." };
+      ? {
+          title: "Collect the final payment",
+          body: "The final payment request is waiting for founder approval. After the provider confirms it, add the live URL and mark the project delivered.",
+        }
+      : {
+          title: "Preview approved",
+          body: "The client can see the preview. The live website is handed over after the final payment is confirmed.",
+        };
   }
   if (status === "delivered") {
     return manager
-      ? { title: "Close when the client is happy", body: "Mark completed after handover. Keep support requests on the support desk." }
+      ? {
+          title: "Close when the client is happy",
+          body: "Mark completed after handover. Keep support requests on the support desk.",
+        }
       : { title: "Website handed over", body: "The live link is the published site. Use support if you need a change." };
   }
-  if (status === "completed") return { title: "Project closed", body: "No further build work. Support requests still go to the support desk." };
-  if (status === "on_hold") return { title: "Paused", body: "Work will resume from the previous stage when a manager takes it off hold." };
+  if (status === "completed")
+    return { title: "Project closed", body: "No further build work. Support requests still go to the support desk." };
+  if (status === "on_hold")
+    return { title: "Paused", body: "Work will resume from the previous stage when a manager takes it off hold." };
   return { title: "Cancelled", body: "No further work on this request." };
 }
 
@@ -163,11 +220,29 @@ export const TRANSITION_RULES: TransitionRule[] = [
   { from: ["submitted"], to: "manager_review", actors: STAFF, label: "Start review" },
   { from: ["submitted", "manager_review"], to: "awaiting_assignment", actors: STAFF, label: "Approve requirements" },
   { from: ["submitted", "manager_review"], to: "draft", actors: STAFF, requiresNote: true, label: "Return to sales" },
-  { from: ["submitted", "manager_review", "awaiting_assignment"], to: "assigned", actors: STAFF, dedicatedAction: "assign", label: "Assign developer" },
+  {
+    from: ["submitted", "manager_review", "awaiting_assignment"],
+    to: "assigned",
+    actors: STAFF,
+    dedicatedAction: "assign",
+    label: "Assign developer",
+  },
   { from: ["assigned"], to: "in_progress", actors: ["developer_assignee", ...STAFF], label: "Start work" },
   { from: ["revision_requested"], to: "in_progress", actors: ["developer_assignee", ...STAFF], label: "Resume work" },
-  { from: ["in_progress", "revision_requested"], to: "internal_review", actors: ["developer_assignee", ...STAFF], requires: "preview_or_live_url", label: "Ready for internal review" },
-  { from: ["internal_review", "ready_for_delivery", "delivered"], to: "revision_requested", actors: STAFF, requiresNote: true, label: "Request revisions" },
+  {
+    from: ["in_progress", "revision_requested"],
+    to: "internal_review",
+    actors: ["developer_assignee", ...STAFF],
+    requires: "preview_or_live_url",
+    label: "Ready for internal review",
+  },
+  {
+    from: ["internal_review", "ready_for_delivery", "delivered"],
+    to: "revision_requested",
+    actors: STAFF,
+    requiresNote: true,
+    label: "Request revisions",
+  },
   { from: ["internal_review"], to: "ready_for_delivery", actors: STAFF, label: "Approve for delivery" },
   { from: ["ready_for_delivery"], to: "delivered", actors: STAFF, requires: "live_url", label: "Mark delivered" },
   { from: ["delivered"], to: "completed", actors: STAFF, label: "Mark completed" },
@@ -197,10 +272,10 @@ export interface ProjectTransitionContext {
   liveUrl: string | null;
   /**
    * Why delivery/completion is blocked for payment reasons (mirrors
-   * private.payment_clearance), or null/undefined when cleared. Only the
-   * founder may override, with a note.
+   * private.payment_clearance), or null/undefined when cleared.
    */
   paymentBlock?: string | null;
+  paymentPlanVersion?: 0 | 1;
 }
 
 export interface AvailableTransition {
@@ -227,14 +302,22 @@ export function availableTransitions(ctx: ProjectTransitionContext, actor: Trans
       blockedReason = "Add the live URL first.";
     }
     const paymentGated = (rule.to === "delivered" || rule.to === "completed") && Boolean(ctx.paymentBlock);
-    if (paymentGated && actor !== "founder" && !blockedReason) {
+    const stagedPaymentLocked = paymentGated && ctx.paymentPlanVersion === 1;
+    if (stagedPaymentLocked) {
+      blockedReason = [blockedReason, `${ctx.paymentBlock}. The full balance must be confirmed before handover.`]
+        .filter(Boolean)
+        .join(" ");
+    } else if (paymentGated && actor !== "founder" && !blockedReason) {
       blockedReason = `${ctx.paymentBlock}. Only the founder can override this.`;
     }
     result.push({
       to: rule.to,
       label: rule.label,
-      // The founder can override the payment check, but must explain why.
-      requiresNote: (Boolean(rule.requiresNote) && !(rule.to === "cancelled" && ctx.status === "draft")) || (paymentGated && actor === "founder"),
+      // Older contracts retain the audited founder override. New contracts
+      // cannot be handed over until provider-confirmed in full.
+      requiresNote:
+        (Boolean(rule.requiresNote) && !(rule.to === "cancelled" && ctx.status === "draft")) ||
+        (paymentGated && actor === "founder" && ctx.paymentPlanVersion !== 1),
       blockedReason,
       destructive: rule.to === "cancelled",
     });

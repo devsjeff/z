@@ -1,18 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-
-  CalendarClock,
-  Download,
-  ExternalLink,
-  FileText,
-  Globe,
-  History,
-  ImageIcon,
-  MessageSquare,
-  Pencil,
-} from "lucide-react";
+import { CalendarClock, Download, ExternalLink, FileText, Globe, History, ImageIcon, MessageSquare, Pencil } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import {
@@ -27,9 +16,18 @@ import {
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { ASSET_KIND_LABELS } from "@/lib/domain/uploads";
 import { formatMoney } from "@/lib/domain/money";
-import { PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
+import { bookingAmount, PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
 import { formatBytes, formatDate, formatDateTime, formatRelative, isOverdue } from "@/lib/format";
-import { getActiveSalesAgents, getDeveloperWorkload, getPaymentBlock, getPersonName, getProject, getProjectRelations, isProjectDeveloper } from "@/lib/queries/projects";
+import {
+  getActiveSalesAgents,
+  getDeveloperWorkload,
+  getPaymentBlock,
+  getPersonName,
+  getProject,
+  getProjectAgreedTotal,
+  getProjectRelations,
+  isProjectDeveloper,
+} from "@/lib/queries/projects";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -47,7 +45,7 @@ import {
   TransitionButtons,
   UpdateComposer,
 } from "./project-controls";
-import { RequestPaymentDialog } from "../../payments/payment-controls";
+import { LegacyRequestPaymentDialog, RequestPaymentDialog } from "../../payments/payment-controls";
 import { NewIssueDialog } from "../../issues/issue-controls";
 import type { ProjectSnapshot } from "@/lib/types";
 import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
@@ -90,15 +88,28 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const isClosed = project.status === "completed" || project.status === "cancelled";
   const paymentBlock = ["ready_for_delivery", "delivered"].includes(project.status) ? await getPaymentBlock(id) : null;
   const transitions = availableTransitions(
-    { status: project.status, statusBeforeHold: project.status_before_hold, previewUrl: project.preview_url, liveUrl: project.live_url, paymentBlock },
+    {
+      status: project.status,
+      statusBeforeHold: project.status_before_hold,
+      previewUrl: project.preview_url,
+      liveUrl: project.live_url,
+      paymentBlock,
+      paymentPlanVersion: project.payment_plan_version,
+    },
     actor,
   );
   const developers = isStaff ? await getDeveloperWorkload() : [];
   const coDeveloperId = project.co_developer_id ?? null;
-  const coDeveloperName = coDeveloperId ? (developers.find((d) => d.id === coDeveloperId)?.full_name ?? (await getPersonName(coDeveloperId))) : null;
-  const canEditLinks = (isDeveloper || isStaff) && !isClosed && !["draft", "submitted", "manager_review", "awaiting_assignment"].includes(project.status);
-  const canProgress = (isDeveloper || isStaff) && ["assigned", "in_progress", "revision_requested", "internal_review"].includes(project.status);
-  const canUpload = !isClosed && (isStaff || (actor === "sales_owner"));
+  const coDeveloperName = coDeveloperId
+    ? (developers.find((d) => d.id === coDeveloperId)?.full_name ?? (await getPersonName(coDeveloperId)))
+    : null;
+  const canEditLinks =
+    (isDeveloper || isStaff) &&
+    !isClosed &&
+    !["draft", "submitted", "manager_review", "awaiting_assignment"].includes(project.status);
+  const canProgress =
+    (isDeveloper || isStaff) && ["assigned", "in_progress", "revision_requested", "internal_review"].includes(project.status);
+  const canUpload = !isClosed && (isStaff || actor === "sales_owner");
   const canRemoveAssets = isStaff || (actor === "sales_owner" && project.status === "draft");
   const late = isOverdue(project.deadline, project.status);
   const progressIndex = statusProgressIndex(project.status);
@@ -120,9 +131,26 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     discount_percent?: number | string | null;
     lead_id?: string | null;
   };
-  const showAttribution = Boolean(attribution.acquisition) && (isStaff || (actor === "sales_owner" && attribution.referral_agent_id === user.id));
+  const showAttribution =
+    Boolean(attribution.acquisition) && (isStaff || (actor === "sales_owner" && attribution.referral_agent_id === user.id));
   const salesAgents = isStaff && showAttribution ? await getActiveSalesAgents() : [];
   const netReceived = rel.payments.reduce((sum, p) => sum + Math.max(0, (p.amount_paid ?? 0) - (p.amount_refunded ?? 0)), 0);
+  const agreedTotal = isStaff ? await getProjectAgreedTotal(id, project.quote_amount, project.lead_id ?? null) : null;
+  const openPayment = (kind: "advance" | "final") =>
+    rel.payments.some((p) => p.kind === kind && !["rejected", "cancelled", "expired"].includes(p.status));
+  const canRequestBooking =
+    isStaff &&
+    project.payment_plan_version === 1 &&
+    agreedTotal !== null &&
+    ["draft", "submitted", "manager_review", "awaiting_assignment"].includes(project.status) &&
+    !openPayment("advance");
+  const finalBalance = agreedTotal === null ? 0 : Math.max(0, agreedTotal - netReceived);
+  const canRequestFinal =
+    isStaff &&
+    project.payment_plan_version === 1 &&
+    project.status === "ready_for_delivery" &&
+    finalBalance > 0 &&
+    !openPayment("final");
   const commissionPct = attribution.commission_percent == null ? null : Number(attribution.commission_percent);
   const discountPct = attribution.discount_percent == null ? null : Number(attribution.discount_percent);
   const referralAgentName =
@@ -149,7 +177,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             <span className="font-mono">{project.reference}</span>
             <span>{CATEGORY_LABELS[project.client.category]}</span>
             <PriorityBadge priority={project.priority} />
-            <span className={late ? "font-medium text-destructive" : undefined}>
+            <span className={late ? "text-destructive font-medium" : undefined}>
               <CalendarClock className="mr-1 inline size-3.5" />
               Due {formatDate(project.deadline)}
               {late && " · overdue"}
@@ -181,10 +209,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       {/* Stage indicator */}
       <Card>
         <CardContent className="grid gap-3 pt-6">
-          <p className="text-sm text-muted-foreground">{STATUS_DESCRIPTIONS[project.status]}</p>
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <p className="text-muted-foreground text-sm">{STATUS_DESCRIPTIONS[project.status]}</p>
+          <div className="border-primary/20 bg-primary/5 rounded-xl border p-4">
             <p className="text-sm font-semibold">Next: {nextStep.title}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{nextStep.body}</p>
+            <p className="text-muted-foreground mt-1 text-sm">{nextStep.body}</p>
           </div>
           <ol className="flex gap-1 overflow-x-auto pb-1" aria-label="Project stages">
             {STATUS_PATH.map((s, i) => (
@@ -192,21 +220,23 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 <div
                   className={
                     "h-1.5 rounded-full " +
-                    (project.status === "cancelled"
-                      ? "bg-muted"
-                      : i <= progressIndex
-                        ? "bg-primary"
-                        : "bg-muted")
+                    (project.status === "cancelled" ? "bg-muted" : i <= progressIndex ? "bg-primary" : "bg-muted")
                   }
                 />
-                <p className={"mt-1 text-[11px] " + (i === progressIndex ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                <p
+                  className={
+                    "mt-1 text-[11px] " + (i === progressIndex ? "text-foreground font-semibold" : "text-muted-foreground")
+                  }
+                >
                   {STATUS_LABELS[s]}
                 </p>
               </li>
             ))}
           </ol>
           {project.status === "on_hold" && project.status_before_hold && (
-            <p className="text-sm text-amber-700 dark:text-amber-300">On hold — will resume at “{STATUS_LABELS[project.status_before_hold]}”.</p>
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              On hold — will resume at “{STATUS_LABELS[project.status_before_hold]}”.
+            </p>
           )}
         </CardContent>
       </Card>
@@ -235,15 +265,32 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               <dl className="grid gap-3">
                 <DetailRow label="Contact person">{project.client.contact_name || "—"}</DetailRow>
                 <DetailRow label="Phone">
-                  {project.client.phone ? <ContactLinks phone={project.client.phone} businessName={project.client.business_name} /> : "—"}
+                  {project.client.phone ? (
+                    <ContactLinks phone={project.client.phone} businessName={project.client.business_name} />
+                  ) : (
+                    "—"
+                  )}
                 </DetailRow>
                 <DetailRow label="Email">
-                  {project.client.email ? <a className="hover:underline" href={`mailto:${project.client.email}`}>{project.client.email}</a> : "—"}
+                  {project.client.email ? (
+                    <a className="hover:underline" href={`mailto:${project.client.email}`}>
+                      {project.client.email}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
                 </DetailRow>
                 <DetailRow label="Location">
-                  {[project.client.address, project.client.city, project.client.state, project.client.pincode].filter(Boolean).join(", ") || "—"}
+                  {[project.client.address, project.client.city, project.client.state, project.client.pincode]
+                    .filter(Boolean)
+                    .join(", ") || "—"}
                   {directions && (
-                    <a href={directions} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 text-primary hover:underline">
+                    <a
+                      href={directions}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary ml-2 inline-flex items-center gap-1 hover:underline"
+                    >
                       Directions <ExternalLink className="size-3" />
                     </a>
                   )}
@@ -253,9 +300,15 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 </DetailRow>
                 <DetailRow label="Package">{project.package_name || "—"}</DetailRow>
                 {(isStaff || actor === "sales_owner") && (
-                  <DetailRow label="Budget estimate">{project.budget_estimate !== null ? formatMoney(project.budget_estimate) : "—"}</DetailRow>
+                  <DetailRow label="Budget estimate">
+                    {project.budget_estimate !== null ? formatMoney(project.budget_estimate) : "—"}
+                  </DetailRow>
                 )}
-                <DetailRow label="Written project quote">{project.quote_amount !== null ? formatMoney(project.quote_amount) : "Not entered"}</DetailRow>
+                {isStaff && (
+                  <DetailRow label="Agreed project total">
+                    {agreedTotal !== null ? formatMoney(agreedTotal) : "Not entered"}
+                  </DetailRow>
+                )}
                 <DetailRow label="Reference links">
                   {project.reference_urls.length ? (
                     <ul className="grid gap-1">
@@ -274,12 +327,14 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               <div>
                 <h3 className="mb-2 text-sm font-medium">
                   Website pages <span className="text-muted-foreground">({rel.pages.length})</span>
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">{project.page_mode === "custom" ? "Customized" : "Recommended set"}</span>
+                  <span className="text-muted-foreground ml-2 text-xs font-normal">
+                    {project.page_mode === "custom" ? "Customized" : "Recommended set"}
+                  </span>
                 </h3>
                 <ol className="flex flex-wrap gap-2">
                   {rel.pages.map((p, i) => (
-                    <li key={p.id} className="rounded-lg border bg-muted/40 px-2.5 py-1 text-sm">
-                      <span className="mr-1 text-muted-foreground">{i + 1}.</span>
+                    <li key={p.id} className="bg-muted/40 rounded-lg border px-2.5 py-1 text-sm">
+                      <span className="text-muted-foreground mr-1">{i + 1}.</span>
                       {p.name}
                     </li>
                   ))}
@@ -288,7 +343,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 
               <div>
                 <h3 className="mb-2 text-sm font-medium">Additional requirements</h3>
-                <p className="text-sm whitespace-pre-wrap text-muted-foreground">{project.requirements || "None provided."}</p>
+                <p className="text-muted-foreground text-sm whitespace-pre-wrap">{project.requirements || "None provided."}</p>
               </div>
 
               {original && rel.changes.length > 0 && (
@@ -296,7 +351,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                   <summary className="cursor-pointer text-sm font-medium">Original submission (before corrections)</summary>
                   <dl className="mt-3 grid gap-2 text-sm">
                     <DetailRow label="Business">{original.client.business_name}</DetailRow>
-                    <DetailRow label="Contact">{original.client.contact_name} · {original.client.phone}</DetailRow>
+                    <DetailRow label="Contact">
+                      {original.client.contact_name} · {original.client.phone}
+                    </DetailRow>
                     <DetailRow label="Deadline">{formatDate(original.deadline)}</DetailRow>
                     <DetailRow label="Pages">{original.pages.join(" · ")}</DetailRow>
                     <DetailRow label="Requirements">
@@ -310,7 +367,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 
           <DesignCard
             project={project}
-            canChange={(can(user.role, "project.correct") && !isClosed) || (project.status === "draft" && actor === "sales_owner")}
+            canChange={
+              (can(user.role, "project.correct") && !isClosed) || (project.status === "draft" && actor === "sales_owner")
+            }
             isDeveloperView={isDeveloper || isStaff}
           />
 
@@ -320,21 +379,28 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               <CardTitle className="flex items-center gap-2">
                 <ImageIcon className="size-4" /> Logo & reference files
               </CardTitle>
-              <CardDescription>Private files. Links expire after a minute and only work for people on this project.</CardDescription>
+              <CardDescription>
+                Private files. Links expire after a minute and only work for people on this project.
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               {rel.assets.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No files uploaded.</p>
+                <p className="text-muted-foreground text-sm">No files uploaded.</p>
               ) : (
                 <ul className="divide-y rounded-xl border">
                   {rel.assets.map((a) => (
                     <li key={a.id} className="flex items-center gap-3 p-3">
-                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <FileText className="text-muted-foreground size-4 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <a href={`/api/assets/${a.id}`} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:underline">
+                        <a
+                          href={`/api/assets/${a.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block truncate text-sm font-medium hover:underline"
+                        >
                           {a.original_name}
                         </a>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-muted-foreground text-xs">
                           {ASSET_KIND_LABELS[a.kind]} · {formatBytes(a.size_bytes)} · {formatDate(a.created_at)}
                         </p>
                       </div>
@@ -361,16 +427,34 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               {user.role === "sales" && <CardDescription>Internal delivery-team notes are not shown here.</CardDescription>}
             </CardHeader>
             <CardContent className="grid gap-5">
-              {actor && !isClosed && <UpdateComposer projectId={id} kinds={updateKinds} canChooseVisibility={isStaff || isDeveloper} />}
+              {actor && !isClosed && (
+                <UpdateComposer projectId={id} kinds={updateKinds} canChooseVisibility={isStaff || isDeveloper} />
+              )}
               {rel.updates.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No updates yet.</p>
+                <p className="text-muted-foreground text-sm">No updates yet.</p>
               ) : (
                 <ul className="grid gap-4">
                   {rel.updates.map((u) => (
-                    <li key={u.id} className="grid gap-1 border-l-2 pl-4" style={{ borderColor: u.kind === "blocker" || u.kind === "revision_request" ? "var(--destructive)" : undefined }}>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{u.author?.full_name ?? "System"}</span>
-                        <ToneBadge tone={u.kind === "blocker" || u.kind === "revision_request" ? "danger" : u.kind === "delivery" ? "success" : u.kind === "requirement_change" ? "warning" : "neutral"}>
+                    <li
+                      key={u.id}
+                      className="grid gap-1 border-l-2 pl-4"
+                      style={{
+                        borderColor: u.kind === "blocker" || u.kind === "revision_request" ? "var(--destructive)" : undefined,
+                      }}
+                    >
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+                        <span className="text-foreground font-medium">{u.author?.full_name ?? "System"}</span>
+                        <ToneBadge
+                          tone={
+                            u.kind === "blocker" || u.kind === "revision_request"
+                              ? "danger"
+                              : u.kind === "delivery"
+                                ? "success"
+                                : u.kind === "requirement_change"
+                                  ? "warning"
+                                  : "neutral"
+                          }
+                        >
                           {UPDATE_LABELS[u.kind]}
                         </ToneBadge>
                         {u.visibility === "internal" && <ToneBadge tone="muted">Internal</ToneBadge>}
@@ -378,7 +462,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                           {formatRelative(u.created_at)}
                         </time>
                       </div>
-                      <p className="text-sm whitespace-pre-wrap break-words">{u.body}</p>
+                      <p className="text-sm break-words whitespace-pre-wrap">{u.body}</p>
                     </li>
                   ))}
                 </ul>
@@ -502,10 +586,14 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                         <dt className="text-muted-foreground">Commission rate</dt>
                         <dd className="tabular-nums">{commissionPct}%</dd>
                       </div>
-                      {isStaff && <div className="flex justify-between gap-2">
-                        <dt className="text-muted-foreground">Commission earned so far</dt>
-                        <dd className="font-medium tabular-nums">{formatMoney(Math.round((netReceived * commissionPct) / 100), "INR")}</dd>
-                      </div>}
+                      {isStaff && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-muted-foreground">Commission earned so far</dt>
+                          <dd className="font-medium tabular-nums">
+                            {formatMoney(Math.round((netReceived * commissionPct) / 100), "INR")}
+                          </dd>
+                        </div>
+                      )}
                     </>
                   )}
                   {discountPct != null && (
@@ -515,13 +603,15 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                     </div>
                   )}
                   {attribution.lead_id && isStaff && (
-                    <Link href={`/leads/${attribution.lead_id}`} className="text-xs text-primary hover:underline">
+                    <Link href={`/leads/${attribution.lead_id}`} className="text-primary text-xs hover:underline">
                       Open the original enquiry
                     </Link>
                   )}
                 </dl>
                 {discountPct != null && discountPct > 0 && isStaff && (
-                  <p className="mt-3 text-xs text-muted-foreground">Apply the discount when you set the quoted amount or request payments.</p>
+                  <p className="text-muted-foreground mt-3 text-xs">
+                    Apply the discount when you set the quoted amount or request payments.
+                  </p>
                 )}
               </CardContent>
             </Card>
@@ -538,7 +628,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 ) : (
                   <div className="grid gap-2">
                     <Progress value={project.progress_percent} aria-label="Progress" />
-                    <p className="text-sm text-muted-foreground">{project.progress_percent}% complete</p>
+                    <p className="text-muted-foreground text-sm">{project.progress_percent}% complete</p>
                   </div>
                 )}
               </CardContent>
@@ -551,32 +641,48 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 <CardTitle className="flex items-center gap-2">
                   <Globe className="size-4" /> Website links
                 </CardTitle>
-                <CardDescription>HTTPS links only. The sales agent and manager are notified.</CardDescription>
+                <CardDescription>
+                  Add a secure preview link for review. The live website link is manager/founder-only and stays locked until the
+                  full balance is verified.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <LinksForm projectId={id} previewUrl={project.preview_url} liveUrl={project.live_url} />
+                <LinksForm projectId={id} previewUrl={project.preview_url} liveUrl={project.live_url} canPublish={isStaff} />
               </CardContent>
             </Card>
           )}
 
-          {can(user.role, "quotes.manage") && <QuotesCard projectId={id} leadId={project.lead_id ?? null} canCreate={!isClosed} />}
+          {can(user.role, "quotes.manage") && (
+            <QuotesCard projectId={id} leadId={project.lead_id ?? null} canCreate={!isClosed} />
+          )}
 
           <Card>
             <CardHeader>
               <CardTitle>Payments</CardTitle>
               <CardDescription>
-                {user.role === "sales" || user.role === "developer" ? "Summary only. Managers and the founder handle payments." : "Payment requests for this project."}
+                {user.role === "sales" || user.role === "developer"
+                  ? "Payment status only. Managers prepare requests; only the founder approves them."
+                  : "Booking payment starts work. The final balance is requested after the approved preview."}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
+              {isStaff && project.payment_plan_version === 1 && (
+                <p role="status" className="bg-muted/30 rounded-lg border p-3 text-sm">
+                  {agreedTotal === null
+                    ? "Add the agreed project total before requesting a booking payment."
+                    : netReceived < bookingAmount(agreedTotal)
+                      ? `Build and developer assignment stay locked until the provider confirms the ${formatMoney(bookingAmount(agreedTotal))} booking payment. Confirmed so far: ${formatMoney(netReceived)}.`
+                      : "Booking payment confirmed. The project can be assigned and work can begin."}
+                </p>
+              )}
               {paymentBlock && (
                 <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                  <strong>Handover locked:</strong> {paymentBlock}. The project can be delivered or completed only after the client pays through the official
-                  payment link{user.role === "founder" ? " (or you override it with a recorded reason)" : ""}.
+                  <strong>Handover locked:</strong> {paymentBlock}. The live website can be handed over after the official payment
+                  link confirms the full balance.
                 </p>
               )}
               {rel.payments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No payment requests yet.</p>
+                <p className="text-muted-foreground text-sm">No payment requests yet.</p>
               ) : (
                 <ul className="grid gap-3">
                   {rel.payments.map((p) => (
@@ -590,21 +696,33 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                         {isStaff && <ModeBadge mode={p.mode} />}
                       </div>
                       {isStaff && (
-                        <Link href={`/payments/${p.id}`} className="text-xs text-primary hover:underline">
+                        <Link href={`/payments/${p.id}`} className="text-primary text-xs hover:underline">
                           {p.reference} — details
                         </Link>
                       )}
                       {isStaff && REFUNDABLE_STATUSES.includes(p.status) && (
-                        <p className="text-xs text-muted-foreground">Refundable: {formatMoney(refundableAmount(p), p.currency)}</p>
+                        <p className="text-muted-foreground text-xs">
+                          Refundable: {formatMoney(refundableAmount(p), p.currency)}
+                        </p>
                       )}
                     </li>
                   ))}
                 </ul>
               )}
               <div className="flex flex-wrap gap-2">
-                {can(user.role, "payment.request") && !["draft", "cancelled"].includes(project.status) && <RequestPaymentDialog projectId={id} />}
+                {canRequestBooking && agreedTotal !== null && (
+                  <RequestPaymentDialog projectId={id} kind="advance" amount={bookingAmount(agreedTotal)} />
+                )}
+                {canRequestFinal && <RequestPaymentDialog projectId={id} kind="final" amount={finalBalance} />}
+                {can(user.role, "payment.request") &&
+                  project.payment_plan_version === 0 &&
+                  !["draft", "cancelled"].includes(project.status) && <LegacyRequestPaymentDialog projectId={id} />}
                 {(isStaff || isDeveloper) && rel.payments.length > 0 && (
-                  <NewIssueDialog projectId={id} payments={rel.payments.map((p) => ({ id: p.id, reference: p.reference }))} assignees={issueAssignees} />
+                  <NewIssueDialog
+                    projectId={id}
+                    payments={rel.payments.map((p) => ({ id: p.id, reference: p.reference }))}
+                    assignees={issueAssignees}
+                  />
                 )}
               </div>
             </CardContent>
@@ -618,9 +736,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               <ol className="relative grid gap-4 border-l pl-4">
                 {rel.history.map((h) => (
                   <li key={h.id} className="relative text-sm">
-                    <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background bg-primary" />
+                    <span className="border-background bg-primary absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2" />
                     <p className="font-medium">{STATUS_LABELS[h.to_status]}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       {h.changed_by_profile?.full_name ?? "System"} · {formatDateTime(h.created_at)}
                     </p>
                     {h.note && <p className="mt-1 text-xs whitespace-pre-wrap">{h.note}</p>}
@@ -638,7 +756,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 function SafeLink({ url }: { url: string }) {
   // Only https URLs are ever stored (database CHECK); render as a plain link.
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex max-w-full items-center gap-1 text-primary hover:underline">
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      className="text-primary inline-flex max-w-full items-center gap-1 hover:underline"
+    >
       <span className="truncate">{url}</span>
       <ExternalLink className="size-3 shrink-0" />
     </a>
@@ -647,8 +770,13 @@ function SafeLink({ url }: { url: string }) {
 
 function LinkCard({ label, url, highlight }: { label: string; url: string; highlight?: boolean }) {
   return (
-    <div className={"rounded-xl border p-4 " + (highlight ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40" : "bg-card")}>
-      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
+    <div
+      className={
+        "rounded-xl border p-4 " +
+        (highlight ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40" : "bg-card")
+      }
+    >
+      <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</p>
       <SafeLink url={url} />
     </div>
   );
@@ -666,15 +794,16 @@ function ChangeDiff({ before, after }: { before: Record<string, unknown>; after:
   const a = flatten(before);
   const b = flatten(after);
   for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (a[key] !== b[key]) rows.push({ field: key.replace("client.", "").replaceAll("_", " "), from: a[key] ?? "—", to: b[key] ?? "—" });
+    if (a[key] !== b[key])
+      rows.push({ field: key.replace("client.", "").replaceAll("_", " "), from: a[key] ?? "—", to: b[key] ?? "—" });
   }
   if (rows.length === 0) return null;
   return (
-    <ul className="grid gap-1 rounded-lg bg-muted/40 p-2 text-xs">
+    <ul className="bg-muted/40 grid gap-1 rounded-lg p-2 text-xs">
       {rows.map((r) => (
         <li key={r.field}>
-          <span className="font-medium capitalize">{r.field}:</span> <span className="text-muted-foreground line-through">{r.from}</span>{" "}
-          → {r.to}
+          <span className="font-medium capitalize">{r.field}:</span>{" "}
+          <span className="text-muted-foreground line-through">{r.from}</span> → {r.to}
         </li>
       ))}
     </ul>
@@ -694,7 +823,12 @@ function ContactLinks({ phone, businessName }: { phone: string; businessName: st
         phone
       )}
       {wa && (
-        <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#128C7E] hover:underline">
+        <a
+          href={wa}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-[#128C7E] hover:underline"
+        >
           WhatsApp <ExternalLink className="size-3" />
         </a>
       )}

@@ -27,16 +27,19 @@ export const VIEW_AS_COOKIE = "zep_view_as";
 const VIEW_AS_ROLES: Role[] = ["manager", "developer", "sales"];
 
 /**
- * Data Access Layer entry point. Verifies the session JWT (getClaims) and
- * loads the profile of the signed-in person. Cached per request.
+ * Data Access Layer entry point. Verifies the live Auth session and loads the
+ * profile of the signed-in person. Cached per request.
  */
 export const getSessionState = cache(async (): Promise<SessionState> => {
   // Session-dependent pages must never be prerendered at build time.
   await connection();
   if (!isSupabaseConfigured()) return { kind: "signed_out" };
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const sub = data?.claims?.sub;
+  // Unlike local JWT verification, getUser checks that the session still exists
+  // on the Auth server, so global sign-out/password changes take effect on the
+  // user's next app request even while an old access token has not expired.
+  const { data, error } = await supabase.auth.getUser();
+  const sub = data.user?.id;
   if (error || !sub) return { kind: "signed_out" };
 
   const { data: profile } = await supabase

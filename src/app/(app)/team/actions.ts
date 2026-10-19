@@ -132,6 +132,7 @@ export async function setPasswordAction(userId: string, password: string): Promi
   const denied = await assertCanManage(null, userId);
   if (denied) return fail(denied);
 
+  // Auth's admin password update revokes the target account's other sessions.
   const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: pw.data });
   if (error) {
     console.error("[team] set password failed", { status: error.status });

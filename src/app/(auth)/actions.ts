@@ -73,7 +73,10 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   if (error) {
     return { error: error.message.includes("same") ? "Choose a password different from the old one." : "Could not update the password. Request a new link and try again." };
   }
-  redirect("/dashboard?welcome=1");
+  // Global scope revokes refresh tokens on every device and clears this recovery session too.
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
+  if (signOutError) console.error("[password-reset] global sign-out failed", { status: signOutError.status });
+  redirect("/login?passwordChanged=1");
 }
 
 export async function signOutAction() {

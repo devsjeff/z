@@ -10,6 +10,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
   const next = typeof params.next === "string" ? params.next : undefined;
   const reason = typeof params.reason === "string" ? params.reason : undefined;
+  const passwordChanged = params.passwordChanged === "1";
   return (
     <div className="grid gap-6">
       <div className="grid gap-1">
@@ -40,6 +41,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <AlertDescription>That link is not valid. Open the newest email we sent you, or use &ldquo;Forgot password?&rdquo; to get a fresh link.</AlertDescription>
         </Alert>
       )}
+      {passwordChanged && <Alert><AlertDescription>Your password was changed and you were signed out on all devices. Sign in again with your new password.</AlertDescription></Alert>}
       <LoginForm next={next} />
     </div>
   );

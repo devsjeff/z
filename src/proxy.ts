@@ -98,9 +98,10 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // getClaims() validates the JWT; do not run code between client creation and this call.
-  const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims?.sub);
+  // Check the live Auth session so global sign-out/password changes are
+  // honored even when a previously issued access token has not expired.
+  const { data } = await supabase.auth.getUser();
+  const signedIn = Boolean(data.user?.id);
 
   if (!signedIn && !isPublic(pathname)) {
     const login = request.nextUrl.clone();

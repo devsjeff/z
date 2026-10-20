@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, type BusinessCategory } from "@/lib/domain/page-templates";
-import { demoPath, samplePriceRange, searchTemplates, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
+import { demoPath, searchTemplates, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { templateTier } from "@/lib/site-templates/tiers";
 import type { DesignTier } from "@/lib/domain/website-packages";
 import { VISUAL_LOOKS, VISUAL_LOOK_LABELS, type SiteTemplate, type VisualLook } from "@/lib/site-templates/types";
@@ -140,7 +140,6 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         )}
         {results.map((t) => {
           const selected = props.mode === "pick" && props.designMode === "template" && props.selectedId === t.id;
-          const priceRange = samplePriceRange(t);
           const tier = templateTier(t);
           return (
             <article
@@ -182,14 +181,8 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                   ) : <span className="font-medium text-foreground">Single-page preview · Starter-friendly</span>}
                 </p>
                 <div className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
-                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sample business pricing</p>
-                  {priceRange ? (
-                    <p className="mt-0.5 text-lg font-extrabold tabular-nums text-foreground">
-                      {formatRupees(priceRange.low)}{priceRange.low !== priceRange.high ? ` – ${formatRupees(priceRange.high)}` : ""}
-                      <span className="ml-2 text-xs font-medium text-muted-foreground">{priceRange.count} sample prices</span>
-                    </p>
-                  ) : <p className="mt-0.5 text-sm font-semibold">Real prices can be added to this design</p>}
-                  <p className="mt-1 text-xs text-muted-foreground">Fictional sample content. This is not the website build quote.</p>
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">About prices in the preview</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Any prices shown inside this sample design are examples for a fictional business. Your business prices and website project quote are confirmed with you separately.</p>
                 </div>
                 <ul className="flex flex-wrap gap-1.5 pt-1">
                   {t.features.slice(0, 4).map((f) => (
@@ -297,10 +290,6 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
       </Dialog>
     </div>
   );
-}
-
-function formatRupees(value: number) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
 }
 
 function CategoryChip({ active, onClick, label, hi }: { active: boolean; onClick: () => void; label: string; hi?: string }) {

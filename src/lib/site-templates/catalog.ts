@@ -103,17 +103,6 @@ export const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = {
   custom: "A one-off design and feature plan. Scope, milestones and rupee price are agreed in writing before work starts.",
 };
 
-/** Fictional menu/service prices shown inside a sample site, never the agency's project quote. */
-export function samplePriceRange(template: SiteTemplate): { low: number; high: number; count: number } | null {
-  const prices = [
-    ...(template.demo.services ?? []).flatMap((item) => item.price === undefined ? [] : [item.price]),
-    ...(template.demo.plans ?? []).map((plan) => plan.price),
-    ...(template.demo.menu ?? []).flatMap((group) => group.items.flatMap((item) => item.price === undefined ? [] : [item.price])),
-  ];
-  if (!prices.length) return null;
-  return { low: Math.min(...prices), high: Math.max(...prices), count: prices.length };
-}
-
 /** Same rule as the database CHECK on projects.template_id. */
 export const TEMPLATE_ID_PATTERN = /^[a-z0-9-]{3,80}$/;
 

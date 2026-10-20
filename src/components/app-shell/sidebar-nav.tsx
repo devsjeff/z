@@ -72,6 +72,7 @@ export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   onClick={onNavigate}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(

@@ -39,4 +39,15 @@ describe("navigation regressions", () => {
     expect(wizard).not.toMatch(/router\.replace\(`\/projects\/\$\{id\}\/edit`\)/);
     expect(wizard).toContain('window.history.replaceState(null, "", `/projects/${id}/edit`)');
   });
+
+  it("does not prefetch every private dashboard page from the always-visible sidebar", () => {
+    const sidebar = readFileSync(path.join(SRC, "components/app-shell/sidebar-nav.tsx"), "utf8");
+    expect(sidebar).toContain("prefetch={false}");
+  });
+
+  it("labels fictional prices without presenting them as one confusing range", () => {
+    const gallery = readFileSync(path.join(SRC, "components/site-templates/template-gallery.tsx"), "utf8");
+    expect(gallery).not.toContain("samplePriceRange");
+    expect(gallery).toContain("Your business prices and website project quote are confirmed with you separately.");
+  });
 });

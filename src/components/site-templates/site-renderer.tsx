@@ -56,14 +56,14 @@ interface Ctx {
 
 function Heading({ ctx, section, className }: { ctx: Ctx; section: SectionConfig; className?: string }) {
   return (
-    <div className={cn("mb-10 grid gap-3 @3xl:mb-14", className)}>
-      <h2 className={cn("max-w-4xl text-3xl leading-[1.04] tracking-[-0.045em] @3xl:text-5xl", ctx.heading)}>{section.title}</h2>
+    <div className={cn("mb-12 grid gap-4 @3xl:mb-16 @3xl:gap-5", className)}>
+      <h2 className={cn("max-w-5xl text-4xl leading-[1.02] tracking-[-0.05em] @3xl:text-6xl", ctx.heading)}>{section.title}</h2>
       {section.titleHi && (
-        <p lang="hi" className="text-base font-medium text-[var(--t-accent)] @3xl:text-lg">
+        <p lang="hi" className="text-lg font-medium text-[var(--t-accent)] @3xl:text-2xl">
           {section.titleHi}
         </p>
       )}
-      {section.subtitle && <p className="max-w-3xl text-base leading-relaxed text-[var(--t-muted)] @3xl:text-lg">{section.subtitle}</p>}
+      {section.subtitle && <p className="max-w-4xl text-lg leading-relaxed text-[var(--t-muted)] @3xl:text-xl">{section.subtitle}</p>}
     </div>
   );
 }
@@ -88,7 +88,7 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
   ];
   return (
     <div
-      className={cn("template-artwork relative isolate flex items-center justify-center overflow-hidden", ctx.r.media, className)}
+      className={cn("template-artwork template-photo-frame relative isolate flex items-center justify-center overflow-hidden", ctx.r.media, className)}
       style={{ background: gradients[tone % gradients.length] }}
       role="img"
       aria-label={label ? `Sample photo area: ${label}` : "Sample photo area"}
@@ -104,7 +104,7 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
           "template-art-icon z-10 drop-shadow-[0_16px_30px_rgb(0_0_0/0.24)]",
           background
             ? "absolute top-6 right-6 size-24 text-white/20 @3xl:top-10 @3xl:right-10 @3xl:size-56"
-            : "relative size-1/3 max-h-28 max-w-28 min-h-8 min-w-8 text-white/85",
+            : "relative size-1/3 max-h-40 max-w-40 min-h-10 min-w-10 text-white/85",
         )}
         strokeWidth={1.4}
       />
@@ -151,8 +151,8 @@ function WhatsAppButton({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
 function Name({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span className={cn("flex size-10 shrink-0 items-center justify-center bg-[var(--t-primary)] text-[var(--t-on-primary)]", ctx.r.pill)}>
-        <SiteIcon name={ctx.t.heroArt} className="size-5" />
+      <span className={cn("flex size-12 shrink-0 items-center justify-center bg-[var(--t-primary)] text-[var(--t-on-primary)]", ctx.r.pill)}>
+        <SiteIcon name={ctx.t.heroArt} className="size-6" />
       </span>
       <span className={cn("truncate text-lg font-bold tracking-tight @3xl:text-xl", ctx.heading, light && "text-white")}>{ctx.t.demo.businessName}</span>
       <span className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase opacity-70">Sample</span>
@@ -223,17 +223,17 @@ function Nav({ ctx, currentPage }: { ctx: Ctx; currentPage: string }) {
 function HeroText({ ctx, light = false, center = false }: { ctx: Ctx; light?: boolean; center?: boolean }) {
   const d = ctx.t.demo;
   return (
-    <div className={cn("grid gap-5", center && "justify-items-center text-center")}>
+    <div className={cn("template-hero-copy grid gap-6 @3xl:gap-8", center && "justify-items-center text-center")}>
       <p className={cn("flex items-center gap-2 text-sm font-semibold tracking-[0.18em] uppercase", light ? "text-white/80" : "text-[var(--t-accent)]")}>
         <MapPin className="size-4" aria-hidden />
         {d.area}
       </p>
-      <h1 className={cn("max-w-5xl text-5xl leading-[0.98] tracking-[-0.065em] @3xl:text-7xl @5xl:text-8xl", ctx.heading, light && "text-white")}>{d.tagline}</h1>
-      <p lang="hi" className={cn("text-xl font-medium @3xl:text-2xl", light ? "text-white/90" : "text-[var(--t-accent)]")}>
+      <h1 className={cn("max-w-5xl text-5xl leading-[0.96] tracking-[-0.07em] @md:text-6xl @3xl:text-8xl @5xl:text-9xl", ctx.heading, light && "text-white")}>{d.tagline}</h1>
+      <p lang="hi" className={cn("text-xl font-medium @3xl:text-3xl", light ? "text-white/90" : "text-[var(--t-accent)]")}>
         {d.taglineHi}
       </p>
-      <p className={cn("max-w-2xl text-lg leading-relaxed @3xl:text-xl", light ? "text-white/85" : "text-[var(--t-muted)]")}>{d.intro}</p>
-      <div className={cn("flex flex-wrap gap-3 pt-3", center && "justify-center")}>
+      <p className={cn("max-w-2xl text-lg leading-relaxed @3xl:text-2xl", light ? "text-white/85" : "text-[var(--t-muted)]")}>{d.intro}</p>
+      <div className={cn("flex flex-wrap gap-3 pt-3 @3xl:gap-4", center && "justify-center")}>
         <PrimaryButton ctx={ctx}>
           {d.primaryCta}
           {d.primaryCtaHi && (
@@ -256,7 +256,7 @@ function Hero({ ctx }: { ctx: Ctx }) {
         <section className="relative isolate">
           <Art ctx={ctx} icon={t.heroArt} className="absolute inset-0 -z-10 rounded-none" caption={false} background />
           <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/45 to-black/10" />
-          <div className="flex min-h-[620px] items-end px-6 py-16 @3xl:min-h-[780px] @3xl:px-16 @3xl:py-24 @5xl:min-h-[860px]">
+          <div className="flex min-h-[680px] items-end px-6 py-20 @3xl:min-h-[900px] @3xl:px-20 @3xl:py-28 @5xl:min-h-[980px]">
             <div className="max-w-5xl">
               <HeroText ctx={ctx} light />
             </div>
@@ -266,24 +266,24 @@ function Hero({ ctx }: { ctx: Ctx }) {
       );
     case "centered":
       return (
-        <section className="relative px-6 pt-16 pb-14 @3xl:px-12 @3xl:pt-24 @3xl:pb-20">
+        <section className="relative px-6 pt-20 pb-16 @3xl:px-16 @3xl:pt-32 @3xl:pb-24">
           <div className="absolute inset-0 -z-0 opacity-40" style={patternImage(t.theme.pattern, t.theme.border)} />
           <div className="relative mx-auto max-w-5xl">
             <HeroText ctx={ctx} center />
           </div>
-          <div className="relative mx-auto mt-14 grid max-w-7xl grid-cols-2 gap-4 @3xl:mt-20 @3xl:grid-cols-4 @3xl:gap-6">
+          <div className="relative mx-auto mt-16 grid max-w-[1500px] grid-cols-2 gap-4 @3xl:mt-24 @3xl:grid-cols-4 @3xl:gap-8">
             {t.demo.gallery.slice(0, 4).map((g, i) => (
-              <Art key={g.label} ctx={ctx} icon={g.icon} label={g.label} tone={i} className="aspect-[4/3]" />
+              <Art key={g.label} ctx={ctx} icon={g.icon} label={g.label} tone={i} className="aspect-[3/2]" />
             ))}
           </div>
         </section>
       );
     case "editorial":
       return (
-        <section className="px-6 pt-14 pb-16 @3xl:px-12 @3xl:pt-24 @3xl:pb-24">
+        <section className="px-6 pt-16 pb-20 @3xl:px-16 @3xl:pt-32 @3xl:pb-32">
           <div className="border-b border-[var(--t-border)] pb-8">
             <p className="text-sm tracking-[0.24em] text-[var(--t-muted)] uppercase">{t.demo.area}</p>
-            <h1 className={cn("mt-6 max-w-6xl text-6xl leading-[0.98] tracking-[-0.065em] @3xl:text-8xl", ctx.heading)}>{t.demo.tagline}</h1>
+            <h1 className={cn("mt-6 max-w-6xl text-6xl leading-[0.96] tracking-[-0.07em] @3xl:text-9xl", ctx.heading)}>{t.demo.tagline}</h1>
             <p lang="hi" className="mt-5 text-xl text-[var(--t-accent)] @3xl:text-2xl">
               {t.demo.taglineHi}
             </p>
@@ -324,7 +324,7 @@ function Hero({ ctx }: { ctx: Ctx }) {
       );
     default:
       return (
-        <section className="relative grid gap-12 px-6 py-16 @3xl:grid-cols-2 @3xl:items-center @3xl:gap-16 @3xl:px-12 @3xl:py-28">
+        <section className="relative grid min-h-[620px] gap-14 px-6 py-20 @3xl:min-h-[820px] @3xl:grid-cols-2 @3xl:items-center @3xl:gap-20 @3xl:px-16 @3xl:py-32">
           <div className="absolute inset-0 -z-0 opacity-50" style={patternImage(t.theme.pattern, t.theme.border)} />
           <div className="relative">
             <HeroText ctx={ctx} />
@@ -982,9 +982,9 @@ export function SiteRenderer({ template, mode = "full", className, page = templa
           <section
             key={`${s.kind}-${i}`}
             id={s.kind}
-            className={cn("template-scroll-reveal scroll-mt-8 px-6 py-20 @3xl:px-12 @3xl:py-28 @5xl:px-16 @5xl:py-36", alt ? "bg-[var(--t-surface)]" : "bg-[var(--t-bg)]")}
+            className={cn("template-scroll-reveal scroll-mt-8 px-6 py-24 @3xl:px-16 @3xl:py-36 @5xl:py-44", alt ? "bg-[var(--t-surface)]" : "bg-[var(--t-bg)]")}
           >
-            <div className="mx-auto max-w-[1440px]">
+            <div className="mx-auto max-w-[1600px]">
               <Section ctx={ctx} s={s} />
             </div>
           </section>

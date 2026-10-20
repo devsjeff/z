@@ -119,6 +119,39 @@
   transition:
     transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1),
     box-shadow 420ms ease;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 12%);
+}
+
+.template-hero-copy {
+  animation: template-copy-enter 760ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.template-photo-frame {
+  animation: template-art-enter 950ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 100ms;
+}
+
+[data-template] nav a:not([href="#contact"]) {
+  position: relative;
+  transition: color 220ms ease;
+}
+
+[data-template] nav a:not([href="#contact"])::after {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 1px;
+  content: "";
+  background: var(--t-primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms ease;
+}
+
+[data-template] nav a:not([href="#contact"]):hover::after,
+[data-template] nav a[aria-current="page"]::after {
+  transform: scaleX(1);
 }
 
 .template-art-halo {
@@ -161,6 +194,28 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes template-copy-enter {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes template-art-enter {
+  from {
+    opacity: 0.65;
+  }
+
+  to {
+    opacity: 1;
   }
 }
 
@@ -219,6 +274,8 @@
   .template-artwork::after,
   .template-art-halo,
   .template-art-icon,
+  .template-hero-copy,
+  .template-photo-frame,
   .template-scroll-reveal,
   [data-motion="depth"] .template-depth-card {
     animation: none !important;
@@ -228,5 +285,9 @@
   .template-artwork:hover,
   [data-motion="depth"] .template-depth-card:hover {
     transform: none;
+  }
+
+  [data-template] nav a::after {
+    transition: none;
   }
 }

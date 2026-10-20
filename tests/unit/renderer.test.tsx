@@ -25,8 +25,9 @@ describe("template renderer", () => {
     const html = renderToStaticMarkup(<SiteRenderer template={template} />);
     expect(html).toContain('data-motion="depth"');
     expect(html).toContain("template-scroll-reveal");
-    expect(html).toContain("text-5xl");
-    expect(html).toContain("max-w-[1440px]");
+    expect(html).toContain("text-9xl");
+    expect(html).toContain("max-w-[1600px]");
+    expect(html).toContain("template-hero-copy");
   });
 
   it.each(SITE_TEMPLATES.map((t) => [t.id, t] as const))("renders %s with sample labels and inert links", (_id, template) => {

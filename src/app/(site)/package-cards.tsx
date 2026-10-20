@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clock, Info, Server, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Info, XCircle } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
@@ -42,9 +42,9 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
               <li className="flex items-start gap-2 text-white/70">
                 <Clock className="mt-0.5 size-4 shrink-0 text-primary" /> About {p.deliveryDays} working days after we get your content
               </li>
-              {p.hosting && (
+              {p.publicationGuidance && (
                 <li className="flex items-start gap-2 text-white/70">
-                  <Server className="mt-0.5 size-4 shrink-0 text-primary" /> {TERMS_TEXT.hosting}
+                  <Info className="mt-0.5 size-4 shrink-0 text-primary" /> {TERMS_TEXT.publication}
                 </li>
               )}
             </ul>
@@ -77,7 +77,7 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
         </Button>
       </div>
       <p className="flex items-start justify-center gap-2 text-center text-xs text-white/50">
-        <Info className="mt-0.5 size-3.5 shrink-0" /> {TERMS_TEXT.price} {TERMS_TEXT.gst} {TERMS_TEXT.domain}
+        <Info className="mt-0.5 size-3.5 shrink-0" /> {TERMS_TEXT.price} {TERMS_TEXT.gst} {TERMS_TEXT.publication}
       </p>
     </div>
   );

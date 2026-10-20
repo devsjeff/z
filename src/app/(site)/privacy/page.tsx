@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         <li>To keep the service secure and prevent abuse.</li>
       </ul>
       <h2>Sharing</h2>
-      <p>We do not sell your data. We share it only with service providers that help us run the business (hosting, database, email and payment partners), under confidentiality, or when required by law.</p>
+      <p>We do not sell your data. We share it only with service providers that help us run the business (cloud infrastructure, database, email and payment partners), under confidentiality, or when required by law.</p>
       <h2>Storage and security</h2>
       <p>Data is stored with reputable cloud providers using encryption in transit, access controls and private file storage. Only staff who need it for your project can see it.</p>
       <h2>Retention</h2>

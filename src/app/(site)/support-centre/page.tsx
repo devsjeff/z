@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const TICKET_TYPES = [
   { icon: Bug, title: "Report a bug", text: "Something not working on your website or software? Tell us what happened and on which page." },
-  { icon: MessageSquareText, title: "Ask a question", text: "Questions about your project, content, domain, email or anything else." },
+  { icon: MessageSquareText, title: "Ask a question", text: "Questions about your project, content, web address, email or anything else." },
   { icon: Headset, title: "Remote support", text: "Request a screen-share session and a team member will help you live." },
   { icon: PencilLine, title: "Request a change", text: "New text, photos, a page or a feature — we will confirm time and any cost first." },
 ];

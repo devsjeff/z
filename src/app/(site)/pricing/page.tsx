@@ -11,7 +11,7 @@ import { Hl, PageHero, Section, SectionHeading } from "../ui";
 export const metadata: Metadata = {
   title: "Website packages & pricing",
   description:
-    "Website packages from ₹4,000: Basic HTML ₹4,000, Website with Hosting ₹5,000, Next.js SEO ₹9,000 and Premium Custom ₹16,000. Order online — no sales call needed.",
+    "Website packages from ₹4,000: Basic HTML ₹4,000, Website Launch Guidance ₹5,000, Next.js SEO ₹9,000 and Premium Custom ₹16,000. Order online — no sales call needed.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -29,7 +29,7 @@ export default async function PricingPage() {
     { label: "Pages included", values: packages.map((p) => `Up to ${p.includedPages}`) },
     { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
     { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
-    { label: "Hosting set up by ZEP", values: packages.map((p) => (p.hosting ? "Included*" : false)) },
+    { label: "Personal web address guidance", values: packages.map((p) => (p.publicationGuidance ? "Included" : false)) },
     { label: "Built with Next.js", values: yes("nextjs-seo", "premium-custom") },
     { label: "SEO setup (titles, sitemap, robots)", values: packages.map((p, i) => (i === has("nextjs-seo") || i === has("premium-custom") ? true : "Basic titles")) },
     { label: "Design", values: packages.map((p) => (p.slug === "premium-custom" ? "Made only for you" : "Ready design, your content")) },
@@ -105,7 +105,7 @@ export default async function PricingPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-white/50">*{TERMS_TEXT.hosting}</p>
+        <p className="text-xs text-white/50">{TERMS_TEXT.publication}</p>
       </Section>
 
       <Section>
@@ -114,8 +114,7 @@ export default async function PricingPage() {
           {[
             ["How do I pay?", "After you confirm your order we approve it and send a secure payment link (UPI, cards, net banking). Nothing is charged before that."],
             ["Taxes", TERMS_TEXT.gst],
-            ["Hosting", TERMS_TEXT.hosting],
-            ["Domain name", TERMS_TEXT.domain],
+            ["Web address guidance", TERMS_TEXT.publication],
             ["Delivery time", TERMS_TEXT.delivery],
             ["Changes", TERMS_TEXT.revisions],
             ["Support after launch", TERMS_TEXT.support],

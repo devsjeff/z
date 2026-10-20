@@ -16,7 +16,7 @@ export default function RefundPolicyPage() {
       <ul>
         <li>If you cancel before work starts, the advance is refunded in full minus any payment-gateway charges.</li>
         <li>If you cancel after work starts, we refund the unused part of your payment after deducting completed milestones.</li>
-        <li>Third-party purchases made for you (domains, hosting, paid plugins, stock images) are not refundable once bought.</li>
+        <li>Third-party purchases made for you (web address registrations, platform services, paid plugins, stock images) are not refundable once bought.</li>
         <li>Approved refunds are processed to the original payment method within 7–10 working days.</li>
       </ul>
       <h2>Support and maintenance plans</h2>

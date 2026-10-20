@@ -22,7 +22,7 @@ export default function TermsPage() {
       <h2>Client portal</h2>
       <p>Keep your login private. You are responsible for activity under your account. We may suspend access that is misused.</p>
       <h2>Liability</h2>
-      <p>We build with care and fix defects reported within the support period. We are not liable for indirect losses or for outages of third-party services such as hosting providers or payment gateways.</p>
+      <p>We build with care and fix defects reported within the support period. We are not liable for indirect losses or for outages of third-party cloud platforms or payment gateways.</p>
       <h2>Governing law</h2>
       <p>These terms are governed by the laws of India.</p>
     </LegalPage>

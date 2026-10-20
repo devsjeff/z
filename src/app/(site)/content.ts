@@ -92,7 +92,7 @@ export const SERVICES: ServiceItem[] = [
     points: ["Click-to-call & WhatsApp", "Google Maps directions", "English + Hindi content"],
     detail:
       "A professional website built on modern Next.js technology: it loads fast on budget phones, ranks on Google and makes it effortless for customers to contact you.",
-    deliverables: ["Up to 10 pages (more on request)", "Mobile, tablet and desktop layouts", "Contact & enquiry forms", "Basic on-page SEO", "Free SSL & hosting setup help"],
+    deliverables: ["Up to 10 pages (more on request)", "Mobile, tablet and desktop layouts", "Contact & enquiry forms", "Basic on-page SEO", "Personal guidance for choosing a web address"],
   },
   {
     slug: "ecommerce",
@@ -185,7 +185,7 @@ export const PROCESS = [
   { title: "Plan & choose a design", text: "Pick a ready design or a custom look. You get a clear plan, timeline and price.", icon: Target },
   { title: "Design & develop", text: "Our developers build your site while you follow progress in your client portal.", icon: Code2 },
   { title: "Test & review", text: "We test on real phones and browsers. You review a private preview link.", icon: BadgeCheck },
-  { title: "Launch & support", text: "We go live on your domain and stay with you for updates and help.", icon: Rocket },
+  { title: "Launch & support", text: "We guide you through publication using a web address you choose, then stay with you for updates and help.", icon: Rocket },
 ];
 
 export const WHY_US = [
@@ -213,7 +213,7 @@ export const TECH = [
   { name: "WhatsApp", icon: MessageCircle },
   { name: "Google Maps", icon: MapPin },
   { name: "Google Search", icon: Search },
-  { name: "Secure cloud hosting", icon: ShieldCheck },
+  { name: "Secure website setup guidance", icon: ShieldCheck },
   { name: "Fast global CDN", icon: Globe },
   { name: "Speed optimised", icon: Timer },
 ];
@@ -258,13 +258,13 @@ export const SUPPORT_OPTIONS = [
 
 export const FAQS = [
   { q: "How long does a website take?", a: "Most business websites go live in 2–4 weeks after we receive your content. Online stores and custom software depend on the features you need — we share a clear timeline before starting." },
-  { q: "How much does a website cost?", a: "Our packages start at ₹4,000 (Basic HTML Website), ₹5,000 (with hosting), ₹9,000 (Next.js SEO Website) and ₹16,000 (Premium Custom, up to 10 pages). You see your exact total before you confirm. Bigger projects like online shops get a written quote." },
+  { q: "How much does a website cost?", a: "Our packages start at ₹4,000 (Basic HTML Website), ₹5,000 (Website Launch Guidance), ₹9,000 (Next.js SEO Website) and ₹16,000 (Premium Custom, up to 10 pages). You see your exact total before you confirm. Bigger projects like online shops get a written quote." },
   { q: "Do I need to create an account to ask for a quote?", a: "No. Just share your name and phone number in the quote form. We create your client portal login when your project starts." },
   { q: "Can I see my website before it goes live?", a: "Yes. You get a private preview link and a client portal where you can follow progress, comment and raise changes." },
   { q: "Can I choose one of your designs?", a: "Yes — browse 42+ ready designs, open any live demo and tap “I like this design”. We customise it with your name, photos and content." },
   { q: "Will my website work on mobile?", a: "Every site is designed mobile-first and tested on real phones, tablets and laptops." },
   { q: "How do I pay?", a: "Only through the official payment link in your client portal (UPI, cards, net banking). ZEP never asks you to pay in cash or to a personal UPI ID or bank account — if anyone does, report it to our founder from your portal. Every payment and receipt is visible in your portal." },
-  { q: "Do you provide domain, hosting and email?", a: "We help you buy and connect a domain, set up hosting and business email, and keep everything in your name." },
+  { q: "Can you help me choose a web address?", a: "The Website Launch Guidance package includes personal guidance for choosing a custom web address and understanding publication steps. Registration and third-party platform fees are arranged and paid for separately by you." },
   { q: "What if something breaks after launch?", a: "Raise a support ticket from your client portal — report a bug, ask a question or request a remote session — and track it until it is fixed." },
   { q: "Are the designs on this site real customer websites?", a: "No. They are sample designs with fictional content so you can choose a style. Your website will use your own business details, photos and text." },
 ];

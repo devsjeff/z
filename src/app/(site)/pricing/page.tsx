@@ -4,18 +4,17 @@ import { Check, Minus, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
 import { getDisplayPackages, packageStartHref } from "@/lib/queries/display-packages";
-import { OrderSteps } from "../order-steps";
 import { PackageCards } from "../package-cards";
 import { Hl, PageHero, Section, SectionHeading } from "../ui";
+import { PUBLIC_HANDOVER_TEXT, PUBLIC_PAYMENT_NOTICE } from "../public-offer";
 
 export const metadata: Metadata = {
   title: "Website packages & pricing",
-  description:
-    "Website packages from ₹4,000: Basic HTML ₹4,000, Website Launch Guidance ₹5,000, Next.js SEO ₹9,000 and Premium Custom ₹16,000. Order online — no sales call needed.",
+  description: "Compare ZEP business website packages and request a written quote for an informational website.",
   alternates: { canonical: "/pricing" },
 };
 
-// Prices come from the database (what checkout charges); refresh every 5 minutes.
+// Starting prices come from the configured package records; refresh every 5 minutes.
 export const revalidate = 300;
 
 type Row = { label: string; values: (boolean | string)[] };
@@ -29,7 +28,7 @@ export default async function PricingPage() {
     { label: "Pages included", values: packages.map((p) => `Up to ${p.includedPages}`) },
     { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
     { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
-    { label: "Personal web address guidance", values: packages.map((p) => (p.publicationGuidance ? "Included" : false)) },
+    { label: "Website handover checklist", values: packages.map((p) => (p.publicationGuidance ? "Included" : false)) },
     { label: "Built with Next.js", values: yes("nextjs-seo", "premium-custom") },
     { label: "SEO setup (titles, sitemap, robots)", values: packages.map((p, i) => (i === has("nextjs-seo") || i === has("premium-custom") ? true : "Basic titles")) },
     { label: "Design", values: packages.map((p) => (p.slug === "premium-custom" ? "Made only for you" : "Ready design, your content")) },
@@ -42,22 +41,22 @@ export default async function PricingPage() {
         eyebrow="Packages & pricing"
         title={
           <>
-            Websites from <Hl>₹4,000</Hl>
+            Website packages for <Hl>your business</Hl>
           </>
         }
-        text="Four clear packages. Choose one, pick a design and send your details — you see your exact total before you confirm, and you pay only after we approve your order."
-      >
-        <div className="pt-4">
-          <OrderSteps current={1} />
-        </div>
-      </PageHero>
+        text="Compare starting prices, browse sample designs and tell us what you need. We will confirm the scope and total in a written quote."
+      />
+
+      <div className="mx-auto mt-8 max-w-6xl rounded-2xl border border-amber-300/30 bg-amber-300/[.06] px-5 py-4 text-sm text-amber-50/90" role="status">
+        {PUBLIC_PAYMENT_NOTICE}
+      </div>
 
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-14" id="packages">
         <PackageCards packages={packages} />
       </section>
 
       <Section tone="deep">
-        <SectionHeading eyebrow="Compare" title="Which package is right for me?" text="Not sure? The Next.js SEO Website suits most growing businesses. Ask us anytime." />
+        <SectionHeading eyebrow="Compare" title="Which package is right for me?" text="Not sure? Tell us about your business and the pages you need. We will recommend a suitable starting point." />
         <div className="overflow-x-auto rounded-3xl border border-white/10 bg-[#1c1331]">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Package comparison</caption>
@@ -97,7 +96,7 @@ export default async function PricingPage() {
                 {packages.map((p) => (
                   <td key={p.slug} className="p-4">
                     <Button asChild size="sm" className="rounded-full" variant={p.featured ? "default" : "outline"}>
-                      <Link href={packageStartHref(p)}>Choose</Link>
+                      <Link href={packageStartHref(p)}>Request quote</Link>
                     </Button>
                   </td>
                 ))}
@@ -105,20 +104,20 @@ export default async function PricingPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-white/50">{TERMS_TEXT.publication}</p>
+        <p className="text-xs text-white/50">{PUBLIC_HANDOVER_TEXT}</p>
       </Section>
 
       <Section>
         <SectionHeading eyebrow="Good to know" title="What's included, what's extra" />
         <dl className="grid gap-4 sm:grid-cols-2">
           {[
-            ["How do I pay?", "After you confirm your order we approve it and send a secure payment link (UPI, cards, net banking). Nothing is charged before that."],
+            ["How do I pay?", "Online orders and payment collection are temporarily unavailable. A quote request is free and does not create an order or require payment."],
             ["Taxes", TERMS_TEXT.gst],
-            ["Web address guidance", TERMS_TEXT.publication],
+            ["Website handover", PUBLIC_HANDOVER_TEXT],
             ["Delivery time", TERMS_TEXT.delivery],
             ["Changes", TERMS_TEXT.revisions],
             ["Support after launch", TERMS_TEXT.support],
-            ["Google ranking", "We set up SEO correctly, but no one can guarantee a particular Google position."],
+            ["Search visibility", "Page titles and descriptions can be included where listed. Search placement is never guaranteed."],
           ].map(([q, a]) => (
             <div key={q} className="rounded-2xl border border-white/10 bg-[#1c1331] p-5">
               <dt className="font-semibold">{q}</dt>
@@ -128,7 +127,7 @@ export default async function PricingPage() {
         </dl>
         <p className="flex items-start justify-center gap-2 text-center text-sm text-white/55">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-          You only ever pay ZEP through our secure payment page. We never ask you to pay to a personal UPI ID or bank account.
+          Requesting a quote does not charge you or require payment.
         </p>
       </Section>
     </>

@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
 import { packageStartHref, type DisplayPackage } from "@/lib/queries/display-packages";
+import { PUBLIC_HANDOVER_TEXT } from "./public-offer";
 
 /** The four standard packages side by side, plus the custom-project option. */
 export function PackageCards({ packages, compact = false }: { packages: DisplayPackage[]; compact?: boolean }) {
@@ -44,7 +45,7 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
               </li>
               {p.publicationGuidance && (
                 <li className="flex items-start gap-2 text-white/70">
-                  <Info className="mt-0.5 size-4 shrink-0 text-primary" /> {TERMS_TEXT.publication}
+                  <Info className="mt-0.5 size-4 shrink-0 text-primary" /> {PUBLIC_HANDOVER_TEXT}
                 </li>
               )}
             </ul>
@@ -59,7 +60,7 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
             )}
             <Button asChild className="mt-auto rounded-full" variant={p.featured ? "default" : "outline"}>
               <Link href={packageStartHref(p)}>
-                Choose this package <ArrowRight />
+                Ask about this package <ArrowRight />
               </Link>
             </Button>
           </article>
@@ -67,17 +68,17 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
       </div>
       <div className="grid items-center gap-4 rounded-3xl border border-dashed border-white/20 bg-[#140c27] p-6 sm:grid-cols-[1fr_auto]">
         <div className="grid gap-1">
-          <h3 className="text-lg font-bold">Need more than 10 pages, a shop, bookings or logins?</h3>
+          <h3 className="text-lg font-bold">Need a different page count or design?</h3>
           <p className="text-sm text-white/65">
-            Tell us your requirements, reference websites, budget and deadline. We review them and send a written quote — nothing is charged until you accept it.
+            Tell us about the pages and visual style you need. We review your request and send a written quote. No payment is due for an enquiry.
           </p>
         </div>
         <Button asChild variant="outline" className="rounded-full border-white/25 bg-transparent">
-          <Link href="/contact?service=custom_software#form">Request a custom quote</Link>
+          <Link href="/contact?service=website#form">Request a written quote</Link>
         </Button>
       </div>
       <p className="flex items-start justify-center gap-2 text-center text-xs text-white/50">
-        <Info className="mt-0.5 size-3.5 shrink-0" /> {TERMS_TEXT.price} {TERMS_TEXT.gst} {TERMS_TEXT.publication}
+        <Info className="mt-0.5 size-3.5 shrink-0" /> Starting prices only; the written quote confirms project scope, total and taxes. {TERMS_TEXT.gst}
       </p>
     </div>
   );

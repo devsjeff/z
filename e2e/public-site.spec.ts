@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("public ZEP website (no Supabase required)", () => {
   test("home page shows services, designs, FAQ and the quote form", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("more customers");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("your business");
     await expect(page.getByRole("heading", { name: "Everything you need to grow digitally" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Tell us about your business" })).toBeVisible();
     await expect(page.getByLabel("Full name")).toBeVisible();
@@ -14,7 +14,8 @@ test.describe("public ZEP website (no Supabase required)", () => {
 
   test("quote form presets come from links and validation errors are shown", async ({ page }) => {
     await page.goto("/?service=ecommerce&design=cafe-casual#quote");
-    await expect(page.getByLabel("Service required")).toHaveValue("ecommerce");
+    // Unsupported service parameters cannot restore a removed public offer.
+    await expect(page.getByLabel("Service required")).toHaveValue("website");
     await expect(page.getByLabel(/Design you liked/)).toHaveValue("cafe-casual");
     await page.waitForTimeout(2600); // the form ignores instant (bot) submissions
     await page.getByRole("button", { name: /get my free quote/i }).click();

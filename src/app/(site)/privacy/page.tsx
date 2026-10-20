@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <li>To contact you about your enquiry by phone, WhatsApp or email, as you agreed in the form.</li>
         <li>To review your job application and contact you about the role, as you agreed in the application form.</li>
         <li>To plan, build, deliver and support your project, and to send you portal notifications.</li>
-        <li>To process payments through our payment partner. We never see or store your card or UPI details.</li>
+        <li>To maintain project billing records where payment is agreed. Payment credentials are handled by the payment provider and are not stored by ZEP.</li>
         <li>To keep the service secure and prevent abuse.</li>
       </ul>
       <h2>Sharing</h2>

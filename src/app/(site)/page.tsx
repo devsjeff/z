@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BadgeIndianRupee, CheckCircle2, Eye, Languages, MessageCircle, Smartphone, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, Smartphone, Sparkles, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTemplate, SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import {
@@ -23,9 +23,9 @@ import {
 import { CtaBand, Hl, LaptopMockup, PhoneMockup } from "./ui";
 
 export const metadata: Metadata = {
-  title: { absolute: "ZEP Tech Solution — Websites, apps & software for growing businesses" },
+  title: { absolute: "ZEP Tech Solution — Business website design" },
   description:
-    "ZEP builds mobile-first websites, online stores, apps and business software for businesses across India. Browse 42+ designs and get a free quote — no login needed.",
+    "ZEP designs mobile-friendly informational websites for businesses across India. Browse sample designs and request a written quote without creating an account.",
 };
 
 // Package prices come from the database; refresh the cached page every 5 minutes.
@@ -47,19 +47,18 @@ export default function HomePage() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pt-14 pb-20 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
           <div className="grid gap-6">
             <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold text-white/80">
-              <Sparkles className="size-3.5 text-primary" /> Web, app & software studio for Indian businesses
+              <Sparkles className="size-3.5 text-primary" /> Informational websites for Indian businesses
             </p>
             <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-6xl">
-              Websites that bring you <Hl>more customers.</Hl>
+              A clear website for <Hl>your business.</Hl>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-white/70">
-              ZEP designs and builds fast, mobile-friendly websites for local businesses — with WhatsApp, calls and Google Maps built in. Websites start at{" "}
-              <strong className="text-white">₹4,000</strong>. Pick a package and a design, send your details, and track every step online.
+              ZEP designs and builds mobile-friendly business websites that present your services and contact details. Browse sample designs and request a written quote; no online payment is collected from this website.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-13 rounded-full px-7 text-base tracking-wide uppercase">
                 <Link href="/pricing">
-                  Start your order <ArrowRight />
+                  Request a quote <ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/20 bg-white/5 px-7 text-base text-white hover:bg-white/10 hover:text-white">
@@ -74,9 +73,9 @@ export default function HomePage() {
             <ul className="grid gap-3 pt-2 text-sm text-white/75 sm:grid-cols-2">
               {[
                 { icon: Smartphone, text: "Mobile-first and fast" },
-                { icon: Languages, text: "English + Hindi content" },
-                { icon: MessageCircle, text: "WhatsApp & click-to-call" },
-                { icon: BadgeIndianRupee, text: "UPI & card payments" },
+                { icon: CheckCircle2, text: "English and Hindi content" },
+                { icon: CheckCircle2, text: "Clear contact information" },
+                { icon: CheckCircle2, text: "Written quote before work" },
               ].map(({ icon: Icon, text }) => (
                 <li key={text} className="flex items-center gap-2.5">
                   <span className="flex size-8 items-center justify-center rounded-lg bg-white/8 text-primary">
@@ -93,7 +92,7 @@ export default function HomePage() {
             <div className="absolute -top-4 left-4 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#1c1331]/95 px-4 py-3 shadow-xl backdrop-blur sm:flex">
               <TrendingUp className="size-5 text-primary" />
               <div className="text-xs">
-                <p className="font-bold">More enquiries</p>
+                <p className="font-bold">Easy to contact</p>
                 <p className="text-white/55">Call, WhatsApp & form</p>
               </div>
             </div>

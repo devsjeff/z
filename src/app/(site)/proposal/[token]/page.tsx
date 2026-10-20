@@ -9,6 +9,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { getPublicQuote } from "@/lib/queries/public-packages";
 import { PriceSummary } from "../../price-summary";
 import { QuoteResponse } from "./quote-response";
+import { PUBLIC_ONLINE_CHECKOUT_ENABLED } from "../../public-offer";
 
 // The token in the URL is the customer's key: never index or cache this page.
 export const metadata: Metadata = { title: "Your quote", robots: { index: false, follow: false } };
@@ -25,6 +26,14 @@ const STATUS_TEXT: Record<PublicQuote["status"], string> = {
 
 function PaymentPanel({ quote }: { quote: PublicQuote }) {
   const p = quote.payment;
+  if (!PUBLIC_ONLINE_CHECKOUT_ENABLED && !p?.paid) {
+    return (
+      <div className="flex gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-5 text-sm text-amber-50/90" role="status">
+        <Hourglass className="size-5 shrink-0" />
+        <p>Online payment from this page is temporarily unavailable. Accepting a quote does not charge you. Please contact ZEP about your quote before making any payment.</p>
+      </div>
+    );
+  }
   if (!p) {
     return (
       <div className="flex gap-3 rounded-2xl border border-white/10 bg-[#120a22] p-5 text-sm text-white/75">
@@ -190,6 +199,9 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
                 The booking amount is about 30%, rounded to the nearest ₹1,000. We hand over the live website after the final
                 payment is confirmed.
               </p>
+              {!PUBLIC_ONLINE_CHECKOUT_ENABLED && (
+                <p className="text-xs leading-5 text-amber-100/80">Online collection is paused. Accepting this quote does not charge you; contact ZEP about next steps before making a payment.</p>
+              )}
             </div>
           )}
           {q.terms && (
@@ -223,8 +235,9 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
           )}
           <p className="flex items-start gap-2 text-xs text-white/55">
             <ShieldCheck className="text-primary mt-0.5 size-4 shrink-0" />
-            ZEP Tech Solution only takes payment through the secure payment button on this page. Never pay anyone to a personal
-            UPI ID or bank account — if someone asks you to, please tell us.
+            {PUBLIC_ONLINE_CHECKOUT_ENABLED
+              ? "Use only the payment options shown on this quote page. Contact ZEP if anything looks different."
+              : "Online payment collection is currently unavailable from this page. Contact ZEP about your quote before making a payment."}
           </p>
         </aside>
       </div>

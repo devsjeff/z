@@ -47,7 +47,7 @@ export function QuoteResponse({ token, version, customerName }: { token: string;
               <XCircle /> Decline
             </Button>
           </div>
-          <p className="text-xs text-white/50">Accepting confirms the scope and price. You will receive a secure payment link from ZEP separately.</p>
+          <p className="text-xs text-white/50">Accepting confirms the scope and price; it does not charge you. Our team will contact you about the next steps.</p>
         </>
       ) : (
         <>

@@ -18,12 +18,38 @@ export interface DisplayPackage extends WebsitePackage {
   orderable: boolean;
 }
 
+const PUBLIC_PACKAGE_COPY: Record<string, Partial<WebsitePackage>> = {
+  "basic-html": {
+    notIncluded: ["Third-party account or provider fees", "Customer accounts or online order collection"],
+  },
+  "website-hosting": {
+    positioning: "A mobile-friendly business website with a practical handover checklist for publication arranged by you.",
+    idealFor: "Business owners who want a clear website handover checklist.",
+    build: "Static business website with a handover checklist. Any third-party account or provider fees are arranged and paid for by the client.",
+    features: [
+      "Everything in Basic HTML Website",
+      "Website handover checklist",
+      "Guidance for preparing your content and files",
+    ],
+    notIncluded: ["Third-party account or provider fees", "Customer accounts or online order collection"],
+    publicationGuidance: true,
+  },
+  "nextjs-seo": {
+    notIncluded: ["Guaranteed search placement", "Paid advertising or external provider fees"],
+  },
+  "premium-custom": {
+    build: "Bespoke informational website design and implementation, up to 10 pages. Work beyond the written scope is not included.",
+    notIncluded: ["Third-party software subscriptions", "Features outside the written scope"],
+  },
+};
+
 export async function getDisplayPackages(): Promise<DisplayPackage[]> {
   const live = await getPublicPackages();
   return WEBSITE_PACKAGES.map((p) => {
     const db = live?.find((x) => x.slug === p.slug);
     return {
       ...p,
+      ...PUBLIC_PACKAGE_COPY[p.slug],
       displayPrice: db?.starting_total ?? p.price,
       includedPages: db?.included_pages ?? p.includedPages,
       deliveryDays: db?.delivery_days ?? p.deliveryDays,
@@ -33,10 +59,8 @@ export async function getDisplayPackages(): Promise<DisplayPackage[]> {
 }
 
 /**
- * "Choose this package" always continues to the design step. If online
- * ordering is unavailable, the checkout step offers the enquiry form instead
- * and keeps the chosen package and design.
+ * The public site uses an enquiry flow while online ordering is paused.
  */
 export function packageStartHref(p: Pick<DisplayPackage, "slug">): string {
-  return `/designs?package=${p.slug}`;
+  return `/contact?service=website&package=${p.slug}#form`;
 }

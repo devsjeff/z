@@ -141,7 +141,7 @@ export function PortalMockup({ className }: { className?: string }) {
             ))}
           </div>
           <div className="grid gap-1.5 rounded-xl border border-white/10 bg-white/5 p-3 text-[11px]">
-            {["Homepage design approved", "Preview link shared", "Payment received — thank you!"].map((t) => (
+            {["Website details confirmed", "Preview link shared", "Project handover notes ready"].map((t) => (
               <p key={t} className="flex items-center gap-2 text-white/70">
                 <CheckCircle2 className="size-3.5 text-primary" /> {t}
               </p>

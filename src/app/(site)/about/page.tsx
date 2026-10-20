@@ -4,7 +4,7 @@ import { CtaBand, Hl, PageHero } from "../ui";
 
 export const metadata: Metadata = {
   title: "About us",
-  description: "Meet ZEP Tech Solution — a team of designers and developers helping Indian businesses grow online.",
+  description: "Meet ZEP Tech Solution, a team designing and developing informational websites for businesses.",
 };
 
 export default function AboutPage() {
@@ -17,7 +17,7 @@ export default function AboutPage() {
             We help businesses <Hl>grow online</Hl>
           </>
         }
-        text="Designers, developers and digital specialists working as one team — with clear communication, fair pricing and support that lasts."
+        text="Designers and developers work with you on clear business websites, with written scope, straightforward communication and project updates."
       />
       <AboutSection more={false} />
       <FactsStrip />

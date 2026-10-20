@@ -8,7 +8,7 @@ import { CtaBand, Hl, PageHero, PortalMockup } from "../ui";
 
 export const metadata: Metadata = {
   title: "Services",
-  description: "Websites, online stores, apps, SEO, branding, WhatsApp automation and maintenance — everything a growing business needs online.",
+  description: "Informational business website design and website redesign services from ZEP Tech Solution.",
 };
 
 export default function ServicesPage() {
@@ -18,10 +18,10 @@ export default function ServicesPage() {
         eyebrow="Our services"
         title={
           <>
-            Digital solutions built for <Hl>your growth</Hl>
+            Business websites built around <Hl>your information</Hl>
           </>
         }
-        text="Practical digital solutions that help businesses grow, connect with customers and stand out."
+        text="We design and develop informational websites, or refresh an existing business website. Pages, features, timing and price are confirmed in a written quote."
       >
         <nav aria-label="Services" className="mx-auto flex max-w-4xl flex-wrap justify-center gap-2 pt-2">
           {SERVICES.map((s) => (
@@ -80,7 +80,7 @@ export default function ServicesPage() {
             <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
               Every project comes with a <Hl>client portal</Hl>
             </h2>
-            <p className="text-white/65">Follow progress, approve designs, pay invoices and raise support requests in one place.</p>
+            <p className="text-white/65">Follow project progress, review previews and raise support requests in one place.</p>
           </div>
           <PortalMockup />
         </div>

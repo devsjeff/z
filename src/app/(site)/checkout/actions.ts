@@ -14,6 +14,7 @@ import { buildTemplateSnapshot, getTemplate, isTemplateAllowedFor } from "@/lib/
 import { enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
 import { createLinkForPayment } from "@/lib/payments/service";
 import { CUSTOM_DESIGN_ID, CUSTOM_DESIGN_PACKAGES } from "@/lib/domain/website-packages";
+import { PUBLIC_ONLINE_CHECKOUT_ENABLED } from "../public-offer";
 
 const selectionSchema = z.object({
   slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/),
@@ -28,6 +29,9 @@ export type PreviewResult = { ok: true; price: PriceBreakdown } | { ok: false; e
  * package record (the browser only says which package, pages and add-ons).
  */
 export async function previewCheckoutAction(input: unknown): Promise<PreviewResult> {
+  if (!PUBLIC_ONLINE_CHECKOUT_ENABLED) {
+    return { ok: false, error: "Online checkout is temporarily unavailable. Please request a written quote instead." };
+  }
   const parsed = selectionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please check your choices." };
   if (!isSupabaseConfigured()) return { ok: false, error: "Online checkout is not available right now. Please ask us for a quote." };
@@ -63,6 +67,9 @@ export type OrderResult = { ok: true; url: string } | { ok: false; error: string
  * nothing is marked paid until a verified Razorpay event arrives.
  */
 export async function placeOrderAction(input: unknown): Promise<OrderResult> {
+  if (!PUBLIC_ONLINE_CHECKOUT_ENABLED) {
+    return { ok: false, error: "Online ordering is temporarily unavailable. Please request a written quote instead." };
+  }
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "Please check the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error) };

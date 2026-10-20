@@ -10,6 +10,7 @@ import { SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import { CheckoutForm } from "../checkout-form";
 import { OrderSteps } from "../../order-steps";
 import { CUSTOM_DESIGN_PACKAGES, formatPackagePrice, getWebsitePackage, TERMS_TEXT, WEBSITE_PACKAGES } from "@/lib/domain/website-packages";
+import { PUBLIC_ONLINE_CHECKOUT_ENABLED, PUBLIC_PAYMENT_NOTICE } from "../../public-offer";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false } };
 
@@ -17,6 +18,24 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const { slug } = await params;
   const designParam = (await searchParams).design;
   const design = typeof designParam === "string" ? designParam.slice(0, 80) : "";
+
+  if (!PUBLIC_ONLINE_CHECKOUT_ENABLED) {
+    return (
+      <section className="mx-auto grid max-w-xl justify-items-center gap-4 px-4 py-24 text-center">
+        <h1 className="text-3xl font-extrabold">Online checkout is unavailable</h1>
+        <p className="text-white/65">{PUBLIC_PAYMENT_NOTICE}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button asChild className="rounded-full">
+            <Link href={`/contact?service=website&package=${encodeURIComponent(slug)}${design ? `&design=${encodeURIComponent(design)}` : ""}#form`}>Request a written quote</Link>
+          </Button>
+          <Button asChild variant="outline" className="rounded-full border-white/20 bg-transparent">
+            <Link href="/pricing">See website packages</Link>
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   const pkg = await getPublicPackage(slug);
   const standard = getWebsitePackage(slug);
 

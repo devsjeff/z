@@ -6,9 +6,9 @@ import { CheckCircle2, Loader2, Send } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
-import { LEAD_SERVICES, SERVICE_LABELS } from "@/lib/domain/leads";
 import { submitEnquiryAction, type EnquiryState } from "./actions";
-import { formatPackagePrice, getWebsitePackage } from "@/lib/domain/website-packages";
+import { getWebsitePackage } from "@/lib/domain/website-packages";
+import { PUBLIC_ENQUIRY_SERVICE_OPTIONS, PUBLIC_ENQUIRY_SERVICES, PUBLIC_PAYMENT_NOTICE } from "./public-offer";
 
 const field =
   "h-12 w-full rounded-xl border border-white/12 bg-[#120a22] px-4 text-base text-white placeholder:text-white/35 outline-none transition focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30";
@@ -36,9 +36,8 @@ export function QuoteForm({ designs }: { designs: { id: string; name: string }[]
 function QuoteFormInner({ designs, params }: { designs: { id: string; name: string }[]; params: URLSearchParams | ReturnType<typeof useSearchParams> }) {
   const [state, action, pending] = useActionState<EnquiryState, FormData>(submitEnquiryAction, {});
   const [startedAt] = useState(() => Date.now());
-  const presetService = params.get("service") ?? "website";
+  const presetService = PUBLIC_ENQUIRY_SERVICES.find((service) => service === params.get("service")) ?? "website";
   const chosenPackage = getWebsitePackage(params.get("package"));
-  const isCustom = presetService === "custom_software";
   const presetDesign = params.get("design") ?? "";
   const presetCategory = params.get("category") ?? "";
   const e = state.fieldErrors ?? {};
@@ -63,11 +62,12 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
 
   return (
     <form action={action} className="grid gap-5 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl shadow-black/40 sm:p-8" noValidate>
+      <p className="rounded-xl border border-amber-300/25 bg-amber-300/[.06] px-4 py-3 text-sm text-amber-50/90">{PUBLIC_PAYMENT_NOTICE}</p>
       <input type="hidden" name="startedAt" value={startedAt} />
       <input type="hidden" name="packageSlug" value={params.get("package") ?? ""} />
       {chosenPackage && (
         <p className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm">
-          Package: <strong>{chosenPackage.name}</strong> · from {formatPackagePrice(chosenPackage.price)}
+          Package selected: <strong>{chosenPackage.name}</strong>. We will confirm the total in a written quote.
         </p>
       )}
       {/* Honeypot: hidden from people, filled by bots. */}
@@ -96,9 +96,9 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
         </Field>
         <Field label="Service required" error={e.service}>
           <select name="service" defaultValue={presetService} className={cn(field, "appearance-none")}>
-            {LEAD_SERVICES.map((s) => (
-              <option key={s} value={s}>
-                {SERVICE_LABELS[s]}
+            {PUBLIC_ENQUIRY_SERVICE_OPTIONS.map((service) => (
+              <option key={service.value} value={service.value}>
+                {service.label}
               </option>
             ))}
           </select>
@@ -127,28 +127,6 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
           </select>
         </Field>
       </div>
-      {isCustom && (
-        <fieldset className="grid gap-5 rounded-2xl border border-dashed border-white/15 p-4">
-          <legend className="px-1 text-sm font-semibold">Custom project details (optional)</legend>
-          <Field label="Websites you like" optional error={e.referenceSites}>
-            <textarea name="referenceSites" rows={2} maxLength={600} className={cn(field, "h-auto py-3")} placeholder="Paste links to websites whose look or features you like" />
-          </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Budget range" optional error={e.budget}>
-              <select name="budget" defaultValue="" className={cn(field, "appearance-none")}>
-                <option value="">Not sure yet</option>
-                <option>Under ₹25,000</option>
-                <option>₹25,000 – ₹50,000</option>
-                <option>₹50,000 – ₹1,00,000</option>
-                <option>Above ₹1,00,000</option>
-              </select>
-            </Field>
-            <Field label="When do you need it?" optional error={e.deadline}>
-              <input name="deadline" className={field} maxLength={60} placeholder="e.g. by 15 December" />
-            </Field>
-          </div>
-        </fieldset>
-      )}
       <Field label="Tell us about your project" optional error={e.message}>
         <textarea name="message" rows={4} maxLength={2000} className={cn(field, "h-auto py-3")} placeholder="Pages you need, features, timeline, budget range…" />
       </Field>

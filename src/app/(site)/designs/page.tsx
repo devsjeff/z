@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { ScaledPreview } from "@/components/site-templates/scaled-preview";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, isCategory } from "@/lib/domain/page-templates";
-import { DESIGN_TIER_LABELS, DESIGN_TIERS, formatPackagePrice, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
+import { DESIGN_TIER_LABELS, DESIGN_TIERS, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
 import { searchTemplates, SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { latestTemplates, STYLE_LABELS, STYLE_TAGS, templateStyles, templateTier, type StyleTag } from "@/lib/site-templates/tiers";
 import type { SiteTemplate } from "@/lib/site-templates/types";
@@ -15,7 +15,7 @@ import { categoryIcon } from "../site-data";
 
 export const metadata: Metadata = {
   title: "Website designs",
-  description: "Browse ready website designs for gyms, restaurants, clinics, salons, hotels, shops, real estate and more. Open a live demo and order online.",
+  description: "Browse visual sample designs for informational business websites and request a written quote. Samples use fictional content.",
   alternates: { canonical: "/designs" },
 };
 
@@ -64,8 +64,8 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
       "rounded-full border px-3 py-1.5 text-xs whitespace-nowrap transition",
       active ? "border-[#8b5cf6] bg-[#8b5cf6]/25 text-white" : "border-white/12 text-white/70 hover:text-white",
     );
-  const premium = getWebsitePackage("premium-custom");
-  const orderHrefFor = (t: SiteTemplate) => `/checkout/${(pkg ?? packageFor(t)).slug}?design=${t.id}`;
+  const enquiryHrefFor = (t: SiteTemplate) =>
+    `/contact?service=website&package=${(pkg ?? packageFor(t)).slug}&design=${t.id}&category=${t.category}#form`;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14">
@@ -74,11 +74,11 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">{pkg ? "Step 2 · Choose a design" : "Website designs"}</p>
         <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
         <p className="mx-auto max-w-2xl text-white/65">
-          {SITE_TEMPLATES.length} sample designs for {TEMPLATE_CATEGORIES.length} types of business. Starter designs stay focused on one page; premium samples include separate pages and page-to-page navigation. Every demo uses fictional content — your website will show your own name, photos and details.
+          {SITE_TEMPLATES.length} visual sample designs for {TEMPLATE_CATEGORIES.length} types of business. Every demo uses fictional content and shows a design direction only; the written quote confirms the pages and features included in your website.
         </p>
         {pkg && (
           <p className="mx-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm">
-            Package: <strong>{pkg.name}</strong> · {formatPackagePrice(pkg.price)}
+            Package selected: <strong>{pkg.name}</strong>
             <Link href="/pricing" className="text-primary underline">
               change
             </Link>
@@ -97,7 +97,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
           type="search"
           name="q"
           defaultValue={q}
-          placeholder="Search: luxury, menu, booking, dark…"
+          placeholder="Search: luxury, menu, clean, dark…"
           aria-label="Search designs"
           className="h-13 w-full rounded-full border border-white/12 bg-[#1c1331] pr-28 pl-12 text-base text-white placeholder:text-white/35 outline-none focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30"
         />
@@ -187,13 +187,13 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
       {results.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-3xl border border-white/10 bg-[#1c1331] p-12 text-center">
           <p className="text-lg font-semibold">No designs match these filters.</p>
-          <p className="text-white/60">Try another word or filter — or ask us for a design made only for you.</p>
+          <p className="text-white/60">Try another word or filter, or ask us about a custom website design.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
               <Link href={href({ q: "", tier: "", style: "" })}>Clear filters</Link>
             </Button>
             <Button asChild className="rounded-full">
-              <Link href="/checkout/premium-custom?design=custom">Get a custom design</Link>
+              <Link href="/contact?service=website&package=premium-custom&design=custom#form">Ask about a custom design</Link>
             </Button>
           </div>
         </div>
@@ -237,18 +237,18 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                     <div className="mt-auto flex flex-wrap gap-2 pt-2">
                       <Button asChild size="sm" variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
                         <Link href={`/demo/${t.slug}`} target="_blank">
-                          <Eye /> Live demo
+                          <Eye /> Sample preview
                         </Link>
                       </Button>
                       <Button asChild size="sm" className="rounded-full">
-                        <Link href={orderHrefFor(t)}>
-                          Use this design <ArrowRight />
+                        <Link href={enquiryHrefFor(t)}>
+                          Ask about this design <ArrowRight />
                         </Link>
                       </Button>
                     </div>
                     {!pkg && (
                       <p className="text-[11px] text-white/45">
-                        From {formatPackagePrice(packageFor(t).price)} with {packageFor(t).name} — you can change the package next.
+                        Suggested package: {packageFor(t).name}. We confirm your scope and total in writing.
                       </p>
                     )}
                   </div>
@@ -261,13 +261,13 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
 
       <div className="grid justify-items-center gap-3 rounded-3xl border border-white/10 bg-gradient-to-r from-[#2a1650] to-[#1c1331] p-10 text-center">
         <h2 className="text-2xl font-bold">Want a design made only for you?</h2>
-        <p className="max-w-xl text-white/65">The {premium?.name} ({premium ? formatPackagePrice(premium.price) : ""}, up to {premium?.includedPages} pages) gets a unique design. Bigger projects get a written quote.</p>
+        <p className="max-w-xl text-white/65">Tell us the page count, style and content you need. We will confirm what is included and provide a written quote before work starts.</p>
         <div className="flex flex-wrap justify-center gap-3">
           <Button asChild size="lg" className="rounded-full px-7">
-            <Link href="/checkout/premium-custom?design=custom">Order a custom design</Link>
+            <Link href="/contact?service=website&package=premium-custom&design=custom#form">Request a custom website quote</Link>
           </Button>
           <Button asChild size="lg" variant="outline" className="rounded-full border-white/25 bg-transparent px-7">
-            <Link href="/contact?service=custom_software#form">Request a custom quote</Link>
+            <Link href="/pricing">Compare website packages</Link>
           </Button>
         </div>
       </div>

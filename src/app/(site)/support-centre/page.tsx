@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 };
 
 const TICKET_TYPES = [
-  { icon: Bug, title: "Report a bug", text: "Something not working on your website or software? Tell us what happened and on which page." },
-  { icon: MessageSquareText, title: "Ask a question", text: "Questions about your project, content, web address, email or anything else." },
+  { icon: Bug, title: "Report a website issue", text: "Something not working on your business website? Tell us what happened and which page is affected." },
+  { icon: MessageSquareText, title: "Ask a question", text: "Questions about your project, website content, images or handover? Send us a message." },
   { icon: Headset, title: "Remote support", text: "Request a screen-share session and a team member will help you live." },
-  { icon: PencilLine, title: "Request a change", text: "New text, photos, a page or a feature — we will confirm time and any cost first." },
+  { icon: PencilLine, title: "Request a change", text: "New text, photos or a page — we will confirm whether it is in scope and any cost first." },
 ];
 
 const STEPS = [
@@ -24,7 +24,7 @@ const STEPS = [
 const HELP = [
   { icon: KeyRound, q: "I forgot my password", a: "On the login page choose “Forgot password?” and we will email you a reset link. Your manager can also send you a new access link." },
   { icon: Timer, q: "How fast will you reply?", a: "We look at new requests on working days, most within one business day. Urgent website-down issues are handled first." },
-  { icon: CreditCard, q: "Where are my invoices and payments?", a: "Open your project in the client portal — every payment request, receipt and payment link is listed there." },
+  { icon: CreditCard, q: "How do I pay for a project?", a: "Online payment collection is temporarily unavailable from this website. Contact ZEP about an existing written quote before making any payment." },
   { icon: LifeBuoy, q: "I am not a client yet", a: "Fill the free quote form and our team will call you back." },
 ];
 

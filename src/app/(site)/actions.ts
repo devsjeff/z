@@ -7,8 +7,9 @@ import { submitPublicLead } from "@/lib/queries/submit-lead";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
 import { parsePhone } from "@/lib/domain/contact";
 import { composeEnquiryMessage, enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
-import { LEAD_SERVICES, REFERRAL_CODE_PATTERN, REFERRAL_COOKIE } from "@/lib/domain/leads";
+import { REFERRAL_CODE_PATTERN, REFERRAL_COOKIE } from "@/lib/domain/leads";
 import { getTemplate } from "@/lib/site-templates/catalog";
+import { PUBLIC_ENQUIRY_SERVICES } from "./public-offer";
 
 export interface EnquiryState {
   ok?: boolean;
@@ -19,7 +20,7 @@ export interface EnquiryState {
 
 const schema = z.object({
   ...enquiryContactFields,
-  service: z.enum(LEAD_SERVICES, { error: "Choose the service you need." }),
+  service: z.enum(PUBLIC_ENQUIRY_SERVICES, { error: "Choose an available website service." }),
   templateId: z.string().trim().max(80),
   packageSlug: z.string().max(60),
   // Custom projects: extra requirement details (all optional).

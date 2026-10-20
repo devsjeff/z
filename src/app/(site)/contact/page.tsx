@@ -17,7 +17,7 @@ export default function ContactPage() {
             Let&apos;s build something <Hl>great together</Hl>
           </>
         }
-        text="Apply directly with your name and phone number. No account, no login — our team will call you back."
+        text="Send a free enquiry with your name and phone number. No account is needed; our team will review your request and contact you."
       />
       <QuoteSection id="form" />
       <FaqSection />

@@ -2,21 +2,22 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { cn } from "cn";
 
-const STEPS = ["Choose package", "Choose design", "Your details", "Review & confirm"] as const;
+const STEPS = ["Choose package", "Browse sample designs", "Send an enquiry", "Review written quote"] as const;
 
 /**
- * "Where am I?" indicator for the self-service order:
- * Pricing → Designs (with ?package=) → Checkout details → Review.
+ * "Where am I?" indicator for the public enquiry journey:
+ * Pricing → Designs (with ?package=) → Enquiry → Written quote.
  * Earlier steps link back so the customer can change their choice.
  */
 export function OrderSteps({ current, packageSlug, designId }: { current: 1 | 2 | 3 | 4; packageSlug?: string; designId?: string }) {
   const hrefFor = (step: number): string | null => {
     if (step === 1) return "/pricing";
     if (step === 2 && packageSlug) return `/designs?package=${packageSlug}${designId ? `&design=${designId}` : ""}`;
+    if (step === 3 && packageSlug) return `/contact?service=website&package=${packageSlug}${designId ? `&design=${designId}` : ""}#form`;
     return null;
   };
   return (
-    <nav aria-label="Order progress" className="mx-auto w-full max-w-3xl">
+    <nav aria-label="Website enquiry progress" className="mx-auto w-full max-w-3xl">
       <ol className="grid grid-cols-4 gap-2">
         {STEPS.map((label, i) => {
           const step = i + 1;

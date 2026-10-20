@@ -118,7 +118,7 @@ export function ServicesGrid({ limit }: { limit?: number }) {
             Everything you need to <Hl>grow digitally</Hl>
           </>
         }
-        text="From your first website to apps, SEO and automation — designed, built and supported by one team."
+        text="We design and refresh informational business websites. Send an enquiry to discuss pages, content and a written quote."
       />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ slug, lead, title, short, icon: Icon, points }) => (
@@ -176,7 +176,7 @@ export function ProjectsSection() {
           eyebrow="Our work"
           title={
             <>
-              Websites that create <Hl>impact</Hl>
+              Website design <Hl>examples</Hl>
             </>
           }
           text="A look at the kind of websites we build. These are sample designs with fictional content."
@@ -219,7 +219,7 @@ export function ShowcaseSection() {
             Fresh ideas for <Hl>every industry.</Hl>
           </>
         }
-        text={`New, premium multi-page concepts for all ${TEMPLATE_CATEGORIES.length} business categories, inspired by modern restaurant, retail and portfolio websites. Open a live demo to explore the pages and sample pricing.`}
+        text={`Visual design concepts for ${TEMPLATE_CATEGORIES.length} types of business. These previews use fictional content and show a design direction; project features are agreed in a written quote.`}
       />
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         {showcase.map((t) => (
@@ -239,11 +239,11 @@ export function ShowcaseSection() {
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="outline" className={cn(outlineBtn, "bg-transparent")}>
                   <Link href={`/demo/${t.slug}`} target="_blank">
-                    <Eye /> Live demo
+                    <Eye /> Sample preview
                   </Link>
                 </Button>
                 <Button asChild size="sm" className="rounded-full">
-                  <Link href={`/contact?design=${t.id}&category=${t.category}`}>Apply with this design</Link>
+                  <Link href={`/contact?service=website&design=${t.id}&category=${t.category}#form`}>Ask about this design</Link>
                 </Button>
               </div>
             </div>
@@ -305,7 +305,7 @@ export function WhyUsSection() {
                 Why businesses <Hl>choose ZEP</Hl>
               </>
             }
-            text="We don't just deliver a website and disappear. We become your long-term technology partner."
+            text="We agree on the pages and content, share progress during the build, and provide a clear handover when the work is complete."
           />
           <Image src={ABOUT_IMAGES.strategy} alt="ZEP strategy session" width={1200} height={800} unoptimized className="w-full rounded-3xl border border-white/10" />
         </div>
@@ -335,10 +335,10 @@ export function PortalSection() {
             Track your project <Hl>live</Hl>, from any device
           </h2>
           <p className="text-white/65">
-            Every ZEP client gets a private login. See the current stage and deadline, open preview links, pay invoices and raise support requests — without chasing anyone on the phone.
+            Every ZEP client gets a private login to see project stages, deadlines, requirements and preview links, and to raise support requests.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {["Live progress & timeline", "Preview and live links", "Secure online payments", "Bug reports & questions", "Remote support requests", "Notifications on every update"].map((t) => (
+            {["Live progress & timeline", "Preview links", "Project requirements", "Bug reports & questions", "Support requests", "Notifications on every update"].map((t) => (
               <li key={t} className="flex items-center gap-2 text-sm text-white/80">
                 <CheckCircle2 className="size-4 text-primary" /> {t}
               </li>
@@ -373,7 +373,7 @@ export async function PackagesSection() {
             Four simple packages. <Hl>Clear prices.</Hl>
           </>
         }
-        text="Choose a package, pick a design and see the exact price before checkout. Your chosen package and design stay recorded with the order."
+        text="Compare website packages, browse sample designs and ask us for a written quote. An enquiry does not place an order or require payment."
       />
       <PackageCards packages={packages} compact />
       <div className="flex justify-center">
@@ -409,7 +409,7 @@ export function TeamSection() {
         eyebrow="Our team"
         title={
           <>
-            The people behind <Hl>your website</Hl>
+            The people behind <Hl>your project</Hl>
           </>
         }
         text="A dedicated team that plans, designs, builds and supports your project."
@@ -447,7 +447,7 @@ export function SupportSection() {
         <div className="grid gap-5">
           <Eyebrow>Support desk</Eyebrow>
           <h2 className="text-3xl font-extrabold tracking-tight text-balance sm:text-5xl">
-            Help for every ZEP <Hl>website, app and service</Hl>
+            Help for every ZEP <Hl>website project</Hl>
           </h2>
           <p className="text-white/65">Raise a request, ask a question or book a remote session — everything is handled from one central support desk and tracked until it is solved.</p>
           <div className="flex flex-wrap gap-3">

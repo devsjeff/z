@@ -6,10 +6,11 @@ import { COMPANY, PROCESS, SERVICES, siteContact } from "../content";
 import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
 import { getDisplayPackages } from "@/lib/queries/display-packages";
 import { PrintButton } from "./print-button";
+import { PUBLIC_HANDOVER_TEXT, PUBLIC_PAYMENT_NOTICE } from "../public-offer";
 
 export const metadata: Metadata = {
   title: "Services overview",
-  description: "A one-page overview of ZEP Tech Solution services, packages and process. Print it or save it as a PDF.",
+  description: "A one-page overview of ZEP business website design packages and quote process.",
 };
 
 export const revalidate = 300;
@@ -68,7 +69,7 @@ export default async function ServicesOverviewPage() {
               ))}
             </div>
             <p className="mt-2 text-xs text-[#4b4560]">
-              Starting prices. {TERMS_TEXT.gst} Bigger projects (online shops, bookings, logins) get a written quote.
+              Starting prices. {TERMS_TEXT.gst} {PUBLIC_HANDOVER_TEXT}
             </p>
           </section>
           <section>
@@ -84,8 +85,9 @@ export default async function ServicesOverviewPage() {
           </section>
           <section className="rounded-2xl bg-[#150b26] p-6 text-white">
             <p className="text-lg font-bold">
-              {SITE_TEMPLATES.length}+ ready website designs across {TEMPLATE_CATEGORIES.length} industries · Client portal · Secure UPI payments
+              {SITE_TEMPLATES.length}+ visual sample designs across {TEMPLATE_CATEGORIES.length} industries · Written quotes · No online payments
             </p>
+            <p className="text-sm text-white/75">{PUBLIC_PAYMENT_NOTICE}</p>
             <div className="mt-3 grid gap-1 text-sm text-white/80">
               {contact.phone && <p>Phone: {contact.phone}</p>}
               {contact.email && <p>Email: {contact.email}</p>}

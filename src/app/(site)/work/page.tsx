@@ -8,7 +8,7 @@ import { CtaBand, Hl, LaptopMockup, PageHero } from "../ui";
 
 export const metadata: Metadata = {
   title: "Our work",
-  description: "Website designs by ZEP for restaurants, clinics, gyms, salons, hotels, shops, real estate, photographers and more.",
+  description: "Visual sample designs for informational business websites by ZEP Tech Solution.",
 };
 
 export default function WorkPage() {
@@ -22,7 +22,7 @@ export default function WorkPage() {
             Designs that make businesses <Hl>look their best</Hl>
           </>
         }
-        text="One featured design for every industry we serve. Each opens as a live demo with fictional sample content — your site will carry your own details."
+        text="These are visual samples with fictional content, shown to help you choose a style. They do not represent working shop, booking or payment features; your written quote defines the website scope."
       />
       <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-14 px-4 py-20 sm:grid-cols-2 lg:grid-cols-3">
         {featured.map((t) => (
@@ -35,11 +35,11 @@ export default function WorkPage() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button asChild size="sm" variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
                   <Link href={`/demo/${t.slug}`} target="_blank">
-                    <Eye /> Live demo
+                    <Eye /> Sample preview
                   </Link>
                 </Button>
                 <Button asChild size="sm" className="rounded-full">
-                  <Link href={`/contact?design=${t.id}&category=${t.category}`}>Apply with this design</Link>
+                    <Link href={`/contact?service=website&design=${t.id}&category=${t.category}#form`}>Ask about this design</Link>
                 </Button>
               </div>
             </div>

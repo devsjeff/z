@@ -14,15 +14,15 @@ export default function TermsPage() {
         <li>Timelines depend on receiving content, approvals and payments on time.</li>
       </ul>
       <h2>Sample designs</h2>
-      <p>Designs shown on this website use fictional sample content. Final websites use your own business details, text and images, which you confirm you have the right to use.</p>
+      <p>Designs shown on this website are visual samples and use fictional content. They do not promise working shop, booking, customer-account or payment features. The written quote defines the pages and functionality included in a project. You confirm that you have the right to use any business details, text and images you provide.</p>
       <h2>Payments</h2>
-      <p>Payments are made through secure payment links. Milestones and due dates are listed in your quote and client portal. Work may pause if a payment is overdue.</p>
+      <p>Online ordering and payment collection through this public website are temporarily unavailable. Sending an enquiry does not create an order or require payment. If payment arrangements are agreed for a project, the method, milestones and due dates will be stated in writing before payment is due. Work may pause if an agreed payment is overdue.</p>
       <h2>Ownership</h2>
       <p>Once paid in full, you own your website content and design. Third-party software, plugins, fonts and services remain subject to their own licences.</p>
       <h2>Client portal</h2>
       <p>Keep your login private. You are responsible for activity under your account. We may suspend access that is misused.</p>
       <h2>Liability</h2>
-      <p>We build with care and fix defects reported within the support period. We are not liable for indirect losses or for outages of third-party cloud platforms or payment gateways.</p>
+      <p>We build with care and fix defects reported within any support period stated in the written quote. We are not liable for indirect losses or outages of third-party services used by the client.</p>
       <h2>Governing law</h2>
       <p>These terms are governed by the laws of India.</p>
     </LegalPage>

@@ -13,6 +13,7 @@ import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@/lib/domain/roles";
 import {
   changeEmailAction,
   createAccountAction,
+  deleteStaffAccountAction,
   grantClientAccessAction,
   resendInvitationAction,
   revokeClientAccessAction,
@@ -390,6 +391,23 @@ export function RestoreStaffAccessButton({
       description="This reactivates the existing account and allows sign-in again. Account and project history are retained."
       confirmLabel="Restore access"
       onConfirm={() => updateStaffAction(userId, { role, isActive: true, fullName: name, phone, city, district })}
+    />
+  );
+}
+
+export function DeleteStaffAccountButton({ userId, name, role }: { userId: string; name: string; role: Role }) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="text-destructive">
+          <Trash2 /> Delete permanently
+        </Button>
+      }
+      title={`Permanently delete ${name}'s account?`}
+      description={`This removes the ${role} login and team profile permanently. It cannot be restored. Accounts linked to project, payment, support, or audit history cannot be deleted; keep those deactivated to preserve the records.`}
+      confirmLabel="Delete account permanently"
+      destructive
+      onConfirm={() => deleteStaffAccountAction(userId)}
     />
   );
 }

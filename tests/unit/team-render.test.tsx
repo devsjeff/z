@@ -52,6 +52,26 @@ describe("team page", () => {
     renderUser = manager;
   });
 
+  it("shows permanent deletion only for inactive accounts allowed by the revoke hierarchy", async () => {
+    profiles.push(
+      { id: "s2", email: "s2@example.test", full_name: "Revoked Sales", role: "sales", phone: "+91 90000 00004", is_active: false, city: "Pune", district: "Pune", blocked_by_founder: false, created_at: "2026-01-01", last_invited_at: null, deactivated_at: "2026-10-01" },
+      { id: "d3", email: "d3@example.test", full_name: "Revoked Developer", role: "developer", phone: "+91 90000 00005", is_active: false, city: "Pune", district: "Pune", blocked_by_founder: false, created_at: "2026-01-01", last_invited_at: null, deactivated_at: "2026-10-01" },
+    );
+
+    renderUser = manager;
+    const managerHtml = await render();
+    expect(managerHtml.match(/Delete permanently/g)).toHaveLength(1);
+    expect(managerHtml).toContain("Revoked Sales");
+    expect(managerHtml).not.toContain("Permanently delete Revoked Developer's account?");
+
+    renderUser = { ...manager, id: "f1", role: "founder", fullName: "Founder" };
+    const founderHtml = await render();
+    expect(founderHtml.match(/Delete permanently/g)).toHaveLength(3); // includes the founder-blocked developer
+
+    profiles.splice(-2);
+    renderUser = manager;
+  });
+
   it("shows areas, founder blocks, missing details and lifetime numbers", async () => {
     const html = await render();
     expect(html).toContain("Blocked by founder");

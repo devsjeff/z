@@ -282,6 +282,45 @@ export async function revokeInvitationAction(userId: string): Promise<ActionResu
   return ok(undefined, `Invitation to ${email} revoked.`);
 }
 
+/** Permanently remove a previously deactivated account, preserving linked history. */
+export async function deleteStaffAccountAction(userId: string): Promise<ActionResult> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success || userId === auth.user.id) return fail("Choose a different account to delete.");
+
+  const supabase = await createClient();
+  const { data: target, error: checkError } = await supabase.rpc("assert_staff_account_deletable", { p_user_id: userId });
+  if (checkError) return fail(dbErrorMessage(checkError, "assert_staff_account_deletable"));
+  const snapshot = target as { role: (typeof ROLES)[number]; email: string };
+
+  const admin = createAdminClient();
+  const { data: authData, error: authLookupError } = await admin.auth.admin.getUserById(userId);
+  if (authLookupError) {
+    console.error("[team] delete account auth lookup failed", { status: authLookupError.status });
+    return fail("Could not verify this account in Supabase Auth. Nothing was deleted; try again.");
+  }
+  if (authData.user) {
+    const { error: deleteAuthError } = await admin.auth.admin.deleteUser(userId);
+    if (deleteAuthError) {
+      console.error("[team] delete auth account failed", { status: deleteAuthError.status });
+      return fail("Supabase could not permanently delete this login. The database account was kept.");
+    }
+  }
+
+  // Supabase Auth deletion cascades the profile in the same database
+  // transaction; protected project/payment/audit references block it.
+  const { error: auditError } = await supabase.rpc("record_staff_account_deleted", {
+    p_user_id: userId,
+    p_role: snapshot.role,
+    p_email: snapshot.email,
+  });
+  if (auditError) {
+    console.error("[team] account deleted but audit record failed", { code: auditError.code });
+    return ok(undefined, "Account deleted. The audit record could not be written; please notify the founder.");
+  }
+  return ok(undefined, "Account permanently deleted.");
+}
+
 export async function grantClientAccessAction(userId: string, projectId: string): Promise<ActionResult> {
   const auth = await actionUser("accounts.manage");
   if (auth.error) return auth.error;

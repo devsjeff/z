@@ -21,6 +21,7 @@ import {
   WhyUsSection,
 } from "./sections";
 import { CtaBand, Hl, LaptopMockup, PhoneMockup } from "./ui";
+import { PublicTeamCounts } from "./public-team-counts";
 
 export const metadata: Metadata = {
   title: { absolute: "ZEP Tech Solution — Business website design" },
@@ -117,6 +118,7 @@ export default function HomePage() {
       <ProcessSection />
       <FactsStrip />
       <AboutSection />
+      <PublicTeamCounts />
       <ServicesGrid limit={6} />
       <ProjectsSection />
       <WhyUsSection />

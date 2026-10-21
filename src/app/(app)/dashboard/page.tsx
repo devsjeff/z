@@ -484,7 +484,7 @@ function ProjectListCard({
                     <PriorityBadge priority={p.priority} />
                     <ProjectStatusBadge status={p.status} />
                     <span
-                      className={"w-28 text-right text-sm " + (late ? "text-destructive font-medium" : "text-muted-foreground")}
+                      className={"w-full text-left text-sm sm:w-28 sm:text-right " + (late ? "text-destructive font-medium" : "text-muted-foreground")}
                     >
                       {late ? "Overdue · " : ""}
                       {formatDate(p.deadline)}

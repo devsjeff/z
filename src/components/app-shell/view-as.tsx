@@ -52,8 +52,8 @@ export function ViewAsSwitcher({ people, currentId }: { people: ViewAsOption[]; 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="inline-flex" disabled={pending}>
-          <ScanEye /> View as
+        <Button variant="outline" size="icon" className="size-10 px-2 sm:w-auto sm:px-3" disabled={pending} aria-label="View the portal as a team member">
+          <ScanEye /> <span className="hidden sm:inline">View as</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[min(28rem,70vh)] w-80 overflow-y-auto">

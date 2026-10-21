@@ -50,13 +50,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex-1 overflow-y-auto p-3">
           <SidebarNav items={items} />
         </div>
-        <p className="border-t px-5 py-3 text-xs text-muted-foreground">
+        <p className="shrink-0 border-t px-5 py-3 text-xs text-muted-foreground">
           Signed in as {ROLE_LABELS[user.role].toLowerCase()}
         </p>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center gap-1 border-b bg-background/80 px-2.5 backdrop-blur sm:gap-2 sm:px-4 md:px-6">
           <MobileNav items={items} agencyName={agencyName} />
           <Link href="/dashboard" className="lg:hidden" aria-label="ZEP home">
             <ZepLogo subtitle={null} />
@@ -64,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="hidden truncate text-sm text-muted-foreground lg:block">{agencyName}</span>
           <div className="ml-auto flex items-center gap-1">
             {realUser.role === "founder" && <ViewAsSwitcher people={viewOptions} currentId={user.viewedBy ? user.id : null} />}
-            <Button variant="ghost" size="icon" asChild aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`}>
+            <Button variant="ghost" size="icon" className="size-10" asChild aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`}>
               <Link href="/notifications" className="relative">
                 <Bell />
                 {unread ? (

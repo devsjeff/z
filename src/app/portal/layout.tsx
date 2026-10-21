@@ -15,13 +15,14 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
+        <div className="mx-auto flex h-16 min-w-0 max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
           <Link href="/portal" aria-label="ZEP client portal">
             <ZepLogo subtitle="Client portal" />
           </Link>
+          <PortalNav mobile />
           <PortalNav />
-          <div className="ml-auto flex items-center gap-1">
-            <Button variant="ghost" size="icon" asChild aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`}>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="icon" className="size-10" asChild aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`}>
               <Link href="/portal/notifications" className="relative">
                 <Bell />
                 {unread ? (
@@ -33,14 +34,11 @@ export default async function PortalLayout({ children }: { children: React.React
             </Button>
             <span className="hidden text-sm text-muted-foreground md:inline">{user.fullName}</span>
             <form action={signOutAction}>
-              <Button type="submit" variant="ghost" size="sm" aria-label="Sign out">
+              <Button type="submit" variant="ghost" size="icon" className="size-10 sm:w-auto sm:px-3" aria-label="Sign out">
                 <LogOut /> <span className="hidden sm:inline">Sign out</span>
               </Button>
             </form>
           </div>
-        </div>
-        <div className="mx-auto max-w-6xl px-4 pb-2 md:hidden">
-          <PortalNav mobile />
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 pb-24">{children}</main>

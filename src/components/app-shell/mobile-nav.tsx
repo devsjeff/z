@@ -12,15 +12,17 @@ export function MobileNav({ items, agencyName }: { items: NavItem[]; agencyName:
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+        <Button variant="ghost" size="icon" className="size-10 lg:hidden" aria-label="Open dashboard menu">
           <Menu />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 p-4">
-        <SheetHeader className="px-1">
-          <SheetTitle>{agencyName}</SheetTitle>
+      <SheetContent side="left" className="h-dvh max-h-dvh w-[min(20rem,calc(100vw-1rem))] max-w-none gap-0 overflow-hidden p-0">
+        <SheetHeader className="shrink-0 border-b px-5 py-4">
+          <SheetTitle className="break-words pr-10">{agencyName}</SheetTitle>
         </SheetHeader>
-        <SidebarNav items={items} onNavigate={() => setOpen(false)} />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SidebarNav items={items} onNavigate={() => setOpen(false)} />
+        </div>
       </SheetContent>
     </Sheet>
   );

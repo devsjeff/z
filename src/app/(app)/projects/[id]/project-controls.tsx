@@ -230,15 +230,18 @@ export function PlanForm({ projectId, priority, deadline }: { projectId: string;
 
 export function LinksForm({
   projectId,
+  repoUrl,
   previewUrl,
   liveUrl,
   canPublish,
 }: {
   projectId: string;
+  repoUrl: string | null;
   previewUrl: string | null;
   liveUrl: string | null;
   canPublish: boolean;
 }) {
+  const [repo, setRepo] = useState(repoUrl ?? "");
   const [preview, setPreview] = useState(previewUrl ?? "");
   const [live, setLive] = useState(liveUrl ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -247,7 +250,7 @@ export function LinksForm({
   function save(e: React.FormEvent) {
     e.preventDefault();
     start(async () => {
-      const result = await updateLinksAction(projectId, preview, live);
+      const result = await updateLinksAction(projectId, preview, live, repo);
       if (result.ok) {
         setErrors({});
         toast.success(result.message ?? "Saved");
@@ -260,6 +263,19 @@ export function LinksForm({
   }
   return (
     <form onSubmit={save} className="grid gap-3">
+      <div className="grid gap-1.5">
+        <Label htmlFor="repo-url">Company GitHub repository</Label>
+        <Input
+          id="repo-url"
+          type="url"
+          value={repo}
+          onChange={(e) => setRepo(e.target.value)}
+          placeholder="https://github.com/company/client-project"
+          aria-invalid={!!errors.repoUrl}
+        />
+        {errors.repoUrl && <p className="text-destructive text-xs">{errors.repoUrl}</p>}
+        <p className="text-muted-foreground text-xs">Keep the repository private and under the company GitHub organization.</p>
+      </div>
       <div className="grid gap-1.5">
         <Label htmlFor="preview-url">Preview URL</Label>
         <Input
@@ -291,6 +307,9 @@ export function LinksForm({
           Only a manager or founder can record the live website after full payment. Add the preview link here for review.
         </p>
       )}
+      <p className="bg-muted/30 text-muted-foreground rounded-lg border p-3 text-xs">
+        Never ask clients or developers for passwords. Use GitHub/Vercel invitations or an ownership transfer after full payment.
+      </p>
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
         Save links

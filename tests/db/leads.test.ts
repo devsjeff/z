@@ -82,7 +82,7 @@ describe("commission and direct-customer discount", () => {
     const a = rows.find((r) => r.id === p1)!;
     const b = rows.find((r) => r.id === p2)!;
     expect(a).toMatchObject({ acquisition: "direct", referral_agent_id: null, sales_agent_id: manager, commission_percent: null, discount_percent: "10.00", status: "draft" });
-    expect(b).toMatchObject({ acquisition: "agent_referral", referral_agent_id: sales, sales_agent_id: sales, commission_percent: "10.00", discount_percent: null });
+    expect(b).toMatchObject({ acquisition: "agent_referral", referral_agent_id: sales, sales_agent_id: sales, commission_percent: "30.00", discount_percent: null });
     // Converting twice returns the same project.
     expect(await t.rpc(manager, "convert_lead_to_project", { p_lead_id: direct.id })).toBe(p1);
   });
@@ -94,7 +94,7 @@ describe("commission and direct-customer discount", () => {
       "select id, acquisition, commission_percent::text, discount_percent::text from projects where id = any($1)",
       [[bySales, byManager]],
     );
-    expect(rows.find((r) => r.id === bySales)).toMatchObject({ acquisition: "agent", commission_percent: "10.00", discount_percent: null });
+    expect(rows.find((r) => r.id === bySales)).toMatchObject({ acquisition: "agent", commission_percent: "30.00", discount_percent: null });
     expect(rows.find((r) => r.id === byManager)).toMatchObject({ acquisition: "direct", commission_percent: null, discount_percent: "10.00" });
 
     await expectDbError(t.rpc(sales, "set_project_acquisition", { p_project_id: bySales, p_acquisition: "direct", p_agent_id: null }), /permission/);

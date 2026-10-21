@@ -74,6 +74,8 @@ export interface ProjectRow {
   priority: Priority;
   deadline: string | null;
   progress_percent: number;
+  /** Internal company GitHub repository; never returned by client portal RPCs. */
+  repo_url: string | null;
   preview_url: string | null;
   live_url: string | null;
   created_at: string;

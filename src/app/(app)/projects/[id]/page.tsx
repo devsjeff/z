@@ -92,6 +92,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       status: project.status,
       statusBeforeHold: project.status_before_hold,
       previewUrl: project.preview_url,
+      repoUrl: project.repo_url,
       liveUrl: project.live_url,
       paymentBlock,
       paymentPlanVersion: project.payment_plan_version,
@@ -647,7 +648,13 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <LinksForm projectId={id} previewUrl={project.preview_url} liveUrl={project.live_url} canPublish={isStaff} />
+                <LinksForm
+                  projectId={id}
+                  repoUrl={project.repo_url}
+                  previewUrl={project.preview_url}
+                  liveUrl={project.live_url}
+                  canPublish={isStaff}
+                />
               </CardContent>
             </Card>
           )}

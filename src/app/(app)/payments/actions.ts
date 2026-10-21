@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { parseMajorToSubunits } from "@/lib/domain/money";
@@ -25,7 +26,7 @@ export async function requestPaymentAction(projectId: string, input: unknown): P
   const amount = parseMajorToSubunits(parsed.data.amount);
   if (amount === null) return fail("Enter a valid amount, e.g. 12500 or 12500.50.");
   const supabase = await createClient();
-  const { error } = await supabase.rpc("request_payment", {
+  const { data: paymentId, error } = await supabase.rpc("request_payment", {
     p_project_id: projectId,
     p_kind: parsed.data.kind,
     p_amount: amount,
@@ -34,6 +35,23 @@ export async function requestPaymentAction(projectId: string, input: unknown): P
     p_notify_customer: parsed.data.notifyCustomer,
   });
   if (error) return fail(dbErrorMessage(error, "request_payment"));
+  if (parsed.data.kind === "final" && paymentId) {
+    const { data: payment } = await supabase.from("payments").select("id, kind, status").eq("id", paymentId).maybeSingle();
+    if (payment?.kind === "final" && payment.status === "approved") {
+      const link = await createLinkForPayment(payment.id, auth.user.id);
+      if (!link.ok) {
+        revalidatePath(`/projects/${projectId}`);
+        revalidatePath(`/payments/${payment.id}`);
+        return fail(`The final payment is approved, but its link could not be created: ${link.error} Retry it from the payment details.`);
+      }
+      revalidatePath(`/projects/${projectId}`);
+      revalidatePath(`/payments/${payment.id}`);
+      revalidatePath("/payments");
+      return ok(undefined, "Final payment link created");
+    }
+  }
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/payments");
   return ok(undefined, "Payment request sent to the founder for approval");
 }
 
@@ -53,15 +71,28 @@ export async function reviewPaymentAction(paymentId: string, approve: boolean, n
 }
 
 export async function retryPaymentLinkAction(paymentId: string): Promise<ActionResult> {
-  const auth = await actionUser("payment.approve");
+  const auth = await actionUser("payment.request");
   if (auth.error) return auth.error;
   if (!uuid.safeParse(paymentId).success) return fail("Invalid payment.");
   // Confirm visibility through RLS before using the service role.
   const supabase = await createClient();
-  const { data } = await supabase.from("payments").select("id").eq("id", paymentId).maybeSingle();
+  const { data } = await supabase
+    .from("payments")
+    .select("id, status, kind, approved_by, project:projects(payment_plan_version)")
+    .eq("id", paymentId)
+    .maybeSingle();
   if (!data) return fail("Payment not found.");
+  if (data.status !== "approved") return fail("Only an approved payment request can receive a link.");
+  const project = data.project as unknown as { payment_plan_version: number } | null;
+  const autoApprovedFinal = data.kind === "final" && data.approved_by === null && project?.payment_plan_version === 1;
+  if (auth.user.role !== "founder" && !autoApprovedFinal) {
+    return fail("Only the founder can create a link for this approved payment.");
+  }
   const link = await createLinkForPayment(paymentId, auth.user.id);
-  return link.ok ? ok(undefined, "Payment link created") : fail(link.error);
+  if (!link.ok) return fail(link.error);
+  revalidatePath(`/payments/${paymentId}`);
+  revalidatePath("/payments");
+  return ok(undefined, "Payment link created");
 }
 
 export async function cancelPaymentAction(paymentId: string, reason: string): Promise<ActionResult> {

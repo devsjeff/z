@@ -13,6 +13,9 @@ beforeAll(async () => {
   dev = await t.createStaff("developer");
   projectId = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...intakePayload() });
   await t.rpc(sales, "submit_project", { p_project_id: projectId });
+  // These tests cover the grandfathered one-request review flow; staged final
+  // payment approval is exercised in payment-integrity.test.ts.
+  await t.admin("update projects set payment_plan_version = 0, quote_amount = 10000000000 where id = $1", [projectId]);
   await t.rpc(manager, "assign_project", { p_project_id: projectId, p_developer_id: dev });
 });
 

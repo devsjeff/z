@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, devA: string, devB: string, devC: string, inactiveDev: string;
@@ -22,6 +22,7 @@ const ids = (...xs: string[]) => `{${xs.join(",")}}`;
 async function submitted() {
   const id = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...intakePayload() });
   await t.rpc(sales, "submit_project", { p_project_id: id });
+  await payProject(t, id, manager, founder);
   return id;
 }
 

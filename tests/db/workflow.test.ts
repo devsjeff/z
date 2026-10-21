@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
 
 let t: TestDb;
-let founder: string, manager: string, sales: string, otherSales: string, dev: string, otherDev: string;
+let founder: string, manager: string, sales: string, otherSales: string, dev: string, otherDev: string, client: string;
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -12,6 +12,7 @@ beforeAll(async () => {
   otherSales = await t.createStaff("sales");
   dev = await t.createStaff("developer", "Dev One");
   otherDev = await t.createStaff("developer");
+  client = await t.createStaff("client" as never, "Client One");
   // These tests reuse one developer across many unfinished projects.
   await t.rpc(founder, "update_app_setting", { p_key: "developer_capacity", p_value: 20 });
 });
@@ -19,6 +20,7 @@ beforeAll(async () => {
 async function newSubmittedProject(owner = sales) {
   const id = await t.rpc<string>(owner, "save_project_draft", { p_project_id: null, ...intakePayload() });
   await t.rpc(owner, "submit_project", { p_project_id: id });
+  await payProject(t, id, manager, founder);
   return id;
 }
 
@@ -34,6 +36,7 @@ describe("end-to-end project workflow (database level)", () => {
     expect(pages.map((p) => p.slug)).toEqual(["home", "about", "contact"]);
 
     await t.rpc(sales, "submit_project", { p_project_id: id });
+    await payProject(t, id, manager, founder);
     const [submitted] = await t.query<{ status: string; original_submission: { pages: string[] } }>(
       sales,
       "select status, original_submission from projects where id = $1",
@@ -50,13 +53,20 @@ describe("end-to-end project workflow (database level)", () => {
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "manager_review" });
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "awaiting_assignment" });
     await t.rpc(manager, "assign_project", { p_project_id: id, p_developer_id: dev });
+    await t.rpc(manager, "grant_client_project_access", { p_user_id: client, p_project_id: id });
+
+    // Assigned developers can work on the project but cannot destroy records.
+    for (const table of ["projects", "project_assets", "payments"] as const) {
+      await expectDbError(t.query(dev, `delete from public.${table} where ${table === "projects" ? "id" : "project_id"} = $1`, [id]), /permission denied/);
+    }
+    await expectDbError(t.rpc(dev, "remove_project_asset", { p_asset_id: crypto.randomUUID() }), /role|permission|not allowed/i);
 
     // 3. Developer works, shares links and sends for review.
     await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "in_progress" });
     await t.rpc(dev, "set_project_progress", { p_project_id: id, p_percent: 60, p_note: "Home and About done" });
     await expectDbError(
       t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" }),
-      /preview or live URL/,
+      /company GitHub repo link/,
     );
     await expectDbError(
       t.rpc(dev, "set_project_links", { p_project_id: id, p_preview_url: "javascript:alert(1)", p_live_url: null }),
@@ -67,6 +77,21 @@ describe("end-to-end project workflow (database level)", () => {
       p_preview_url: "https://preview.example.com",
       p_live_url: null,
     });
+    await expectDbError(t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" }), /company GitHub repo link/);
+    await t.rpc(dev, "set_project_links", {
+      p_project_id: id,
+      p_preview_url: "https://preview.example.com",
+      p_live_url: null,
+      p_repo_url: "https://github.com/zep/iron-temple",
+    });
+    await expectDbError(t.rpc(dev, "set_project_links", {
+      p_project_id: id,
+      p_preview_url: "https://preview.example.com",
+      p_live_url: null,
+      p_repo_url: "https://github.com.evil.example/zep/iron-temple",
+    }), /private company GitHub repository/);
+    const portal = await t.rpc<Record<string, unknown>[]>(client, "get_client_projects");
+    expect(portal[0]).not.toHaveProperty("repo_url");
     await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" });
 
     // 4. Manager asks for revisions (note required), developer fixes, manager approves.
@@ -79,13 +104,22 @@ describe("end-to-end project workflow (database level)", () => {
     await t.rpc(dev, "set_project_links", {
       p_project_id: id,
       p_preview_url: "https://preview.example.com",
-      p_live_url: "https://irontemple.example.com",
+      p_live_url: null,
+      p_repo_url: "https://github.com/zep/iron-temple",
     });
     await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" });
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "ready_for_delivery" });
     // Nothing is handed over until the client has paid through the official link.
-    await expectDbError(t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" }), /No payment has been received/);
+    const [final] = await t.admin<{ status: string; approved_by: string | null; amount: number }>(
+      "select status, approved_by, amount from payments where project_id = $1 and kind = 'final'",
+      [id],
+    );
+    expect(final).toMatchObject({ status: "approved", approved_by: null });
+    await expectDbError(t.rpc(manager, "set_project_links", { p_project_id: id, p_preview_url: "https://preview.example.com", p_live_url: "https://irontemple.example.com" }), /full balance is confirmed/);
+    await t.admin("update projects set live_url = 'https://irontemple.example.com' where id = $1", [id]);
+    await expectDbError(t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" }), /final payment is still waiting/);
     await payProject(t, id, manager, founder);
+    await t.rpc(manager, "set_project_links", { p_project_id: id, p_preview_url: "https://preview.example.com", p_live_url: "https://irontemple.example.com" });
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" });
 
     // 5. Sales agent sees the project, developer and live URL.

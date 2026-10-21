@@ -27,7 +27,7 @@ import {
 export const metadata: Metadata = { title: "Payment" };
 
 type PaymentDetail = PaymentRow & {
-  project: { id: string; reference: string; title: string; client: { business_name: string } | null } | null;
+  project: { id: string; reference: string; title: string; payment_plan_version: 0 | 1; client: { business_name: string } | null } | null;
   requester: PersonRef | null;
   approver: PersonRef | null;
 };
@@ -40,7 +40,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
   const { data } = await supabase
     .from("payments")
     .select(
-      "*, project:projects(id, reference, title, client:clients(business_name)), requester:profiles!payments_requested_by_fkey(id, full_name), approver:profiles!payments_approved_by_fkey(id, full_name)",
+      "*, project:projects(id, reference, title, payment_plan_version, client:clients(business_name)), requester:profiles!payments_requested_by_fkey(id, full_name), approver:profiles!payments_approved_by_fkey(id, full_name)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -56,6 +56,9 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
   const refundRows = (refunds.data ?? []) as RefundRow[];
   const issueRows = (issues.data ?? []) as Pick<IssueRow, "id" | "reference" | "title" | "status" | "priority" | "created_at">[];
   const isFounder = can(user.role, "payment.approve");
+  const autoApprovedFinal =
+    payment.kind === "final" && payment.project?.payment_plan_version === 1 && payment.approved_by === null && payment.approved_at !== null;
+  const canCreateLink = isFounder || (user.role === "manager" && autoApprovedFinal);
   const hasOpenRefund = refundRows.some((r) => ["requested", "approved", "processing"].includes(r.status) && !r.external);
   const refundable = refundableAmount(payment);
 
@@ -97,7 +100,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
                 </DetailRow>
                 <DetailRow label="Approval">
                   {payment.approved_at
-                    ? `Approved by ${payment.approver?.full_name ?? "founder"} · ${formatDateTime(payment.approved_at)}`
+                    ? `${autoApprovedFinal ? "Auto-approved final balance" : `Approved by ${payment.approver?.full_name ?? "founder"}`} · ${formatDateTime(payment.approved_at)}`
                     : payment.rejected_at
                       ? `Rejected · ${formatDateTime(payment.rejected_at)} — ${payment.rejection_reason ?? ""}`
                       : "Pending"}
@@ -193,7 +196,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
                 ) : (
                   <p className="text-sm text-muted-foreground">Waiting for the founder to approve.</p>
                 ))}
-              {payment.status === "approved" && !payment.razorpay_payment_link_id && isFounder && <RetryLinkButton paymentId={payment.id} />}
+              {payment.status === "approved" && !payment.razorpay_payment_link_id && canCreateLink && <RetryLinkButton paymentId={payment.id} />}
               {(payment.status === "awaiting_approval" || payment.status === "approved") && <CancelPaymentButton paymentId={payment.id} />}
               {payment.payment_link_url && ["created", "failed", "authorized", "partially_paid"].includes(payment.status) && (
                 <div className="grid gap-1">

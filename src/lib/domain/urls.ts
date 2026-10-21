@@ -19,6 +19,20 @@ export function isSafeHttpsUrl(value: string): boolean {
   return true;
 }
 
+/** Only accept a plain GitHub repository URL, never credentials or query tokens. */
+export function isSafeGithubRepoUrl(value: string): boolean {
+  if (value.length > 2048) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.hostname !== "github.com" || url.port || url.username || url.password) return false;
+  if (url.search || url.hash) return false;
+  return /^\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]+(?:\.git)?\/?$/.test(url.pathname);
+}
+
 /** Same rule as the database CHECK (`^https://[^\s/?#]+\.[^\s/?#]+`). */
 export const HTTPS_URL_PATTERN = /^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/;
 

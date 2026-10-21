@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, otherManager: string, sales: string, dev: string, otherDev: string, client: string, otherClient: string;
@@ -18,6 +18,7 @@ beforeAll(async () => {
 
   projectId = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...intakePayload({ project: { budget_estimate: 9999900 } }) });
   await t.rpc(sales, "submit_project", { p_project_id: projectId });
+  await payProject(t, projectId, manager, founder);
   await t.rpc(manager, "assign_project", { p_project_id: projectId, p_developer_id: dev });
   otherProjectId = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...intakePayload() });
   await t.rpc(sales, "submit_project", { p_project_id: otherProjectId });

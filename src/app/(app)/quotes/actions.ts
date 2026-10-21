@@ -1,7 +1,9 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createLinkForPayment } from "@/lib/payments/service";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { getAppOrigin } from "@/lib/app-url";
 import { parseMajorToSubunits } from "@/lib/domain/money";
@@ -145,12 +147,26 @@ export async function requestQuotePaymentAction(quoteId: string, input: unknown)
     if (amount === null) return fail("Enter a valid amount, or leave it empty for the full remaining amount.");
   }
   const supabase = await createClient();
-  const { error } = await supabase.rpc("request_quote_payment", {
+  const { data: paymentId, error } = await supabase.rpc("request_quote_payment", {
     p_quote_id: quoteId,
     p_kind: parsed.data.kind,
     p_amount: amount,
     p_description: parsed.data.description || null,
   });
   if (error) return fail(dbErrorMessage(error, "request_quote_payment"));
+  if (parsed.data.kind === "final" && paymentId) {
+    const { data: payment } = await supabase.from("payments").select("id, kind, status").eq("id", paymentId).maybeSingle();
+    if (payment?.kind === "final" && payment.status === "approved") {
+      const link = await createLinkForPayment(payment.id, auth.user.id);
+      if (!link.ok) {
+        revalidatePath(`/payments/${payment.id}`);
+        return fail(`The final payment is approved, but its link could not be created: ${link.error} Retry it from the payment details.`);
+      }
+      revalidatePath(`/payments/${payment.id}`);
+      revalidatePath("/payments");
+      return ok(undefined, "Final payment link created");
+    }
+  }
+  revalidatePath("/payments");
   return ok(undefined, "Payment request sent to the founder for approval");
 }

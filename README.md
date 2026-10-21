@@ -227,7 +227,7 @@ The app starts in **simulated mode**. Payment links are fake, pages carry a "SIM
 
 To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test mode first, then live mode. Key rules the code enforces:
 
-- The founder approves every payment request before a link is created. The only standing approval is a package the founder explicitly marks **"Pre-approve online payments"** (see 5.1); it is recorded on each payment and in the audit log.
+- Booking requests retain their current founder-approval or package pre-approval rules. After a manager approves a staged project's preview, the database automatically approves the exact remaining-balance request and the manager action creates its payment link; the founder is informed when that link is ready. Refunds and exceptions still require founder approval.
 - A payment is marked **Paid** only from a **signature-verified webhook**, or from a server-to-server check against Razorpay's API, and only if the amount and currency match. Browser redirects and screenshots are never trusted.
 - Duplicate and out-of-order webhook events are handled safely. Each event id is processed once.
 - Refunds need founder approval and count only after Razorpay confirms them. Only one open refund request is allowed per payment.
@@ -236,7 +236,7 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 ### 5.1 Packages, quotes and online checkout
 
 - **Settings → Packages** (founder only): base price, included pages and features, add-ons, extra-page price, GST (added on top / included / none, rate in %), delivery estimate, terms, active flag, and mode **Instant checkout** or **Quote on request**. Prices are stored in paise; any price change bumps the package's price version and records which founder approved it.
-- **Quotes** (founder/manager prepare and approve; sales can read quotes for their own enquiries/projects): every quote is priced by the database (`private.price_package`) from the package record. Discounts or extra charges need a reason. Each change is a new, immutable **version** recording who set the price and why. An approved quote gets a private customer link (`/proposal/<token>`, 64 random hex characters, expires after 1–60 days, only its SHA-256 hash is stored). The customer accepts (typing their name) or declines there; internal notes and reasons are never shown. **Accepted quotes are locked** by a trigger. "Request payment" then creates a normal payment request for founder approval.
+- **Quotes** (founder/manager prepare and approve; sales can read quotes for their own enquiries/projects): every quote is priced by the database (`private.price_package`) from the package record. Discounts or extra charges need a reason. Each change is a new, immutable **version** recording who set the price and why. An approved quote gets a private customer link (`/proposal/<token>`, 64 random hex characters, expires after 1–60 days, only its SHA-256 hash is stored). The customer accepts (typing their name) or declines there; internal notes and reasons are never shown. **Accepted quotes are locked** by a trigger. Booking requests follow the existing approval rules; after preview approval, the final balance is automatically approved for the exact remaining amount and the manager creates the payment link.
 - **Public checkout** (`/pricing` → `/checkout/<package>` → `/proposal/<token>`): the customer chooses an instant package, extra pages, add-ons and a design, fills in the quote-form details and reviews the price calculated by the server. On confirm the server re-prices the order (a changed price is refused, never silently charged) and creates an enquiry, a submitted project, an accepted quote and a **payment request**. If the package is pre-approved, the payment link is created at once and the customer sees "Pay securely"; otherwise the founder approves it in the payment ledger first. Nothing is marked paid until a verified Razorpay event (or the labelled simulation outside production).
 
 ---
@@ -312,6 +312,7 @@ E2E_PASSWORD=<same as DEMO_USER_PASSWORD>
 - **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: Vercel deployment, production checklist, backups, rollback
 - **[docs/TEMPLATE_SOURCES.md](docs/TEMPLATE_SOURCES.md)**: where the template designs come from, licences, adding new designs
 - **[docs/OPERATIONS.md](docs/OPERATIONS.md)**: cleanup and retention, scheduling, health checks, troubleshooting
+- **[docs/DELIVERY_WORKFLOW.md](docs/DELIVERY_WORKFLOW.md)**: company GitHub repository access, preview review, payments and handover
 
 ## 9. Assumptions made
 

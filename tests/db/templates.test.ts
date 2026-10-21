@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildTemplateSnapshot, getTemplate } from "@/lib/site-templates/catalog";
-import { createTestDb, expectDbError, intakePayload, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string, otherDev: string;
@@ -159,6 +159,7 @@ describe("manager corrections and developer visibility", () => {
   it("shows the selection to the assigned developer only", async () => {
     const id = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...withTemplate(gymDark) });
     await t.rpc(sales, "submit_project", { p_project_id: id });
+    await payProject(t, id, manager, founder);
     await t.rpc(manager, "assign_project", { p_project_id: id, p_developer_id: dev });
     const [row] = await designOf(dev, id);
     expect(row.template_snapshot?.name).toBe(gymDark.name);

@@ -138,7 +138,8 @@ export function intakePayload(overrides: { client?: object; project?: object; pa
       priority: "normal",
       package_name: "Standard",
       budget_estimate: 2500000,
-      quote_amount: 10000000000,
+      // INR 16,000; the staged booking amount is INR 5,000.
+      quote_amount: 1600000,
       reference_urls: ["https://example.com/inspiration"],
       requirements: "Bright, energetic design.",
       page_mode: "default",
@@ -172,25 +173,46 @@ export async function expectDbError(promise: Promise<unknown>, pattern: RegExp) 
  * Pay for a project the only legitimate way: request → founder approval →
  * payment link → verified provider event (apply_payment_event).
  */
-export async function payProject(t: TestDb, projectId: string, manager: string, founder: string, amount = 500000) {
-  const id = await t.rpc<string>(manager, "request_payment", {
+export async function payProject(t: TestDb, projectId: string, manager: string, founder: string) {
+  const [project] = await t.admin<{ status: string; payment_plan_version: number; quote_amount: number }>(
+    "select status, payment_plan_version, quote_amount from projects where id = $1",
+    [projectId],
+  );
+  const [{ total }] = await t.admin<{ total: number }>("select private.project_agreed_total($1) as total", [projectId]);
+  const [{ paid }] = await t.admin<{ paid: number }>("select private.project_paid_total($1) as paid", [projectId]);
+  const final = project.payment_plan_version === 1 && project.status === "ready_for_delivery";
+  const kind = final ? "final" : "advance";
+  const amount = final ? total - paid : Number((await t.admin<{ amount: number }>("select private.booking_amount($1) as amount", [total]))[0].amount);
+  const [existing] = final
+    ? await t.admin<{ id: string; status: string; amount: number; razorpay_payment_link_id: string | null }>(
+        "select id, status, amount, razorpay_payment_link_id from payments where project_id = $1 and kind = 'final' order by created_at desc limit 1",
+        [projectId],
+      )
+    : [];
+  const id = existing?.id ?? await t.rpc<string>(manager, "request_payment", {
     p_project_id: projectId,
-    p_kind: "advance",
+    p_kind: kind,
     p_amount: amount,
     p_currency: "INR",
     p_description: "Project payment",
     p_notify_customer: false,
   });
-  await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
-  const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
-  await t.rpc("service", "attach_payment_link", {
-    p_payment_id: id,
-    p_mode: "test",
-    p_link_id: linkId,
-    p_link_url: "https://rzp.io/i/test",
-    p_expires_at: null,
-    p_actor: founder,
-  });
+  if (existing?.status === "awaiting_approval") {
+    await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
+  } else if (!final) {
+    await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
+  }
+  const linkId = existing?.razorpay_payment_link_id ?? `plink_${crypto.randomUUID().slice(0, 12)}`;
+  if (!existing?.razorpay_payment_link_id) {
+    await t.rpc("service", "attach_payment_link", {
+      p_payment_id: id,
+      p_mode: "test",
+      p_link_id: linkId,
+      p_link_url: "https://rzp.io/i/test",
+      p_expires_at: null,
+      p_actor: founder,
+    });
+  }
   await t.rpc("service", "apply_payment_event", {
     p_event_id: `evt_${crypto.randomUUID()}`,
     p_event_type: "payment_link.paid",
@@ -198,7 +220,7 @@ export async function payProject(t: TestDb, projectId: string, manager: string, 
     p_order_id: null,
     p_provider_payment_id: `pay_${crypto.randomUUID().slice(0, 12)}`,
     p_reference: null,
-    p_amount: amount,
+    p_amount: existing?.amount ?? amount,
     p_currency: "INR",
     p_refund_id: null,
     p_refund_amount: null,

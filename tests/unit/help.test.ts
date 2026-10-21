@@ -43,6 +43,8 @@ describe("question matching", () => {
     ["sales", "where is the live link for my client", "live-link"],
     ["sales", "client changed requirements", "change-requirements"],
     ["developer", "how do I share the preview url", "dev-share-link"],
+    ["manager", "How is a demo shown to the client?", "dev-demo"],
+    ["developer", "Can I ask the client for their Vercel or email password?", "never-share-password"],
     ["developer", "I'm blocked and stuck", "dev-progress"],
     ["manager", "assign a developer", "mgr-assign"],
     ["founder", "how to give a refund", "refund-how"],

@@ -215,10 +215,28 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "dev-share-link",
     question: "How do I share the preview or live URL?",
     answer:
-      "Open the project and use “Website links”. Paste full https:// addresses. The sales agent and manager are notified automatically. You need at least a preview or live link before you can send work for internal review.",
-    keywords: ["share", "url", "link", "preview", "live", "deploy", "staging", "https"],
+      "Open the project and use “Website links”. Save the private company GitHub repository link and the preview link before sending staged work for review. A manager reviews the preview, then the client pays the final balance before a manager adds the live website link. The sales agent and manager are notified automatically.",
+    keywords: ["share", "url", "link", "preview", "live", "deploy", "staging", "https", "github", "repository", "repo"],
     roles: ["developer", "manager", "founder"],
-    related: ["dev-review"],
+    related: ["dev-review", "dev-demo", "never-share-password"],
+  },
+  {
+    id: "dev-demo",
+    question: "How is a demo shown to the client?",
+    answer:
+      "The developer builds the website in the assigned private company GitHub repository and adds a preview URL to the project. A manager checks the preview and approves it before it appears in the client portal. The final balance is collected before a manager records the live website link and hands it over. The preview is a demo, not the published website.",
+    keywords: ["demo", "client demo", "show preview", "preview website", "vercel", "how do i show"],
+    roles: ["developer", "manager", "founder"],
+    related: ["dev-share-link"],
+  },
+  {
+    id: "never-share-password",
+    question: "Can I ask the client for their Vercel or email password?",
+    answer:
+      "No. Never ask anyone for an email, GitHub or Vercel password. Use company invitations and role-based access. If a client wants ownership of the finished website, arrange an authorised repo or project transfer after the final payment is confirmed.",
+    keywords: ["password", "vercel password", "email password", "client login", "credentials", "login details"],
+    roles: ["sales", "developer", "manager", "founder"],
+    related: ["dev-demo", "forgot-password"],
   },
   {
     id: "dev-progress",

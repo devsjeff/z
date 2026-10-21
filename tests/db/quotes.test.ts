@@ -389,23 +389,21 @@ describe("quotes", () => {
     await t.rpc("anon", "respond_to_quote", { p_token: token, p_version: 1, p_accept: true, p_name: "Asha Rao" });
 
     const [{ total }] = await t.admin<{ total: string }>("select total from quote_versions where quote_id = $1", [quoteId]);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.booking_amount($1::bigint) as booking", [total]);
     await expectDbError(t.rpc(sales, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance" }), /permission/i);
     await expectDbError(
       t.rpc(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance", p_amount: Number(total) + 1 }),
-      /at most the remaining/,
+      /booking payment is INR/,
     );
-    const advance = await t.rpc<string>(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance", p_amount: 100_000 });
-    const balance = await t.rpc<string>(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "final" });
-    await expectDbError(t.rpc(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "other" }), /already been requested/);
+    const advance = await t.rpc<string>(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance", p_amount: booking });
+    await expectDbError(t.rpc(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "final" }), /after the manager approves the preview/);
+    await expectDbError(t.rpc(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "other" }), /Choose the booking payment or final payment stage/);
 
     const rows = await t.admin<{ id: string; status: string; amount: string; amount_paid: string; quote_id: string }>(
       "select id, status, amount, amount_paid, quote_id from payments where quote_id = $1 order by amount",
       [quoteId],
     );
-    expect(rows.map((r) => [r.id, r.status, Number(r.amount), Number(r.amount_paid)])).toEqual([
-      [advance, "awaiting_approval", 100_000, 0],
-      [balance, "awaiting_approval", Number(total) - 100_000, 0],
-    ]);
+    expect(rows.map((r) => [r.id, r.status, Number(r.amount), Number(r.amount_paid)])).toEqual([[advance, "awaiting_approval", booking, 0]]);
     const view = await t.rpc<{ payment: { paid: boolean; pay_url: string | null } }>("anon", "get_public_quote", { p_token: token });
     expect(view.payment).toMatchObject({ paid: false, pay_url: null });
   });
@@ -466,7 +464,8 @@ describe("instant purchase", () => {
       [order.payment_id],
     );
     expect(payment).toMatchObject({ status: "approved", approved_by: founder, requested_by: founder, paid_at: null });
-    expect(Number(payment.amount)).toBe(preview.price.total);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.booking_amount($1::bigint) as booking", [preview.price.total]);
+    expect(Number(payment.amount)).toBe(booking);
     expect(Number(payment.amount_paid)).toBe(0);
 
     const [project] = await t.admin<{ status: string; template_id: string; acquisition: string; discount_percent: string | null }>(
@@ -508,10 +507,10 @@ describe("instant purchase", () => {
       p_provider_payment_id: `pay_${crypto.randomUUID().slice(0, 12)}`, p_reference: null, p_amount: amount, p_currency: "INR",
       p_refund_id: null, p_refund_amount: null, p_occurred_at: new Date().toISOString(), p_summary: {},
     });
-    await t.rpc("service", "apply_payment_event", event(preview.price.total - 1));
+    await t.rpc("service", "apply_payment_event", event(booking - 1));
     view = await t.rpc("anon", "get_public_quote", { p_token: order.token });
     expect(view.payment.paid).toBe(false);
-    await t.rpc("service", "apply_payment_event", event(preview.price.total));
+    await t.rpc("service", "apply_payment_event", event(booking));
     view = await t.rpc("anon", "get_public_quote", { p_token: order.token });
     expect(view.payment).toMatchObject({ status: "paid", paid: true, pay_url: null });
   });
@@ -525,7 +524,7 @@ describe("instant purchase", () => {
     // The link cannot be created before approval.
     await expectDbError(
       t.rpc("service", "attach_payment_link", { p_payment_id: order.payment_id, p_mode: "test", p_link_id: "plink_x", p_link_url: "https://rzp.io/i/x", p_expires_at: null, p_actor: null }),
-      /after founder approval/,
+      /after approval/,
     );
     await expectDbError(t.rpc(manager, "review_payment_request", { p_payment_id: order.payment_id, p_approve: true }), /permission/i);
     await t.rpc(founder, "review_payment_request", { p_payment_id: order.payment_id, p_approve: true });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { availableTransitions, isTransitionAllowed, projectNextStep, statusProgressIndex } from "@/lib/domain/project-status";
 import { can, canRevokeAccess, CAPABILITIES, ROLES } from "@/lib/domain/roles";
 import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
-import { isSafeHttpsUrl, safeRedirectPath } from "@/lib/domain/urls";
+import { isSafeGithubRepoUrl, isSafeHttpsUrl, safeRedirectPath } from "@/lib/domain/urls";
 import { navFor } from "@/components/app-shell/nav-items";
 
 describe("project transitions", () => {
@@ -26,6 +26,16 @@ describe("project transitions", () => {
   it("blocks review without a link and delivery without a live URL", () => {
     const review = availableTransitions({ status: "in_progress", statusBeforeHold: null, previewUrl: null, liveUrl: null }, "developer_assignee");
     expect(review.find((t) => t.to === "internal_review")?.blockedReason).toMatch(/preview or live/);
+    const stagedReview = availableTransitions(
+      { status: "in_progress", statusBeforeHold: null, previewUrl: "https://preview.example.com", liveUrl: null, paymentPlanVersion: 1 },
+      "developer_assignee",
+    );
+    expect(stagedReview.find((t) => t.to === "internal_review")?.blockedReason).toMatch(/GitHub repo/);
+    const stagedReady = availableTransitions(
+      { status: "in_progress", statusBeforeHold: null, previewUrl: null, liveUrl: null, repoUrl: "https://github.com/zep/site", paymentPlanVersion: 1 },
+      "developer_assignee",
+    );
+    expect(stagedReady.find((t) => t.to === "internal_review")?.blockedReason).toMatch(/preview link/);
     const deliver = availableTransitions({ status: "ready_for_delivery", statusBeforeHold: null, previewUrl: "https://a.example.com", liveUrl: null }, "manager");
     expect(deliver.find((t) => t.to === "delivered")?.blockedReason).toMatch(/live URL/);
   });
@@ -125,6 +135,25 @@ describe("URL safety", () => {
     expect(isSafeHttpsUrl("https://client-site.com/page?a=1")).toBe(true);
     for (const bad of ["http://site.com", "javascript:alert(1)", "https://localhost", "https://user:pass@site.com", "data:text/html,x", "https://10.0.0.1", "ftp://x.com"]) {
       expect(isSafeHttpsUrl(bad), bad).toBe(false);
+    }
+  });
+
+  it("accepts only plain GitHub repository URLs", () => {
+    expect(isSafeGithubRepoUrl("https://github.com/zep/company-site")).toBe(true);
+    expect(isSafeGithubRepoUrl("https://github.com/zep/company.site.git")).toBe(true);
+    for (const bad of [
+      "http://github.com/zep/site",
+      "https://github.com.evil.example/zep/site",
+      "https://user:token@github.com/zep/site",
+      "https://github.com/zep/site?token=secret",
+      "https://github.com/zep",
+      "https://gitlab.com/zep/site",
+      "https://github.com/zep/site/tree/main",
+      "https://github.com/zep/site#readme",
+      "https://github.com/zep/site?tab=readme",
+      "https://github.com:444/zep/site",
+    ]) {
+      expect(isSafeGithubRepoUrl(bad), bad).toBe(false);
     }
   });
 

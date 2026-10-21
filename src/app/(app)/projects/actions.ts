@@ -1,12 +1,14 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { fieldErrors, intakeDraftSchema, PRIORITIES, toRpcPayload } from "@/lib/validation/intake";
 import { PROJECT_STATUSES } from "@/lib/domain/project-status";
-import { isSafeHttpsUrl } from "@/lib/domain/urls";
+import { isSafeGithubRepoUrl, isSafeHttpsUrl } from "@/lib/domain/urls";
+import { createLinkForPayment } from "@/lib/payments/service";
 import {
   ALLOWED_UPLOAD_TYPES,
   ASSET_BUCKET,
@@ -194,6 +196,24 @@ export async function transitionAction(projectId: string, to: string, note: stri
     p_note: note.slice(0, 2000) || null,
   });
   if (error) return fail(dbErrorMessage(error, "transition_project"));
+  if (status.data === "ready_for_delivery") {
+    const { data: payment } = await supabase
+      .from("payments")
+      .select("id, status")
+      .eq("project_id", projectId)
+      .eq("kind", "final")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (payment?.status === "approved") {
+      const link = await createLinkForPayment(payment.id, auth.user.id);
+      if (!link.ok) {
+        revalidatePath(`/projects/${projectId}`);
+        revalidatePath(`/payments/${payment.id}`);
+        return fail(`Preview approved, but the final payment link could not be created: ${link.error} Retry it from the payment details.`);
+      }
+    }
+  }
   return ok(undefined, "Status updated");
 }
 
@@ -259,21 +279,31 @@ export async function updatePlanAction(projectId: string, input: unknown): Promi
   return ok(undefined, "Plan updated");
 }
 
-export async function updateLinksAction(projectId: string, previewUrl: string, liveUrl: string): Promise<ActionResult> {
+export async function updateLinksAction(projectId: string, previewUrl: string, liveUrl: string, repoUrl: string): Promise<ActionResult> {
   const auth = await actionUser();
   if (auth.error) return auth.error;
   if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
-  const preview = previewUrl.trim();
-  const live = liveUrl.trim();
-  const errors: Record<string, string> = {};
-  if (preview && !isSafeHttpsUrl(preview)) errors.previewUrl = "Enter a full https:// link.";
-  if (live && !isSafeHttpsUrl(live)) errors.liveUrl = "Enter a full https:// link.";
-  if (Object.keys(errors).length) return fail("Please fix the links.", errors);
+  const parsed = z.object({
+    repoUrl: z.string().trim().max(2048).refine((value) => value === "" || isSafeGithubRepoUrl(value), {
+      error: "Enter a GitHub repository URL such as https://github.com/company/site.",
+    }),
+    previewUrl: z.string().trim().max(2048).refine((value) => value === "" || isSafeHttpsUrl(value), {
+      error: "Enter a full https:// link.",
+    }),
+    liveUrl: z.string().trim().max(2048).refine((value) => value === "" || isSafeHttpsUrl(value), {
+      error: "Enter a full https:// link.",
+    }),
+  }).safeParse({ repoUrl, previewUrl, liveUrl });
+  if (!parsed.success) return fail("Please fix the links.", fieldErrors(parsed.error));
+  const repo = parsed.data.repoUrl;
+  const preview = parsed.data.previewUrl;
+  const live = parsed.data.liveUrl;
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_project_links", {
     p_project_id: projectId,
     p_preview_url: preview || null,
     p_live_url: live || null,
+    p_repo_url: repo || null,
   });
   if (error) return fail(dbErrorMessage(error, "set_project_links"));
   return ok(undefined, "Links saved — the team has been notified");

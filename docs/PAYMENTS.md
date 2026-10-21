@@ -15,7 +15,7 @@
 1. The customer accepts the written project total. The booking amount is about 30%, rounded to the nearest ₹1,000 (with a ₹1,000 minimum, capped at the total).
 2. A booking-payment request waits for founder approval, unless the customer checks out with a package the founder explicitly pre-approved for online payment. The server creates a Razorpay Payment Link with partial payment disabled.
 3. The project can be reviewed while payment is pending, but it cannot be assigned to a developer or moved into active work until the provider confirms the booking payment.
-4. The developer adds a preview URL and submits the work for review. The manager approves the preview; the system then creates a final-balance request for the founder to approve.
+4. The developer adds the private company GitHub repository URL and a preview URL, then submits the work for review. The manager approves the preview; the database creates the exact remaining-balance request already approved, and the manager action creates the payment link. The founder receives an informational notification when that link is ready.
 5. The client can view the approved preview and pay the remaining balance. Staff cannot add the live website URL or mark a new-plan project handed over until the full net amount is provider-confirmed.
 6. After the final payment is verified, a manager or founder records the actual live URL and marks the project delivered. Buying or attaching a domain is still handled through the configured domain provider and recorded by staff; this repository does not include an automated registrar integration.
 7. Razorpay sends a webhook. The server:
@@ -28,7 +28,7 @@
 ## Website orders and quotes
 
 - **Online checkout** records the complete agreed total, but requests only the booking amount first. It is `approved` immediately only for packages the founder marked "Pre-approve online payments" (`requested_by` / `approved_by` = the founder who approved that package price; audit `payment.preapproved`). Otherwise it waits for founder approval. The final balance is requested only after manager preview approval.
-- **Accepted quotes** use the same two stages. The database calculates the exact amount for each stage; staff cannot enter an arbitrary payment amount for new-plan projects.
+- **Accepted quotes** use the same two stages. The database calculates the exact amount for each stage; staff cannot enter an arbitrary payment amount for new-plan projects. Booking requests retain the existing approval or package pre-approval rules. Final requests are automatically approved only after manager preview approval and database validation of the booking payment and remaining balance.
 - Projects created before the staged-payment migration are grandfathered to their previous payment behavior. Do not change their payment plan casually; check the accepted quote and payment history first.
 - The existing founder override remains available only for those grandfathered projects and is audit-logged. The two-stage plan has no handover override: verify the full provider-confirmed balance first.
 - Real links need `PAYMENTS_MODE=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Payment confirmation still comes only from the webhook or reconciliation.

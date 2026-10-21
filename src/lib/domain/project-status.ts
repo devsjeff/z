@@ -123,7 +123,7 @@ export function projectNextStep(
     return role === "developer" || manager
       ? {
           title: "Build and share a preview",
-          body: "Post progress, then add a preview link before sending it for internal review. A preview is not a live website.",
+          body: "Push your work to the company GitHub repo, add its link and a preview link, then send it for review. A preview is not a live website.",
         }
       : {
           title: "Website is being built",
@@ -144,7 +144,7 @@ export function projectNextStep(
     return manager
       ? {
           title: "Collect the final payment",
-          body: "The final payment request is waiting for founder approval. After the provider confirms it, add the live URL and mark the project delivered.",
+          body: "The final payment link is created after preview approval. Once the provider confirms payment, add the live URL and mark the project delivered.",
         }
       : {
           title: "Preview approved",
@@ -204,7 +204,7 @@ export interface TransitionRule {
   /** A short explanation is mandatory (stored in the status history). */
   requiresNote?: boolean;
   /** Extra data that must exist before the transition. */
-  requires?: "preview_or_live_url" | "live_url";
+  requires?: "preview_or_live_url" | "preview_and_repo_for_staged_project" | "live_url";
   /** Performed by a dedicated action, not the generic status buttons. */
   dedicatedAction?: "submit" | "assign";
   /** Only valid when resuming to the status saved before the hold. */
@@ -233,7 +233,7 @@ export const TRANSITION_RULES: TransitionRule[] = [
     from: ["in_progress", "revision_requested"],
     to: "internal_review",
     actors: ["developer_assignee", ...STAFF],
-    requires: "preview_or_live_url",
+    requires: "preview_and_repo_for_staged_project",
     label: "Ready for internal review",
   },
   {
@@ -269,6 +269,7 @@ export interface ProjectTransitionContext {
   status: ProjectStatus;
   statusBeforeHold: ProjectStatus | null;
   previewUrl: string | null;
+  repoUrl?: string | null;
   liveUrl: string | null;
   /**
    * Why delivery/completion is blocked for payment reasons (mirrors
@@ -297,6 +298,14 @@ export function availableTransitions(ctx: ProjectTransitionContext, actor: Trans
     let blockedReason: string | null = null;
     if (rule.requires === "preview_or_live_url" && !ctx.previewUrl && !ctx.liveUrl) {
       blockedReason = "Add a preview or live URL first.";
+    }
+    if (rule.requires === "preview_and_repo_for_staged_project") {
+      const missing: string[] = [];
+      if (ctx.paymentPlanVersion === 1 && !ctx.repoUrl) missing.push("Add the company GitHub repo link first.");
+      if (ctx.paymentPlanVersion === 1 ? !ctx.previewUrl : !ctx.previewUrl && !ctx.liveUrl) {
+        missing.push(ctx.paymentPlanVersion === 1 ? "Add the preview link first." : "Add a preview or live URL first.");
+      }
+      if (missing.length) blockedReason = missing.join(" ");
     }
     if (rule.requires === "live_url" && !ctx.liveUrl) {
       blockedReason = "Add the live URL first.";

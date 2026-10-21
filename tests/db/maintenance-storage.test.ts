@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string;
@@ -37,10 +37,7 @@ describe("cleanup", () => {
     // Completed project with a paid payment, also made "old"
     const done = await draft();
     await t.rpc(sales, "submit_project", { p_project_id: done });
-    await t.rpc(manager, "assign_project", { p_project_id: done, p_developer_id: dev });
-    const payId = await t.rpc<string>(manager, "request_payment", {
-      p_project_id: done, p_kind: "final", p_amount: 1000, p_currency: "INR", p_description: "", p_notify_customer: false,
-    });
+    const payId = await payProject(t, done, manager, founder);
     await t.admin("update projects set status = 'completed' where id = $1", [done]);
     // Bypass the updated_at trigger to simulate old records.
     await t.admin("set session_replication_role = replica");

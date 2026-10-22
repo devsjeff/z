@@ -1,13 +1,13 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { submitPublicLead } from "@/lib/queries/submit-lead";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
 import { parsePhone } from "@/lib/domain/contact";
 import { composeEnquiryMessage, enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
-import { REFERRAL_CODE_PATTERN, REFERRAL_COOKIE } from "@/lib/domain/leads";
+import { flagReferralConflict, readReferral } from "@/lib/referral-cookies";
 import { getTemplate } from "@/lib/site-templates/catalog";
 import { PUBLIC_ENQUIRY_SERVICES } from "./public-offer";
 
@@ -66,7 +66,8 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
   }
 
   const v = parsed.data;
-  const ref = (await cookies()).get(REFERRAL_COOKIE)?.value ?? "";
+  // Signed, first-valid-wins referral (see src/lib/referral-token.ts).
+  const referral = await readReferral();
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   const ipHash = ip ? createHash("sha256").update(`zep-enquiry:${new Date().toISOString().slice(0, 10)}:${ip}`).digest("hex") : null;
 
@@ -80,7 +81,7 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
     p_service: v.service,
     p_template_id: getTemplate(v.templateId) ? v.templateId : "",
     p_message: composeEnquiryMessage(v),
-    p_referral_code: REFERRAL_CODE_PATTERN.test(ref) ? ref : null,
+    p_referral_code: referral.code,
     p_ip_hash: ipHash,
     // Unknown or inactive packages are ignored by the database.
     p_package_slug: /^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/.test(v.packageSlug) ? v.packageSlug : null,
@@ -90,5 +91,6 @@ export async function submitEnquiryAction(_prev: EnquiryState, formData: FormDat
     console.error("[enquiry] could not save", { code: error.code });
     return { error: "We could not send your request right now. Please try again in a few minutes." };
   }
+  await flagReferralConflict(String(data), referral.conflict);
   return { ok: true, reference: String(data) };
 }

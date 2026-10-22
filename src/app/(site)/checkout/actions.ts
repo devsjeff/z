@@ -1,13 +1,13 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
 import { parsePhone } from "@/lib/domain/contact";
-import { REFERRAL_CODE_PATTERN, REFERRAL_COOKIE } from "@/lib/domain/leads";
+import { flagReferralConflict, readReferral } from "@/lib/referral-cookies";
 import type { PriceBreakdown } from "@/lib/domain/pricing";
 import { quoteLinkPath, QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
 import { buildTemplateSnapshot, getTemplate, isTemplateAllowedFor } from "@/lib/site-templates/catalog";
@@ -95,7 +95,8 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
     };
   }
 
-  const ref = (await cookies()).get(REFERRAL_COOKIE)?.value ?? "";
+  // Signed, first-valid-wins referral (see src/lib/referral-token.ts).
+  const referral = await readReferral();
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   const ipHash = ip ? createHash("sha256").update(`zep-enquiry:${new Date().toISOString().slice(0, 10)}:${ip}`).digest("hex") : null;
 
@@ -116,7 +117,7 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
     },
     // The snapshot is built on the server from the curated catalog.
     p_template: template ? { template_id: template.id, template_version: template.version, template_snapshot: buildTemplateSnapshot(template) } : {},
-    p_referral_code: REFERRAL_CODE_PATTERN.test(ref) ? ref : null,
+    p_referral_code: referral.code,
     p_ip_hash: ipHash,
   });
   if (error) {
@@ -126,7 +127,11 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
     console.error("[checkout] order failed", { code: error.code });
     return { ok: false, error: "We could not place your order right now. Please try again in a few minutes." };
   }
-  const order = data as { token: string; payment_id: string; payment_status: string };
+  const order = data as { token: string; payment_id: string; payment_status: string; project_id?: string };
+  if (referral.conflict && order.project_id) {
+    const { data: leadRow } = await admin.from("leads").select("reference").eq("project_id", order.project_id).maybeSingle();
+    await flagReferralConflict(leadRow?.reference ?? null, referral.conflict);
+  }
   if (!QUOTE_TOKEN_PATTERN.test(order.token)) return { ok: false, error: "Something went wrong. Please contact us." };
 
   // Pre-approved by the founder for this package: create the provider link now.

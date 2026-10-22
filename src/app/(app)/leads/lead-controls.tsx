@@ -249,9 +249,10 @@ export function AttributionDialog({
         </Button>
       }
       title="How did this customer come to us?"
-      description="Internal only. Decides whether an agent earns commission or the customer gets the direct-customer discount. Recorded in the audit log."
+      description="Internal only. Decides whether an agent earns commission or the customer gets the direct-customer discount. The old and new values and your reason are recorded in the audit log, and the agents are notified."
       confirmLabel="Save"
-      onConfirm={() => setAttributionAction(projectId, acq, acq === "direct" ? null : agent || null)}
+      noteLabel="Reason (required, at least 10 characters)"
+      onConfirm={(note) => setAttributionAction(projectId, acq, acq === "direct" ? null : agent || null, note)}
     >
       <div className="grid gap-3">
         <div className="grid gap-1.5">

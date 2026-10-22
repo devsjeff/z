@@ -136,16 +136,33 @@ export async function convertLeadAction(leadId: string): Promise<ActionResult<{ 
   return ok({ projectId: data as string }, "Draft request created from the enquiry");
 }
 
-export async function setAttributionAction(projectId: string, acquisition: string, agentId: string | null): Promise<ActionResult> {
+export async function setAttributionAction(projectId: string, acquisition: string, agentId: string | null, reason: string): Promise<ActionResult> {
   const auth = await actionUser("project.attribution");
   if (auth.error) return auth.error;
   if (!uuid.safeParse(projectId).success || !["agent", "direct", "agent_referral"].includes(acquisition)) return fail("Invalid request.");
+  if (reason.trim().length < 10) return fail("Explain why the attribution is being changed (at least 10 characters).");
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_project_acquisition", {
     p_project_id: projectId,
     p_acquisition: acquisition,
     p_agent_id: acquisition === "direct" ? null : agentId,
+    p_reason: reason.trim().slice(0, 1000),
   });
   if (error) return fail(dbErrorMessage(error, "set_project_acquisition"));
   return ok(undefined, "Attribution updated");
+}
+
+export async function resolveAttributionReviewAction(reviewId: string, status: "resolved" | "dismissed", resolution: string): Promise<ActionResult> {
+  const auth = await actionUser("project.attribution");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(reviewId).success || !["resolved", "dismissed"].includes(status)) return fail("Invalid request.");
+  if (resolution.trim().length < 5) return fail("Write what was decided.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resolve_attribution_review", {
+    p_review_id: reviewId,
+    p_status: status,
+    p_resolution: resolution.trim().slice(0, 1000),
+  });
+  if (error) return fail(dbErrorMessage(error, "resolve_attribution_review"));
+  return ok(undefined, status === "resolved" ? "Marked as resolved" : "Dismissed");
 }

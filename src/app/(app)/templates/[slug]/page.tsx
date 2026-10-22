@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
+import { getMyReferralCode } from "@/lib/queries/projects";
 import { can } from "@/lib/domain/roles";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { demoPath, getTemplateBySlug } from "@/lib/site-templates/catalog";
@@ -79,7 +80,7 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
                 <Download /> Download source
               </a>
             </Button>}
-            <CopyDemoLinkButton slug={template.slug} />
+            <CopyDemoLinkButton slug={template.slug} shareCode={user.role === "developer" ? null : await getMyReferralCode(user.id)} />
           </>
         }
       />

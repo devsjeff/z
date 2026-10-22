@@ -153,6 +153,14 @@ export async function getPaymentBlock(projectId: string): Promise<string | null>
   return error ? null : ((data as string | null) ?? null);
 }
 
+/** The user's own referral code (sales, managers, founder), or null. select("*") works before the column exists. */
+export async function getMyReferralCode(userId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+  const code = (data as { referral_code?: string | null } | null)?.referral_code ?? null;
+  return code && /^[A-Z0-9]{8}$/.test(code) ? code : null;
+}
+
 export async function getPersonName(id: string): Promise<string | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("full_name").eq("id", id).maybeSingle();

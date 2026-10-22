@@ -20,8 +20,14 @@ const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = { basic: "A focused, m
 import { PreviewFrame } from "./preview-frame";
 import { ScaledPreview } from "./scaled-preview";
 
-export function copyCustomerLink(slug: string) {
-  const url = `${window.location.origin}${demoPath(slug)}`;
+/** Public customer link for a design; with the agent's referral code it credits the enquiry to them. */
+export function customerLink(slug: string, shareCode?: string | null): string {
+  const base = `${window.location.origin}${demoPath(slug)}`;
+  return shareCode && /^[A-Z0-9]{8}$/.test(shareCode) ? `${base}?ref=${shareCode}` : base;
+}
+
+export function copyCustomerLink(slug: string, shareCode?: string | null) {
+  const url = customerLink(slug, shareCode);
   void navigator.clipboard.writeText(url).then(
     () => toast.success("Customer preview link copied — it shows sample content only."),
     () => toast.error(`Could not copy. The link is ${url}`),
@@ -40,6 +46,8 @@ type BrowseProps = {
   canDownloadAll?: boolean;
   downloadableTemplateIds?: string[];
   initialTier?: WebsiteTier | "";
+  /** The signed-in agent's referral code: copied links credit enquiries to them. */
+  shareCode?: string | null;
 };
 
 type PickProps = {
@@ -218,7 +226,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                           <Link href={selectHref(t.id, props.returnProjectId)}>Select template</Link>
                         </Button>
                       )}
-                      <Button variant="ghost" size="lg" onClick={() => copyCustomerLink(t.slug)} aria-label={`Copy customer preview link for ${t.name}`}>
+                      <Button variant="ghost" size="lg" onClick={() => copyCustomerLink(t.slug, props.mode === "browse" ? props.shareCode : null)} aria-label={`Copy customer preview link for ${t.name}`}>
                         <Copy /> Link
                       </Button>
                     </>
@@ -261,7 +269,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                         <Download /> Download source
                       </a>
                     </Button>}
-                    <Button variant="outline" size="sm" onClick={() => copyCustomerLink(previewing.slug)}>
+                    <Button variant="outline" size="sm" onClick={() => copyCustomerLink(previewing.slug, props.mode === "browse" ? props.shareCode : null)}>
                       <Copy /> Copy link
                     </Button>
                     {props.mode === "pick" ? (

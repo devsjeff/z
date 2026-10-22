@@ -23,12 +23,18 @@ test.describe("public ZEP website (no Supabase required)", () => {
     await expect(page.getByText("Please enter your name.")).toBeVisible();
   });
 
-  test("a referral link sets a silent cookie and shows nothing about it", async ({ page, context }) => {
+  test("a referral link is stored signed, first link wins, and nothing is shown", async ({ page, context }) => {
     await page.goto("/?ref=ABCD2345");
-    const cookie = (await context.cookies()).find((c) => c.name === "zep_ref");
-    expect(cookie?.value).toBe("ABCD2345");
-    expect(cookie?.httpOnly).toBe(true);
-    await expect(page.getByText(/ABCD2345|referral|commission/i)).toHaveCount(0);
+    const first = (await context.cookies()).find((c) => c.name === "zep_ref");
+    // The code may be rejected by the database (unknown agent) — but it is never stored as plain, editable text.
+    if (first) {
+      expect(first.value).toMatch(/^ABCD2345\.\d+\.[A-Za-z0-9_-]+$/);
+      expect(first.httpOnly).toBe(true);
+      await page.goto("/?ref=WXYZ6789");
+      const after = (await context.cookies()).find((c) => c.name === "zep_ref");
+      expect(after?.value).toBe(first.value); // a second agent link never replaces the first
+    }
+    await expect(page.getByText(/ABCD2345|WXYZ6789|referral|commission/i)).toHaveCount(0);
   });
 
   test("designs gallery filters by category and links to live demos", async ({ page }) => {

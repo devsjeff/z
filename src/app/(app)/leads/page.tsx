@@ -52,6 +52,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const source = readParam(sp.source) ?? "";
   const q = sanitizeSearch(readParam(sp.q) ?? "");
   const manager = can(user.role, "leads.manage");
+  // Open attribution conflicts (founder/manager only; 0 before the migration is applied).
+  const openReviews = can(user.role, "project.attribution")
+    ? ((await (await createClient()).from("attribution_reviews").select("id", { count: "exact", head: true }).eq("status", "open")).count ?? 0)
+    : 0;
   const today = todayIso();
   const supabase = await createClient();
 
@@ -121,11 +125,18 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             : "Your sales pipeline: website quote requests, referral-link enquiries and ones the team added. Source details are internal."
         }
         actions={
-          <Button asChild>
-            <Link href="/leads/new">
-              <Plus /> Add enquiry
-            </Link>
-          </Button>
+          <>
+            {can(user.role, "project.attribution") && (
+              <Button asChild variant={openReviews ? "default" : "outline"}>
+                <Link href="/leads/attribution">Attribution reviews{openReviews ? ` (${openReviews})` : ""}</Link>
+              </Button>
+            )}
+            <Button asChild>
+              <Link href="/leads/new">
+                <Plus /> Add enquiry
+              </Link>
+            </Button>
+          </>
         }
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { REFERRAL_CONFLICT_COOKIE, REFERRAL_COOKIE, REFERRAL_MAX_AGE_SECONDS, referralDecision, signReferral, verifyReferral } from "@/lib/referral-token";
 
 /** Paths that work without a session. Everything else requires sign-in. */
 const PUBLIC_PATHS = [
@@ -37,23 +38,55 @@ function isPublic(pathname: string) {
   return pathname === "/" || PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));
 }
 
-const REFERRAL_COOKIE = "zep_ref";
+/** Ask the database whether a referral code belongs to an active agent. null = could not check. */
+async function referralCodeIsActive(code: string): Promise<boolean | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/check_referral_code`, {
+      method: "POST",
+      headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ p_code: code }),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return null; // e.g. migration not applied yet — the database re-checks on submit
+    return (await res.json()) === true;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Remember a sales agent's referral code (?ref=ABCD1234) for 30 days so a
- * later quote request is credited to them. Silent: nothing is shown to visitors.
+ * Remember a sales agent's referral link (?ref=ABCD1234) for 30 days in a
+ * signed cookie. First valid referral wins: a later, different agent link is
+ * kept aside as a conflict for the team to review. Codes the database says
+ * are unknown or inactive are ignored. Silent: nothing is shown to visitors.
  */
-function withReferral(request: NextRequest, response: NextResponse) {
+async function withReferral(request: NextRequest, response: NextResponse) {
   const ref = request.nextUrl.searchParams.get("ref")?.toUpperCase();
-  if (ref && /^[A-Z0-9]{8}$/.test(ref)) {
-    response.cookies.set(REFERRAL_COOKIE, ref, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+  if (!ref || !/^[A-Z0-9]{8}$/.test(ref)) return response;
+  const existing = await verifyReferral(request.cookies.get(REFERRAL_COOKIE)?.value);
+  const decision = referralDecision(existing, ref);
+  if (decision === "keep") return response;
+  if ((await referralCodeIsActive(ref)) === false) return response;
+  const cookie = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: REFERRAL_MAX_AGE_SECONDS,
+  };
+  if (decision === "conflict") {
+    // Remember only the first conflicting link.
+    if (!(await verifyReferral(request.cookies.get(REFERRAL_CONFLICT_COOKIE)?.value))) {
+      const token = await signReferral(ref);
+      if (token) response.cookies.set(REFERRAL_CONFLICT_COOKIE, token, cookie);
+    }
+    return response;
   }
+  const token = await signReferral(ref);
+  if (token) response.cookies.set(REFERRAL_COOKIE, token, cookie);
   return response;
 }
 
@@ -78,7 +111,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!url || !key) {
-    if (isPublic(pathname)) return withReferral(request, response);
+    if (isPublic(pathname)) return await withReferral(request, response);
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";
@@ -116,7 +149,7 @@ export async function proxy(request: NextRequest) {
     dashboard.search = "";
     return NextResponse.redirect(dashboard);
   }
-  return withReferral(request, response);
+  return await withReferral(request, response);
 }
 
 export const config = {

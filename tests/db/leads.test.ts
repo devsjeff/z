@@ -97,8 +97,8 @@ describe("commission and direct-customer discount", () => {
     expect(rows.find((r) => r.id === bySales)).toMatchObject({ acquisition: "agent", commission_percent: "30.00", discount_percent: null });
     expect(rows.find((r) => r.id === byManager)).toMatchObject({ acquisition: "direct", commission_percent: null, discount_percent: "10.00" });
 
-    await expectDbError(t.rpc(sales, "set_project_acquisition", { p_project_id: bySales, p_acquisition: "direct", p_agent_id: null }), /permission/);
-    await t.rpc(manager, "set_project_acquisition", { p_project_id: byManager, p_acquisition: "agent", p_agent_id: otherSales });
+    await expectDbError(t.rpc(sales, "set_project_acquisition", { p_project_id: bySales, p_acquisition: "direct", p_agent_id: null, p_reason: "Customer came to the office directly" }), /permission/);
+    await t.rpc(manager, "set_project_acquisition", { p_project_id: byManager, p_acquisition: "agent", p_agent_id: otherSales, p_reason: "Agent brought this customer to the office" });
     const [fixed] = await t.admin<{ acquisition: string; referral_agent_id: string }>("select acquisition, referral_agent_id from projects where id = $1", [byManager]);
     expect(fixed).toEqual({ acquisition: "agent", referral_agent_id: otherSales });
   });

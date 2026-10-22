@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
+import { getMyReferralCode } from "@/lib/queries/projects";
 import { can } from "@/lib/domain/roles";
 import { isCategory } from "@/lib/domain/page-templates";
 import { returnableProject } from "@/lib/queries/projects";
@@ -59,6 +60,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
         returnProjectId={project?.id ?? null}
         canDownloadAll={canDownloadAll}
         downloadableTemplateIds={downloadableTemplateIds}
+        shareCode={user.role === "developer" ? null : await getMyReferralCode(user.id)}
       />
     </div>
   );

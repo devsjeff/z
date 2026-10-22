@@ -12,7 +12,7 @@
 
 ## How a payment flows
 
-1. The customer accepts the written project total. The booking amount is about 30%, rounded to the nearest ₹1,000 (with a ₹1,000 minimum, capped at the total).
+1. The customer accepts the written project total. The booking amount is **exactly 30%** of the total, rounded to the nearest paisa (`private.exact_booking_amount`; ₹16,000 → ₹4,800). Projects agreed before this rule (`projects.booking_rule = 1`) keep the older rule: 30% rounded to the nearest ₹1,000, minimum ₹1,000, capped at the total. The database refuses any other booking amount.
 2. A booking-payment request waits for founder approval, unless the customer checks out with a package the founder explicitly pre-approved for online payment. The server creates a Razorpay Payment Link with partial payment disabled.
 3. The project can be reviewed while payment is pending, but it cannot be assigned to a developer or moved into active work until the provider confirms the booking payment.
 4. The developer adds the private company GitHub repository URL and a preview URL, then submits the work for review. The manager approves the preview; the database creates the exact remaining-balance request already approved, and the manager action creates the payment link. The founder receives an informational notification when that link is ready.
@@ -76,6 +76,59 @@ Only after test mode works end to end:
 3. Set the live values in the **Production** environment variables only. Preview and development environments keep test keys.
 4. Make a small real payment and refund it to confirm the round trip.
 5. Never commit keys. Rotate them immediately if they leak (Razorpay Dashboard → API Keys → Regenerate).
+
+## Sales attribution (who earns commission)
+
+- **First valid referral wins.** `?ref=CODE` on any public page is checked against the database (`check_referral_code`: the code must belong to an *active* sales agent, manager or founder) and stored for 30 days in an HMAC-signed, http-only cookie (`zep_ref`, signed with `REFERRAL_SIGNING_SECRET`, or a key derived from `SUPABASE_SECRET_KEY`). A forged, expired or edited cookie is ignored. A later link from a *different* agent never replaces it; it is kept in `zep_ref_conflict` and, when the visitor sends an enquiry, an **attribution review** is opened.
+- **Returning customers.** If a new enquiry has the same phone number as an earlier one with a different referrer, a review is opened as well.
+- **Reviews** (Enquiries → Attribution reviews, founder/manager): decide, then resolve or dismiss with a written decision. Commission is never awarded twice automatically.
+- **Changing the agent on a project** is possible only through `set_project_acquisition` by the founder or a manager, with a reason of at least 10 characters. A trigger refuses any other change to `acquisition`, `referral_agent_id`, `commission_percent` or `discount_percent`. Managers cannot credit themselves. Old and new agent and the reason are audited, and both agents are notified. Enquiries keep their original referrer permanently.
+- Commission and discount are internal: never shown on public pages, in `/portal`, or returned by `get_client_project*`.
+
+## Commission ledger
+
+`earnings_ledger` is an **append-only** record (a trigger blocks update/delete, even for the service role). Entries are written by database triggers, never by the browser:
+
+| Event | Entry |
+|---|---|
+| A payment request becomes `paid` with the full amount (provider-confirmed via `apply_payment_event`) | `commission_earned` = round(amount × project's frozen `commission_percent` ÷ 100). One per payment and agent (unique index), so a replayed webhook or a second paid event earns nothing more. |
+| A refund is confirmed (`amount_refunded` grows) | `commission_reversed` for the difference, at the same frozen rate |
+| The customer disputes the payment | `commission_reversed` for everything still earned (held) |
+| The dispute is won/closed | `commission_reinstated` |
+| A project is completed and the founder has set a developer rule | `developer_earned` (see below) |
+| Founder correction (e.g. after an attribution change) | `adjustment` with a reason (≥ 10 characters), audited |
+
+Rules: unpaid, partially paid, failed, expired or mismatched payments earn nothing. Direct customers (no agent) earn nothing. The rate is the one saved on the project when it was created (30% default today); changing the default later does not change existing projects. Changing the agent on a project affects payments confirmed afterwards; correct earlier entries with a founder adjustment. Entries from simulated payments are labelled *Simulated*.
+
+**Developer compensation** is **off** until the founder sets it on *Staff payouts → Payout rules*: a fixed amount per completed project, or a percentage of the money collected. The rule is copied onto each project when its lead developer is assigned (`projects.developer_compensation`) and paid when the project reaches `completed`, split equally with a co-developer. Projects assigned while it was off never earn it retroactively.
+
+## Staff payouts
+
+```
+earned (ledger entry, not in a payout)
+  → pending_review  (manager or founder: "Prepare payout")
+  → approved        (founder only)
+  → paid            (founder records the bank/UPI transfer reference — manual, the default)
+     or queued → processing → paid        (RazorpayX, only when enabled; status from RazorpayX only)
+side exits: cancelled (before money moves), failed / reversed (provider or bank), disputed (person says not received)
+```
+
+- *Prepare payout* reserves every entry that is ready for one person. Entries younger than the **refund hold** (`payout_hold_days`, default 7) wait; negative entries always count. An entry can be in only one live payout (unique index), so nothing is paid twice. One open payout per person.
+- Only the **founder** approves, rejects (reason required), records a transfer, cancels or marks disputed/reversed. Managers cannot approve, and nobody below founder can prepare a payout for themselves.
+- A transfer reference (UTR) can be recorded on only one payout, only for approved manual payouts, with a date within the last 60 days.
+- Rejected, cancelled, failed and reversed payouts release their entries back to the balance. A refund that arrives after a payout creates a negative entry that is deducted from the next payout.
+- Staff see only their own entries and payouts (*My earnings*); the founder and managers see everyone (*Staff payouts*); clients see nothing. Every state change is audited.
+
+### Turning on RazorpayX payouts (optional)
+
+Leave `PAYOUTS_MODE=manual` until all of this is done. Nothing in the app reports a payout as paid unless RazorpayX says `processed`.
+
+1. Activate RazorpayX for the business (separate KYC) and note the **account number** money is sent from. Try everything in **test mode** first.
+2. For each person, create a Contact and a Fund Account (bank or UPI) in the RazorpayX dashboard. The portal stores only the `fa_…` id and a short label (founder-only table `payout_accounts`) — never account numbers or UPI ids.
+3. Set server env vars: `PAYOUTS_MODE=razorpayx` and `RAZORPAYX_ACCOUNT_NUMBER`. The existing `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` are used for the API.
+4. In the Razorpay webhook settings add `payout.queued`, `payout.pending`, `payout.processed`, `payout.reversed`, `payout.failed` and `payout.rejected` to the same URL (`/api/webhooks/razorpay`, same secret).
+5. On an approved payout the founder sees *Send via RazorpayX*. The server calls `POST /v1/payouts` with `X-Payout-Idempotency` = the payout reference, so a retry after a timeout cannot send money twice. If the outcome is unknown the payout stays *queued*; *Check status / retry* repeats the same request or reads the payout from RazorpayX.
+6. Do a ₹1 test payout end to end before using live keys.
 
 ## What is never stored
 

@@ -21,10 +21,15 @@ const paymentsModeSchema = z.enum(["simulated", "razorpay"]).default("simulated"
 
 export type PaymentsMode = z.infer<typeof paymentsModeSchema>;
 
+/** Staff payouts: recorded by hand (default) or sent through RazorpayX. */
+const payoutsModeSchema = z.enum(["manual", "razorpayx"]).default("manual");
+export type PayoutsMode = z.infer<typeof payoutsModeSchema>;
+
 /** Server-only configuration. Never import the return value into client code. */
 export function getServerEnv() {
   const mode = paymentsModeSchema.safeParse(process.env.PAYMENTS_MODE || undefined);
   const keyId = process.env.RAZORPAY_KEY_ID ?? "";
+  const payouts = payoutsModeSchema.safeParse(process.env.PAYOUTS_MODE || undefined);
   return {
     supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? "",
     paymentsMode: (mode.success ? mode.data : "simulated") as PaymentsMode,
@@ -32,6 +37,8 @@ export function getServerEnv() {
     razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",
     razorpayEnvironment: keyId.startsWith("rzp_live_") ? ("live" as const) : ("test" as const),
+    payoutsMode: (payouts.success ? payouts.data : "manual") as PayoutsMode,
+    razorpayxAccountNumber: process.env.RAZORPAYX_ACCOUNT_NUMBER ?? "",
     cronSecret: process.env.CRON_SECRET ?? "",
     cleanupAllowDestructive: process.env.CLEANUP_ALLOW_DESTRUCTIVE === "true",
     cleanupDraftRetentionDays: clampInt(process.env.CLEANUP_DRAFT_RETENTION_DAYS, 60, 14, 3650),

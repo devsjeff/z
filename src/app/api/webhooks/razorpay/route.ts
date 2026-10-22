@@ -3,6 +3,7 @@ import { getServerEnv } from "@/lib/env";
 import { verifyWebhookSignature } from "@/lib/payments/signature";
 import { isHandledEvent, normalizeRazorpayEvent, WebhookParseError } from "@/lib/payments/webhook";
 import { applyVerifiedEvent } from "@/lib/payments/service";
+import { applyVerifiedPayoutEvent, isPayoutEvent } from "@/lib/payouts/webhook";
 
 /**
  * Razorpay webhook endpoint.
@@ -33,6 +34,16 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof WebhookParseError) return NextResponse.json({ error: "Malformed payload" }, { status: 400 });
     throw error;
+  }
+
+  if (isPayoutEvent(event.eventType)) {
+    // RazorpayX payout status (staff payouts). Same signature check as above.
+    try {
+      return NextResponse.json({ status: await applyVerifiedPayoutEvent(rawBody) });
+    } catch (error) {
+      console.error("[webhook] payout processing failed", { eventType: event.eventType, message: (error as Error).message });
+      return NextResponse.json({ error: "Processing failed" }, { status: 500 });
+    }
   }
 
   if (!isHandledEvent(event.eventType)) {

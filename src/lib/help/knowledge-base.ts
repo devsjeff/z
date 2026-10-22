@@ -526,11 +526,30 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "sales-referral",
     question: "How do I get credit for customers I bring?",
     answer:
-      "Requests you file yourself are credited to you automatically. You can also share your personal referral link from your dashboard — enquiries made through it are credited to you. Commission details are visible to you, managers and the founder only.",
-    keywords: ["commission", "referral", "referral link", "credit", "my link", "incentive"],
-    related: ["lead-owner"],
+      "Requests you file yourself are credited to you automatically. You can also share your personal referral link from your dashboard — enquiries made through it are credited to you. The first valid agent link a customer opens wins for 30 days; if they later open another agent's link, a manager reviews it instead of moving the credit. Commission details are visible to you, managers and the founder only.",
+    keywords: ["referral", "referral link", "credit", "my link", "incentive", "two agents", "other agent"],
+    related: ["lead-owner", "earnings-how"],
     roles: ["sales"],
     link: { href: "/dashboard", label: "Open dashboard" },
+  },
+  {
+    id: "earnings-how",
+    question: "When do I earn commission and when is it paid?",
+    answer:
+      "Commission is added to My earnings only when Razorpay confirms the customer's payment — never for a sent link, a partial or a failed payment. It uses the rate saved on the project when it was created (30% by default), separately for the booking and the final payment. If the customer gets a refund or disputes the payment, the matching commission is reversed automatically. New earnings wait a short refund hold, then a manager or the founder prepares a payout, the founder approves it and the transfer reference is recorded.",
+    keywords: ["commission", "earn", "earnings", "when paid", "payout", "my money", "salary", "incentive paid", "refund commission"],
+    roles: ["sales", "developer", "manager"],
+    related: ["sales-referral"],
+    link: { href: "/earnings", label: "My earnings" },
+  },
+  {
+    id: "payouts-how",
+    question: "How do staff payouts work?",
+    answer:
+      "Staff payouts lists each person's balance from the earnings ledger. A manager or the founder presses Prepare payout, which reserves everything ready for that person. Only the founder approves it, sends the money (bank/UPI) and records the transaction reference (UTR), which can be used only once. Rejected, cancelled or returned payouts put the earnings back on the balance. Refunds after a payout are taken from the next one. RazorpayX can be switched on later; until then every payout is manual.",
+    keywords: ["payout", "pay staff", "pay agent", "commission payout", "utr", "razorpayx", "approve payout", "transfer"],
+    roles: ["founder", "manager"],
+    link: { href: "/payouts", label: "Staff payouts" },
   },
   // ---------------------------------------------------------------- clients
   {

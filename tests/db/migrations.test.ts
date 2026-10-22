@@ -48,6 +48,9 @@ describe("migrations", () => {
       "submit_public_lead",
       "create_instant_order",
       "send_lead_follow_up_reminders",
+      "flag_referral_conflict",
+      "queue_provider_payout",
+      "apply_payout_event",
     ];
     for (const fn of serviceOnly) {
       const [row] = await t.admin<{ allowed: boolean }>(

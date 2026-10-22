@@ -126,6 +126,9 @@ cp .env.example .env.local
 | `PAYMENTS_MODE`                           | server only     | `simulated` (default) or `razorpay`                                                      |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | **server only** | Razorpay API keys (use `rzp_test_…` first)                                               |
 | `RAZORPAY_WEBHOOK_SECRET`                 | **server only** | The secret you type when creating the Razorpay webhook                                   |
+| `REFERRAL_SIGNING_SECRET`                 | **server only** | Signs the sales referral cookie. 32+ random characters (falls back to a key derived from `SUPABASE_SECRET_KEY`) |
+| `PAYOUTS_MODE`                            | server only     | Staff payouts: `manual` (default) or `razorpayx` (see docs/PAYMENTS.md)                  |
+| `RAZORPAYX_ACCOUNT_NUMBER`                | **server only** | RazorpayX business account number, only needed with `PAYOUTS_MODE=razorpayx`            |
 | `CRON_SECRET`                             | **server only** | Random string of 32+ characters. Protects the cleanup job and the detailed health check. |
 | `CLEANUP_ALLOW_DESTRUCTIVE`               | server only     | Must be exactly `true` before cleanup deletes anything                                   |
 | `CLEANUP_DRAFT_RETENTION_DAYS`            | server only     | Days before an untouched draft can be cleaned up (default 60, minimum 14)                |
@@ -232,6 +235,9 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 - Duplicate and out-of-order webhook events are handled safely. Each event id is processed once.
 - Refunds need founder approval and count only after Razorpay confirms them. Only one open refund request is allowed per payment.
 - Failures, mismatches and disputes automatically open a **Payment issue**.
+- The booking payment is **exactly 30%** of the agreed total for new agreements; older projects keep their original rounded rule.
+- Sales referral links are signed and the **first valid link wins**; conflicts go to *Enquiries → Attribution reviews*. Changing the agent on a project needs a written reason and is audited.
+- **Commission** is written to an append-only earnings ledger only when Razorpay confirms a payment (at the rate frozen on the project) and reversed automatically on refunds and disputes. **Staff payouts** are prepared by a manager, then approved and recorded by the founder (manual bank/UPI transfer by default; RazorpayX optional). Staff see only their own earnings on *My earnings*.
 
 ### 5.1 Packages, quotes and online checkout
 

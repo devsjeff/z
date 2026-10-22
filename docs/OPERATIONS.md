@@ -19,13 +19,28 @@ Financial and deal records use database access controls as well as page permissi
 
 ## Project payment and handover
 
-New projects use two provider-confirmed payments. The booking request is about 30% of the accepted project total, rounded to the nearest ₹1,000 (minimum ₹1,000, capped at the project total). Assignment, active work and preview sharing are blocked until that booking amount is verified. Before a staged project enters review, the developer must save its private company GitHub repository URL and preview URL. When a manager approves the preview, the database creates the exact final-balance request as approved; the manager action creates the customer payment link. The founder receives an informational notification after link creation. The live URL cannot be recorded and the project cannot be handed over until the provider confirms the full amount. The founder override is retained only for projects grandfathered to the older plan and is audit-logged.
+New projects use two provider-confirmed payments. The booking request is exactly 30% of the accepted project total (projects agreed before migration `20261103000100` keep the older rule: rounded to the nearest ₹1,000, minimum ₹1,000). Assignment, active work and preview sharing are blocked until that booking amount is verified. Before a staged project enters review, the developer must save its private company GitHub repository URL and preview URL. When a manager approves the preview, the database creates the exact final-balance request as approved; the manager action creates the customer payment link. The founder receives an informational notification after link creation. The live URL cannot be recorded and the project cannot be handed over until the provider confirms the full amount. The founder override is retained only for projects grandfathered to the older plan and is audit-logged.
 
 After full payment, a manager or founder records the real live URL and marks the project delivered. Domain purchase, DNS setup and attachment are manual/external operations; there is no registrar integration in this application. Never describe a preview link as a published website.
 
 Apply `20261029000100_project_payment_stages.sql` and `20261101000100_delivery_repo_and_final_payment_workflow.sql` using the reviewed migration process after confirming the target project's migration history. Existing projects are grandfathered; newly created projects and quotes accepted after the staged-payment migration use the two-stage workflow.
 
 See [docs/DELIVERY_WORKFLOW.md](DELIVERY_WORKFLOW.md) for the company GitHub and Vercel setup, source-access boundaries and the manual deployment steps. The app does not provision repositories or deployments.
+
+## Attribution reviews and staff payouts
+
+**Attribution reviews** (*Enquiries → Attribution reviews*). Opened automatically when a visitor used two agents' links, or a returning customer (same phone) arrives through a different agent. Check with the customer which agent helped them. If the project must be credited to someone else, change the agent on the project (a reason is required), then resolve the review with the decision. Commission already earned stays with the old agent; move it with a founder adjustment if needed.
+
+**Monthly payout run** (founder, about 10 minutes):
+
+1. Open *Staff payouts*. *Ready* shows what has passed the refund hold. A negative *Ready* means a refund arrived after an earlier payout and will be deducted.
+2. A manager (or you) presses *Prepare payout* for each person. Check the entries on the payout page — entries marked *Simulated* are not real money.
+3. *Approve*, transfer the money from the company bank account (or *Send via RazorpayX* if enabled), then *Record bank/UPI transfer* with the UTR and date. The person is notified.
+4. If a transfer bounces, *Mark reversed*. If the person says it did not arrive, *Mark disputed*, then later *Confirm received* or *Mark reversed*. Reversed payouts put the earnings back on the balance.
+
+Payout rules (*Staff payouts → Payout rules*): the refund hold in days and the developer delivery-pay rule (off by default). Do not set `PAYOUTS_MODE=razorpayx` until the steps in [PAYMENTS.md](PAYMENTS.md#turning-on-razorpayx-payouts-optional) are done.
+
+Only the founder can permanently delete an account; managers deactivate instead.
 
 ## Cleanup and retention
 

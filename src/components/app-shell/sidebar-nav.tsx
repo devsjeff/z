@@ -25,6 +25,8 @@ import {
   Settings,
   Undo2,
   Users,
+  Wallet,
+  HandCoins,
 } from "lucide-react";
 import { cn } from "cn";
 import type { NavIcon, NavItem } from "./nav-items";
@@ -49,6 +51,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   quotes: FileText,
   control: PanelLeft,
   applications: BriefcaseBusiness,
+  earnings: Wallet,
+  payouts: HandCoins,
 };
 
 const SECTION_ORDER: NavItem["section"][] = ["Projects", "Clients", "Payments", "Templates", "Reports", "Team", "More"];

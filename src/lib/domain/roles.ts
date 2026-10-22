@@ -85,6 +85,10 @@ export const CAPABILITIES = {
   "packages.manage": ["founder"],
   "quotes.view": ["founder", "manager"],
   "quotes.manage": ["founder", "manager"],
+  // Own commission / delivery pay (the database shows each person only their rows).
+  "earnings.view": ["sales", "developer", "manager"],
+  "payouts.manage": ["manager", "founder"],
+  "payouts.approve": ["founder"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

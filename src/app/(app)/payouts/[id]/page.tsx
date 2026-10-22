@@ -1,0 +1,196 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireCapability } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/domain/roles";
+import { formatMoney } from "@/lib/domain/money";
+import { LEDGER_KIND_LABELS, PAYOUT_STATUS_LABELS, payoutActions, payoutTone, type LedgerKind, type PayoutStatus } from "@/lib/domain/earnings";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { isRazorpayXEnabled } from "@/lib/payouts/razorpayx";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DetailRow, PageHeader } from "@/components/page-header";
+import { ToneBadge } from "@/components/status-badges";
+import {
+  ClosePayoutButton,
+  PayoutAccountForm,
+  ProviderPayoutButtons,
+  RecordManualPayoutButton,
+  ReviewPayoutButtons,
+} from "../payout-controls";
+
+export const metadata: Metadata = { title: "Payout" };
+
+interface PayoutDetail {
+  id: string;
+  reference: string;
+  beneficiary_id: string;
+  amount: number;
+  status: PayoutStatus;
+  method: "manual" | "razorpayx";
+  note: string | null;
+  external_reference: string | null;
+  provider_payout_id: string | null;
+  paid_on: string | null;
+  closed_reason: string | null;
+  approved_at: string | null;
+  created_at: string;
+  beneficiary: { full_name: string } | null;
+  requester: { full_name: string } | null;
+  approver: { full_name: string } | null;
+}
+
+interface ItemRow {
+  id: string;
+  amount: number;
+  released_at: string | null;
+  entry: {
+    kind: LedgerKind;
+    note: string | null;
+    created_at: string;
+    payment_mode: string | null;
+    project: { id: string; reference: string; title: string } | null;
+  } | null;
+}
+
+export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">) {
+  const { id } = await params;
+  const user = await requireCapability("payouts.manage");
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("payouts")
+    .select(
+      "*, beneficiary:profiles!payouts_beneficiary_id_fkey(full_name), requester:profiles!payouts_requested_by_fkey(full_name), approver:profiles!payouts_approved_by_fkey(full_name)",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  const payout = data as unknown as PayoutDetail | null;
+  if (!payout) notFound();
+
+  const isFounder = can(user.role, "payouts.approve");
+  const [items, account] = await Promise.all([
+    supabase
+      .from("payout_items")
+      .select("id, amount, released_at, entry:earnings_ledger(kind, note, created_at, payment_mode, project:projects(id, reference, title))")
+      .eq("payout_id", id)
+      .order("created_at"),
+    isFounder
+      ? supabase.from("payout_accounts").select("razorpayx_fund_account_id, label").eq("profile_id", payout.beneficiary_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const itemRows = (items.data ?? []) as unknown as ItemRow[];
+  const acts = payoutActions(payout.status, payout.method);
+  const providerOn = isRazorpayXEnabled();
+  const fundAccount = account.data as { razorpayx_fund_account_id: string; label: string } | null;
+  const simulated = itemRows.some((i) => i.entry?.payment_mode === "simulated");
+
+  return (
+    <div className="grid max-w-4xl gap-6">
+      <PageHeader
+        back={{ href: "/payouts", label: "Staff payouts" }}
+        title={`${payout.reference} · ${payout.beneficiary?.full_name ?? ""}`}
+        description={<ToneBadge tone={payoutTone(payout.status)}>{PAYOUT_STATUS_LABELS[payout.status]}</ToneBadge>}
+      />
+      {simulated && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          Some entries come from simulated payments (no real money was collected). Do not transfer real money for them.
+        </p>
+      )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl tabular-nums">{formatMoney(payout.amount)}</CardTitle>
+          <CardDescription>{payout.method === "razorpayx" ? "Sent through RazorpayX" : "Manual bank/UPI transfer"}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <dl className="grid gap-3">
+            <DetailRow label="Prepared">{`${formatDateTime(payout.created_at)} by ${payout.requester?.full_name ?? "—"}`}</DetailRow>
+            {payout.approved_at && <DetailRow label="Approved">{`${formatDateTime(payout.approved_at)} by ${payout.approver?.full_name ?? "—"}`}</DetailRow>}
+            {payout.paid_on && <DetailRow label="Sent on">{formatDate(payout.paid_on)}</DetailRow>}
+            {payout.external_reference && <DetailRow label="Transfer reference">{payout.external_reference}</DetailRow>}
+            {payout.provider_payout_id && <DetailRow label="RazorpayX payout">{payout.provider_payout_id}</DetailRow>}
+            {payout.note && <DetailRow label="Note">{payout.note}</DetailRow>}
+            {payout.closed_reason && <DetailRow label="Reason">{payout.closed_reason}</DetailRow>}
+          </dl>
+          {isFounder ? (
+            <div className="flex flex-wrap gap-2">
+              {acts.review && <ReviewPayoutButtons payoutId={payout.id} />}
+              {acts.recordManual && <RecordManualPayoutButton payoutId={payout.id} amount={payout.amount} />}
+              {providerOn && (acts.sendProvider || acts.checkProvider) && (
+                <ProviderPayoutButtons payoutId={payout.id} canSend={acts.sendProvider && Boolean(fundAccount)} canCheck={acts.checkProvider} />
+              )}
+              {acts.cancel && <ClosePayoutButton payoutId={payout.id} status="cancelled" />}
+              {acts.dispute && <ClosePayoutButton payoutId={payout.id} status="disputed" />}
+              {acts.resolveDispute && <ClosePayoutButton payoutId={payout.id} status="paid" />}
+              {acts.reverse && <ClosePayoutButton payoutId={payout.id} status="reversed" />}
+            </div>
+          ) : (
+            payout.status === "pending_review" && <p className="text-muted-foreground text-sm">Waiting for the founder to approve.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Entries in this payout</CardTitle>
+          <CardDescription>Released entries went back to the balance when the payout was cancelled, failed or reversed.</CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Entry</TableHead>
+                <TableHead>Project</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {itemRows.map((i) => (
+                <TableRow key={i.id} className={i.released_at ? "opacity-60" : ""}>
+                  <TableCell>
+                    <p>
+                      {i.entry ? LEDGER_KIND_LABELS[i.entry.kind] : "—"}
+                      {i.released_at && " (released)"}
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      {i.entry ? formatDate(i.entry.created_at) : ""} {i.entry?.note ? `· ${i.entry.note}` : ""}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    {i.entry?.project ? (
+                      <Link href={`/projects/${i.entry.project.id}`} className="text-primary hover:underline">
+                        {i.entry.project.reference}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                  <TableCell className={`text-right tabular-nums ${i.amount < 0 ? "text-red-600 dark:text-red-400" : ""}`}>{formatMoney(i.amount)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {isFounder && providerOn && (
+        <Card>
+          <CardHeader>
+            <CardTitle>RazorpayX fund account</CardTitle>
+            <CardDescription>
+              Create the contact and fund account in the RazorpayX dashboard, then paste only its id here. Bank and UPI details are never
+              stored in the portal.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PayoutAccountForm
+              profileId={payout.beneficiary_id}
+              current={fundAccount ? { id: fundAccount.razorpayx_fund_account_id, label: fundAccount.label } : null}
+            />
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

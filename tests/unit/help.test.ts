@@ -57,6 +57,8 @@ describe("question matching", () => {
     ["sales", "record a call with the customer", "lead-activity"],
     ["sales", "customer walked in, add enquiry", "lead-add"],
     ["manager", "same phone duplicate enquiry", "lead-duplicates"],
+    ["sales", "when do I earn commission", "earnings-how"],
+    ["founder", "how do I approve a payout for an agent", "payouts-how"],
   ] as const)("%s: %s → %s", (role, question, expected) => {
     const [best] = findAnswers(question, role);
     expect(best?.entry.id).toBe(expected);

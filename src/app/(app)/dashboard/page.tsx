@@ -17,6 +17,7 @@ import { getAppOrigin } from "@/lib/app-url";
 import { developerProjectIds, getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { FollowUpsCard, loadDueFollowUps } from "@/components/leads/follow-ups-card";
+import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -80,7 +81,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
 async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
   const mine = () => supabase.from("projects").select("id", { count: "exact", head: true }).eq("sales_agent_id", user.id);
-  const [drafts, inProgress, delivered, recent, profile, referred, followUps] = await Promise.all([
+  const [drafts, inProgress, delivered, recent, profile, referred, followUps, balance] = await Promise.all([
     count(mine().eq("status", "draft")),
     count(mine().not("status", "in", "(draft,delivered,completed,cancelled)")),
     count(mine().in("status", ["delivered", "completed"])),
@@ -94,6 +95,7 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
     loadDueFollowUps(supabase, user.id),
+    loadMyBalance(supabase, user.id),
   ]);
   const myLeads = () => supabase.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", user.id);
   const [newEnquiries, contacted, qualified, quotesSent, won] = await Promise.all([
@@ -128,6 +130,7 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
         </div>
       </section>
       <FollowUpsCard leads={followUps} showOwner={false} href="/leads?due=overdue&owner=me" />
+      {balance && <EarningsSummaryCard balance={balance} />}
       {referralLink && (
         <Card>
           <CardHeader>
@@ -166,7 +169,7 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
 
 async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
   const mineIds = await developerProjectIds(user.id);
-  const [active, activeCount, revisions, issues, overdue] = await Promise.all([
+  const [active, activeCount, revisions, issues, overdue, balance] = await Promise.all([
     supabase
       .from("projects")
       .select(MINI_SELECT)
@@ -193,8 +196,10 @@ async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user
         .lt("deadline", todayIso())
         .not("status", "in", "(delivered,completed,cancelled,draft)"),
     ),
+    loadMyBalance(supabase, user.id),
   ]);
   const rows = (active.data ?? []) as unknown as MiniProject[];
+  const hasEarnings = balance && balance.ready + balance.on_hold + balance.in_payout + balance.paid !== 0;
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -222,6 +227,7 @@ async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user
         emptyText="Nothing assigned right now. New assignments appear here and in your notifications."
         showDeveloper={false}
       />
+      {hasEarnings && <EarningsSummaryCard balance={balance} />}
     </>
   );
 }
@@ -246,6 +252,8 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
     followUps,
     newCareerApplications,
     workload,
+    payoutsToApprove,
+    attributionReviews,
   ] = await Promise.all([
     count(p().in("status", ["submitted", "manager_review"])),
     count(p().eq("status", "awaiting_assignment")),
@@ -269,6 +277,8 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
     loadDueFollowUps(supabase),
     count(supabase.from("career_applications").select("id", { count: "exact", head: true }).eq("status", "new")),
     getDeveloperWorkload(),
+    count(supabase.from("payouts").select("id", { count: "exact", head: true }).eq("status", "pending_review")),
+    count(supabase.from("attribution_reviews").select("id", { count: "exact", head: true }).eq("status", "open")),
   ]);
   return (
     <div className="grid gap-5">
@@ -356,6 +366,22 @@ async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: 
               icon={<Clock3 />}
               label={`${paymentsToApprove} payment request${paymentsToApprove === 1 ? "" : "s"} with founder`}
               detail="Only the founder can approve and create the link."
+            />
+          )}
+          {payoutsToApprove > 0 && (
+            <QueueLink
+              href="/payouts?status=pending_review"
+              icon={<CircleDollarSign />}
+              label={`${payoutsToApprove} staff payout${payoutsToApprove === 1 ? "" : "s"} to approve`}
+              detail={founder ? "Check the entries, approve, then record the transfer." : "Waiting for the founder to approve."}
+            />
+          )}
+          {attributionReviews > 0 && (
+            <QueueLink
+              href="/leads/attribution"
+              icon={<AlertTriangle />}
+              label={`${attributionReviews} attribution review${attributionReviews === 1 ? "" : "s"}`}
+              detail="A customer came through more than one agent. Decide who gets the commission."
             />
           )}
           {openIssues > 0 && (

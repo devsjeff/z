@@ -62,6 +62,11 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 | `quotes` | *Extra table:* proposal for a lead and/or project: status (`draft` → `approved` → `sent` → `accepted` / `declined`, or `withdrawn`), customer details, internal note, SHA-256 hash of the customer link token + expiry, acceptance. Locked by trigger once accepted. `source = instant` for website orders. | → leads, projects |
 | `quote_versions` | *Extra table:* immutable priced versions (package snapshot, line items, subtotal, adjustment + reason, GST, total, terms, valid until, who prepared/approved and why it changed). | → quotes, service_packages |
 | `maintenance_runs` | *Extra table:* log of each cleanup run (dry-run flag, summary, errors) | |
+| `attribution_reviews` | Conflicting referral links or a returning customer with a different agent, waiting for a founder/manager decision (`open` / `resolved` / `dismissed`) | → leads, projects, profiles |
+| `earnings_ledger` | Append-only commission / developer-pay entries (`ERN-…`): beneficiary, kind, project, payment, base amount, frozen rate, signed amount, payment mode. Written only by triggers and founder adjustments. Readable by the owner, managers and the founder. | → profiles, projects, payments |
+| `payouts` | Staff payout (`PO-…`): amount, status, method (`manual` / `razorpayx`), approver, transfer reference (unique), provider payout id. One open payout per person. | → profiles |
+| `payout_items` | Which ledger entries a payout contains; `released_at` is set when a payout is rejected, cancelled, failed or reversed. Partial unique index: an entry is in at most one live payout. | → payouts, earnings_ledger |
+| `payout_accounts` | Founder-only: RazorpayX fund account id (`fa_…`) and a short label per person. No bank or UPI details. | → profiles |
 
 Indexes cover status, assignee, sales agent, client, deadline (open projects only), payment status, issue status and assignee, and audit time and entity.
 
@@ -107,6 +112,11 @@ src/components/site-templates/        one shared renderer + gallery, scaled live
 | Packages (create / change prices) | ✔ | — | — | — |
 | Quotes and deal terms | ✔ | ✔ | — | — |
 | Quotes: prepare, revise, approve, send link, request payment | ✔ | ✔ | — | — |
+| Attribution reviews, change a project's agent (with reason) | ✔ | ✔ (not to themselves) | — | — |
+| Earnings ledger | all | all | own | own |
+| Prepare a payout | ✔ | ✔ (not for themselves) | — | — |
+| Approve / record / cancel payouts, ledger adjustments, payout rules | ✔ | — | — | — |
+| Permanently delete an account | ✔ | — (deactivate only) | — | — |
 
 Client accounts have no access to staff tables. They read their projects only through `get_client_projects()` / `get_client_project(id)`, which return a curated summary (no internal notes, attribution, staff contact details or audit data), and they can create and reply to their own support requests.
 

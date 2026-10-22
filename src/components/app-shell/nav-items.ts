@@ -19,7 +19,9 @@ export type NavIcon =
   | "shield"
   | "quotes"
   | "control"
-  | "applications";
+  | "applications"
+  | "earnings"
+  | "payouts";
 
 export interface NavItem {
   href: string;
@@ -41,6 +43,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/payments", label: "Payment activity", icon: "payments", roles: ["manager", "founder"], section: "Payments" },
   { href: "/refunds", label: "Refund requests", icon: "refunds", roles: ["manager", "founder"], section: "Payments" },
   { href: "/issues", label: "Payment issues", icon: "issues", roles: ["manager", "founder", "developer"], section: "Payments" },
+  { href: "/payouts", label: "Staff payouts", icon: "payouts", roles: ["manager", "founder"], section: "Payments" },
+  { href: "/earnings", label: "My earnings", icon: "earnings", roles: ["sales", "developer", "manager"], section: "Payments" },
   { href: "/payments/concerns", label: "Payment concerns", icon: "shield", roles: ["founder"], section: "Payments" },
   { href: "/payments/concerns", label: "Tell the founder about a payment", icon: "shield", roles: ["manager", "sales", "developer"], section: "Payments" },
   { href: "/templates", label: "Website designs", icon: "templates", roles: ALL, section: "Templates" },

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/domain/roles";
 import { formatMoney } from "@/lib/domain/money";
 import {
-  bookingAmount,
+  bookingAmount, bookingRuleOf,
   PAYMENT_STATUS_LABELS,
   PAYMENT_STATUS_TONE,
   type PaymentKind,
@@ -48,7 +48,7 @@ interface QuoteRow {
   lead_id: string | null;
   project_id: string | null;
   lead: { reference: string; name: string } | null;
-  project: { reference: string; title: string; status: string } | null;
+  project: { reference: string; title: string; status: string; booking_rule?: number | null } | null;
 }
 
 export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
@@ -59,7 +59,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
   const [{ data: q }, { data: v }, { data: pays }] = await Promise.all([
     supabase
       .from("quotes")
-      .select("*, lead:leads(reference, name), project:projects(reference, title, status)")
+      .select("*, lead:leads(reference, name), project:projects(*)")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -131,7 +131,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
               )}
               {quote.status === "accepted" && <IssueLinkButton quoteId={quote.id} label="New link (to pay)" />}
               {can(user.role, "payment.request") && canRequestBooking && (
-                <RequestQuotePaymentDialog quoteId={quote.id} kind="advance" amount={bookingAmount(total)} />
+                <RequestQuotePaymentDialog quoteId={quote.id} kind="advance" amount={bookingAmount(total, quote.project ? bookingRuleOf(quote.project) : 2)} />
               )}
               {can(user.role, "payment.request") && canRequestFinal && (
                 <RequestQuotePaymentDialog quoteId={quote.id} kind="final" amount={total - received} />

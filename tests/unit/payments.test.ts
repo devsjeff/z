@@ -150,3 +150,17 @@ describe("maintenance safety", () => {
     expect(findOrphans(objects, new Set(["projects/a/known.png"]), now, 24)).toEqual(["projects/a/old-orphan.png"]);
   });
 });
+
+describe("booking (advance) amount", () => {
+  it("matches the database: exact 30% for new agreements, legacy rounding for older ones", async () => {
+    const { bookingAmount, bookingRuleOf } = await import("@/lib/domain/payments");
+    expect(bookingAmount(1600000)).toBe(480000);
+    expect(bookingAmount(999999)).toBe(300000);
+    expect(bookingAmount(50000)).toBe(15000);
+    expect(bookingAmount(1600000, 1)).toBe(500000);
+    expect(bookingAmount(50000, 1)).toBe(50000); // legacy INR 1,000 minimum, capped at the total
+    expect(bookingAmount(0)).toBe(0);
+    expect(bookingRuleOf({ booking_rule: 2 })).toBe(2);
+    expect(bookingRuleOf({})).toBe(1); // before the migration: legacy rule
+  });
+});

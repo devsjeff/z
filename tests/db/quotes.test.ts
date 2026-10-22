@@ -389,7 +389,7 @@ describe("quotes", () => {
     await t.rpc("anon", "respond_to_quote", { p_token: token, p_version: 1, p_accept: true, p_name: "Asha Rao" });
 
     const [{ total }] = await t.admin<{ total: string }>("select total from quote_versions where quote_id = $1", [quoteId]);
-    const [{ booking }] = await t.admin<{ booking: number }>("select private.booking_amount($1::bigint) as booking", [total]);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.exact_booking_amount($1::bigint) as booking", [total]);
     await expectDbError(t.rpc(sales, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance" }), /permission/i);
     await expectDbError(
       t.rpc(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance", p_amount: Number(total) + 1 }),
@@ -464,7 +464,7 @@ describe("instant purchase", () => {
       [order.payment_id],
     );
     expect(payment).toMatchObject({ status: "approved", approved_by: founder, requested_by: founder, paid_at: null });
-    const [{ booking }] = await t.admin<{ booking: number }>("select private.booking_amount($1::bigint) as booking", [preview.price.total]);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.exact_booking_amount($1::bigint) as booking", [preview.price.total]);
     expect(Number(payment.amount)).toBe(booking);
     expect(Number(payment.amount_paid)).toBe(0);
 

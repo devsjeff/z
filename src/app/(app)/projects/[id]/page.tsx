@@ -16,7 +16,7 @@ import {
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { ASSET_KIND_LABELS } from "@/lib/domain/uploads";
 import { formatMoney } from "@/lib/domain/money";
-import { bookingAmount, PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
+import { bookingAmount, bookingRuleOf, PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
 import { formatBytes, formatDate, formatDateTime, formatRelative, isOverdue } from "@/lib/format";
 import {
   getActiveSalesAgents,
@@ -677,8 +677,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                 <p role="status" className="bg-muted/30 rounded-lg border p-3 text-sm">
                   {agreedTotal === null
                     ? "Add the agreed project total before requesting a booking payment."
-                    : netReceived < bookingAmount(agreedTotal)
-                      ? `Build and developer assignment stay locked until the provider confirms the ${formatMoney(bookingAmount(agreedTotal))} booking payment. Confirmed so far: ${formatMoney(netReceived)}.`
+                    : netReceived < bookingAmount(agreedTotal, bookingRuleOf(project as { booking_rule?: number | null }))
+                      ? `Build and developer assignment stay locked until the provider confirms the ${formatMoney(bookingAmount(agreedTotal, bookingRuleOf(project as { booking_rule?: number | null })))} booking payment. Confirmed so far: ${formatMoney(netReceived)}.`
                       : "Booking payment confirmed. The project can be assigned and work can begin."}
                 </p>
               )}
@@ -718,7 +718,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               )}
               <div className="flex flex-wrap gap-2">
                 {canRequestBooking && agreedTotal !== null && (
-                  <RequestPaymentDialog projectId={id} kind="advance" amount={bookingAmount(agreedTotal)} />
+                  <RequestPaymentDialog projectId={id} kind="advance" amount={bookingAmount(agreedTotal, bookingRuleOf(project as { booking_rule?: number | null }))} />
                 )}
                 {canRequestFinal && <RequestPaymentDialog projectId={id} kind="final" amount={finalBalance} />}
                 {can(user.role, "payment.request") &&

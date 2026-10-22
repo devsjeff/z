@@ -138,7 +138,7 @@ export function intakePayload(overrides: { client?: object; project?: object; pa
       priority: "normal",
       package_name: "Standard",
       budget_estimate: 2500000,
-      // INR 16,000; the staged booking amount is INR 5,000.
+      // INR 16,000; the booking amount is exactly 30%: INR 4,800.
       quote_amount: 1600000,
       reference_urls: ["https://example.com/inspiration"],
       requirements: "Bright, energetic design.",
@@ -182,7 +182,7 @@ export async function payProject(t: TestDb, projectId: string, manager: string, 
   const [{ paid }] = await t.admin<{ paid: number }>("select private.project_paid_total($1) as paid", [projectId]);
   const final = project.payment_plan_version === 1 && project.status === "ready_for_delivery";
   const kind = final ? "final" : "advance";
-  const amount = final ? total - paid : Number((await t.admin<{ amount: number }>("select private.booking_amount($1) as amount", [total]))[0].amount);
+  const amount = final ? total - paid : Number((await t.admin<{ amount: number }>("select private.project_booking_amount($1, $2) as amount", [projectId, total]))[0].amount);
   const [existing] = final
     ? await t.admin<{ id: string; status: string; amount: number; razorpay_payment_link_id: string | null }>(
         "select id, status, amount, razorpay_payment_link_id from payments where project_id = $1 and kind = 'final' order by created_at desc limit 1",

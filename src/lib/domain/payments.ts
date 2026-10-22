@@ -85,16 +85,28 @@ export const CLIENT_PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
   other: "Other payment",
 };
 
+/** How a project's booking (advance) payment is calculated — projects.booking_rule. */
+export type BookingRule = 1 | 2;
+
 /**
- * Booking amount used for a written project total: roughly 30%, rounded to the
- * nearest ₹1,000, with a ₹1,000 minimum (capped at the project total). Amounts
- * are paise. Keep this integer formula aligned with private.booking_amount().
+ * Booking (advance) amount for a written project total, in paise. Mirrors
+ * private.project_booking_amount():
+ *   rule 2 (all new agreements): exactly 30%, rounded half-up to the paisa;
+ *   rule 1 (projects agreed earlier): 30% rounded to the nearest ₹1,000,
+ *          ₹1,000 minimum — kept so active contracts never change.
+ * Never more than the total. The database amount is the one that is charged.
  */
-export function bookingAmount(total: number): number {
+export function bookingAmount(total: number, rule: BookingRule = 2): number {
   if (!Number.isSafeInteger(total) || total <= 0) return 0;
   const thirtyPercent = Math.floor((total * 30 + 50) / 100);
+  if (rule === 2) return Math.min(total, thirtyPercent);
   const nearestThousand = Math.floor((thirtyPercent + 50_000) / 100_000) * 100_000;
   return Math.min(total, Math.max(100_000, nearestThousand));
+}
+
+/** A project's rule; projects from before the rule existed use the legacy rule. */
+export function bookingRuleOf(project: { booking_rule?: number | null } | null | undefined): BookingRule {
+  return project?.booking_rule === 2 ? 2 : 1;
 }
 
 export const REFUND_STATUSES = ["requested", "approved", "rejected", "processing", "processed", "failed"] as const;

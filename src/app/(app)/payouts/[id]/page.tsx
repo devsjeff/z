@@ -14,7 +14,6 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import {
   ClosePayoutButton,
-  PayoutAccountForm,
   ProviderPayoutButtons,
   RecordManualPayoutButton,
   ReviewPayoutButtons,
@@ -32,6 +31,10 @@ interface PayoutDetail {
   note: string | null;
   external_reference: string | null;
   provider_payout_id: string | null;
+  destination_label: string | null;
+  automatic: boolean;
+  needs_reconciliation: boolean;
+  reconciliation_note: string | null;
   paid_on: string | null;
   closed_reason: string | null;
   approved_at: string | null;
@@ -77,13 +80,13 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
       .eq("payout_id", id)
       .order("created_at"),
     isFounder
-      ? supabase.from("payout_accounts").select("razorpayx_fund_account_id, label").eq("profile_id", payout.beneficiary_id).maybeSingle()
+      ? supabase.from("payout_accounts").select("razorpayx_fund_account_id, status, upi_id").eq("profile_id", payout.beneficiary_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   const itemRows = (items.data ?? []) as unknown as ItemRow[];
   const acts = payoutActions(payout.status, payout.method);
   const providerOn = isRazorpayXEnabled();
-  const fundAccount = account.data as { razorpayx_fund_account_id: string; label: string } | null;
+  const fundAccount = account.data as { razorpayx_fund_account_id: string | null; status: string; upi_id: string | null } | null;
   const simulated = itemRows.some((i) => i.entry?.payment_mode === "simulated");
 
   return (
@@ -105,11 +108,19 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
         </CardHeader>
         <CardContent className="grid gap-4">
           <dl className="grid gap-3">
-            <DetailRow label="Prepared">{`${formatDateTime(payout.created_at)} by ${payout.requester?.full_name ?? "—"}`}</DetailRow>
+            <DetailRow label="Prepared">{`${formatDateTime(payout.created_at)} by ${payout.requester?.full_name ?? "the automatic payout job"}`}</DetailRow>
             {payout.approved_at && <DetailRow label="Approved">{`${formatDateTime(payout.approved_at)} by ${payout.approver?.full_name ?? "—"}`}</DetailRow>}
             {payout.paid_on && <DetailRow label="Sent on">{formatDate(payout.paid_on)}</DetailRow>}
             {payout.external_reference && <DetailRow label="Transfer reference">{payout.external_reference}</DetailRow>}
             {payout.provider_payout_id && <DetailRow label="RazorpayX payout">{payout.provider_payout_id}</DetailRow>}
+            <DetailRow label="Sent to">
+              {isFounder && fundAccount?.upi_id ? fundAccount.upi_id : payout.destination_label ?? "—"}
+              {isFounder && fundAccount && fundAccount.status !== "verified" && " (not verified — do not send money)"}
+            </DetailRow>
+            {payout.automatic && <DetailRow label="Created">Automatically (verified UPI, past the refund hold)</DetailRow>}
+            {payout.needs_reconciliation && (
+              <DetailRow label="Needs a status check">{payout.reconciliation_note ?? "Outcome unknown — check before doing anything else."}</DetailRow>
+            )}
             {payout.note && <DetailRow label="Note">{payout.note}</DetailRow>}
             {payout.closed_reason && <DetailRow label="Reason">{payout.closed_reason}</DetailRow>}
           </dl>
@@ -118,7 +129,7 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
               {acts.review && <ReviewPayoutButtons payoutId={payout.id} />}
               {acts.recordManual && <RecordManualPayoutButton payoutId={payout.id} amount={payout.amount} />}
               {providerOn && (acts.sendProvider || acts.checkProvider) && (
-                <ProviderPayoutButtons payoutId={payout.id} canSend={acts.sendProvider && Boolean(fundAccount)} canCheck={acts.checkProvider} />
+                <ProviderPayoutButtons payoutId={payout.id} canSend={acts.sendProvider && Boolean(fundAccount?.razorpayx_fund_account_id) && fundAccount?.status === "verified"} canCheck={acts.checkProvider} />
               )}
               {acts.cancel && <ClosePayoutButton payoutId={payout.id} status="cancelled" />}
               {acts.dispute && <ClosePayoutButton payoutId={payout.id} status="disputed" />}
@@ -174,23 +185,6 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
         </CardContent>
       </Card>
 
-      {isFounder && providerOn && (
-        <Card>
-          <CardHeader>
-            <CardTitle>RazorpayX fund account</CardTitle>
-            <CardDescription>
-              Create the contact and fund account in the RazorpayX dashboard, then paste only its id here. Bank and UPI details are never
-              stored in the portal.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PayoutAccountForm
-              profileId={payout.beneficiary_id}
-              current={fundAccount ? { id: fundAccount.razorpayx_fund_account_id, label: fundAccount.label } : null}
-            />
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

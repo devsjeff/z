@@ -237,6 +237,7 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 - Failures, mismatches and disputes automatically open a **Payment issue**.
 - The booking payment is **exactly 30%** of the agreed total for new agreements; older projects keep their original rounded rule.
 - Sales referral links are signed and the **first valid link wins**; conflicts go to *Enquiries → Attribution reviews*. Changing the agent on a project needs a written reason and is audited.
+- New projects split every confirmed payment **30% agent / 25% developer / 15% manager / 30% company** (older projects keep their rule). Staff add a UPI ID in Settings behind a wrong-UPI warning; money for anyone without a **verified** UPI ID stays held in the company account. Optional automatic RazorpayX UPI payouts run daily and can be paused instantly.
 - **Commission** is written to an append-only earnings ledger only when Razorpay confirms a payment (at the rate frozen on the project) and reversed automatically on refunds and disputes. **Staff payouts** are prepared by a manager, then approved and recorded by the founder (manual bank/UPI transfer by default; RazorpayX optional). Staff see only their own earnings on *My earnings*.
 
 ### 5.1 Packages, quotes and online checkout

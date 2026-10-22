@@ -9,8 +9,8 @@ export { isPayoutEvent } from "./parse";
 export async function applyVerifiedPayoutEvent(rawBody: string): Promise<string> {
   const payout = parsePayoutWebhook(rawBody);
   if (!payout) return "ignored";
-  const status = normalizeProviderPayoutStatus(payout.status);
-  if (!status) return "ignored";
+  // Unknown statuses go through unchanged: the database keeps the payout as it is and flags it for a check.
+  const status = normalizeProviderPayoutStatus(payout.status) ?? payout.status;
   const { data, error } = await createAdminClient().rpc("apply_payout_event", {
     p_reference: payout.reference,
     p_provider_payout_id: payout.id,

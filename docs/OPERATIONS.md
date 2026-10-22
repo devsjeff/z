@@ -31,7 +31,11 @@ See [docs/DELIVERY_WORKFLOW.md](DELIVERY_WORKFLOW.md) for the company GitHub and
 
 **Attribution reviews** (*Enquiries → Attribution reviews*). Opened automatically when a visitor used two agents' links, or a returning customer (same phone) arrives through a different agent. Check with the customer which agent helped them. If the project must be credited to someone else, change the agent on the project (a reason is required), then resolve the review with the decision. Commission already earned stays with the old agent; move it with a founder adjustment if needed.
 
-**Monthly payout run** (founder, about 10 minutes):
+**Verifying UPI IDs** (founder). When someone adds or changes a UPI ID you get a notification. On *Staff payouts → UPI IDs to verify*: validate with RazorpayX and compare the registered name, or ask the person to confirm an INR 1 test transfer, then approve with a short note. If a change looks unexpected, call the person first — a changed UPI ID is a common fraud pattern. Changed IDs also wait for the cooling-off period.
+
+**If something looks wrong**, press *Pause all payouts* first. It stops new RazorpayX transfers only; customer payments and records continue.
+
+**Monthly payout run** (founder, about 10 minutes; skip steps 2–3 for people paid automatically):
 
 1. Open *Staff payouts*. *Ready* shows what has passed the refund hold. A negative *Ready* means a refund arrived after an earlier payout and will be deducted.
 2. A manager (or you) presses *Prepare payout* for each person. Check the entries on the payout page — entries marked *Simulated* are not real money.

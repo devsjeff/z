@@ -14,15 +14,17 @@ import {
   toBalance,
   type PayoutStatus,
 } from "@/lib/domain/earnings";
-import { formatDate } from "@/lib/format";
+import { DESTINATION_STATUS_LABELS, destinationTone, type DestinationStatus } from "@/lib/domain/upi";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { getServerEnv } from "@/lib/env";
+import { isRazorpayXEnabled } from "@/lib/payouts/razorpayx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import { EmptyState, PageHeader, StatCard } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import { readParam } from "@/components/pagination";
-import { PayoutRulesForm, PreparePayoutButton } from "./payout-controls";
+import { DestinationReviewButtons, PauseToggle, PayoutRulesForm, PreparePayoutButton, RunPayoutsNowButton } from "./payout-controls";
 
 export const metadata: Metadata = { title: "Staff payouts" };
 
@@ -32,9 +34,39 @@ interface PayoutRow {
   amount: number;
   status: PayoutStatus;
   method: "manual" | "razorpayx";
+  automatic: boolean;
+  needs_reconciliation: boolean;
+  closed_reason: string | null;
   created_at: string;
   paid_on: string | null;
   beneficiary: { full_name: string } | null;
+}
+
+interface Summary {
+  collected: number;
+  collected_simulated: number;
+  allocated: Partial<Record<"sales" | "developer" | "manager" | "company" | "tax", number>>;
+  pending_completion: Partial<Record<"developer" | "manager", number>>;
+  unclaimed: Record<"sales" | "developer" | "manager", number>;
+  staff_earned: number;
+  staff_paid: number;
+  staff_in_payout: number;
+  payouts: { pending: number; paid: number; failed: number; disputed: number; needs_reconciliation: number };
+  reversals: number;
+  automatic: boolean;
+  paused: boolean;
+}
+
+interface DestinationRow {
+  profile_id: string;
+  upi_id: string | null;
+  account_name: string | null;
+  status: Exclude<DestinationStatus, "missing">;
+  validated_name: string | null;
+  razorpayx_fund_account_id: string | null;
+  updated_at: string;
+  cooling_off_until: string | null;
+  person: { full_name: string; role: string } | null;
 }
 
 export default async function PayoutsPage({ searchParams }: PageProps<"/payouts">) {
@@ -45,14 +77,22 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
 
   let list = supabase
     .from("payouts")
-    .select("id, reference, amount, status, method, created_at, paid_on, beneficiary:profiles!payouts_beneficiary_id_fkey(full_name)")
+    .select("id, reference, amount, status, method, automatic, needs_reconciliation, closed_reason, created_at, paid_on, beneficiary:profiles!payouts_beneficiary_id_fkey(full_name)")
     .order("created_at", { ascending: false })
     .limit(100);
   if (isPayoutStatus(status)) list = list.eq("status", status);
-  const [balances, payouts, settings] = await Promise.all([
+  const [balances, payouts, settings, summary, destinations] = await Promise.all([
     supabase.rpc("get_payout_balances"),
     list,
-    supabase.from("app_settings").select("key, value").in("key", ["payout_hold_days", "developer_compensation"]),
+    supabase.from("app_settings").select("key, value").in("key", ["payout_hold_days", "developer_compensation", "payouts_automatic", "payout_upi_cooling_hours", "payout_min_amount"]),
+    isFounder ? supabase.rpc("get_commission_summary") : Promise.resolve({ data: null, error: null }),
+    isFounder
+      ? supabase
+          .from("payout_accounts")
+          .select("profile_id, upi_id, account_name, status, validated_name, razorpayx_fund_account_id, updated_at, cooling_off_until, person:profiles!payout_accounts_profile_id_fkey(full_name, role)")
+          .not("upi_id", "is", null)
+          .order("updated_at", { ascending: false })
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   if (balances.error && isMissingSchema(balances.error)) {
@@ -63,37 +103,137 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
       </div>
     );
   }
-  const people = ((balances.data ?? []) as Record<string, unknown>[]).map(toBalance);
+  const people = ((balances.data ?? []) as Record<string, unknown>[]).map((row) => ({
+    ...toBalance(row),
+    hold_reason: (row.hold_reason as string | null) ?? null,
+    destination_status: ((row.destination_status as DestinationStatus | null) ?? "missing") as DestinationStatus,
+  }));
   const rows = (payouts.data ?? []) as unknown as PayoutRow[];
   const map = Object.fromEntries((settings.data ?? []).map((s) => [s.key, s.value]));
   const holdDays = Number(map.payout_hold_days ?? 7);
   const developer = parseDeveloperCompensation(map.developer_compensation);
   const env = getServerEnv();
+  const providerOn = isRazorpayXEnabled();
+  const sum = summary.data as Summary | null;
+  const held = people.filter((p) => p.hold_reason && p.ready + p.on_hold > 0);
+  const heldTotal = held.reduce((s, p) => s + Math.max(0, p.ready) + p.on_hold, 0);
+  const dests = (destinations.data ?? []) as unknown as DestinationRow[];
+  const toReview = dests.filter((d) => d.status === "unverified" || d.status === "pending_approval");
   const waiting = rows.filter((r) => r.status === "pending_review").length;
+  const problems = rows.filter((r) => r.needs_reconciliation || r.status === "failed" || r.status === "reversed" || r.status === "disputed");
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Staff payouts"
-        description="Commission and delivery pay come from the earnings ledger, which is written only when Razorpay confirms a customer payment. Managers prepare payouts; only the founder approves and records them."
+        description="Every confirmed customer payment is split 30% sales, 25% developer, 15% manager, 30% company (projects from before the split keep their old rule). Money for anyone without a verified UPI ID stays held in the company account, still owed to them."
+        actions={
+          isFounder && (
+            <div className="flex flex-wrap gap-2">
+              {providerOn && sum?.automatic && !sum.paused && <RunPayoutsNowButton />}
+              {sum && <PauseToggle paused={sum.paused} />}
+            </div>
+          )
+        }
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Ready to pay" value={formatMoney(people.reduce((s, p) => s + Math.max(0, p.ready), 0))} hint={`After a ${holdDays}-day refund hold`} />
-        <StatCard label="On hold" value={formatMoney(people.reduce((s, p) => s + p.on_hold, 0))} />
-        <StatCard label="Waiting for approval" value={waiting} href="/payouts?status=pending_review" tone={waiting ? "warning" : "default"} />
-        <StatCard label="Paid out" value={formatMoney(people.reduce((s, p) => s + p.paid, 0))} />
-      </div>
+
+      {sum?.paused && (
+        <p role="status" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
+          Payouts are paused. No RazorpayX transfer starts until you resume. Customer payments continue normally.
+        </p>
+      )}
+
+      {sum && (
+        <section className="grid gap-3">
+          <h2 className="text-muted-foreground text-sm font-semibold">Where the money went (confirmed customer payments)</h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Confirmed client payments" value={formatMoney(sum.collected)} hint={sum.collected_simulated ? `+ ${formatMoney(sum.collected_simulated)} simulated` : "Net of refunds"} />
+            <StatCard label="Sales commissions (30%)" value={formatMoney(sum.allocated.sales ?? 0)} hint={sum.unclaimed.sales ? `${formatMoney(sum.unclaimed.sales)} kept by company (no agent)` : undefined} />
+            <StatCard
+              label="Developer shares (25%)"
+              value={formatMoney(sum.allocated.developer ?? 0)}
+              hint={sum.pending_completion.developer ? `${formatMoney(sum.pending_completion.developer)} waiting for project completion` : undefined}
+            />
+            <StatCard
+              label="Manager shares (15%)"
+              value={formatMoney(sum.allocated.manager ?? 0)}
+              hint={sum.pending_completion.manager ? `${formatMoney(sum.pending_completion.manager)} waiting for project completion` : undefined}
+            />
+            <StatCard
+              label="Company allocation (30%)"
+              value={formatMoney((sum.allocated.company ?? 0) + sum.unclaimed.sales + sum.unclaimed.developer + sum.unclaimed.manager)}
+              hint="Includes shares nobody was entitled to. Never includes held staff money."
+            />
+            <StatCard label="GST collected (not income)" value={formatMoney(sum.allocated.tax ?? 0)} />
+            <StatCard label="Held — no verified UPI" value={formatMoney(heldTotal)} tone={heldTotal ? "warning" : "default"} hint="Owed to staff, kept in the company account" />
+            <StatCard label="Refund / dispute reversals" value={formatMoney(sum.reversals)} />
+            <StatCard label="Paid out to staff" value={formatMoney(sum.staff_paid)} hint={`${sum.payouts.paid} payout(s)`} />
+            <StatCard label="In progress" value={formatMoney(sum.staff_in_payout)} hint={`${sum.payouts.pending} pending`} />
+            <StatCard label="Failed / reversed" value={sum.payouts.failed} tone={sum.payouts.failed ? "danger" : "default"} href="/payouts?status=failed" />
+            <StatCard label="Need a status check" value={sum.payouts.needs_reconciliation} tone={sum.payouts.needs_reconciliation ? "danger" : "default"} />
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Available RazorpayX balance is not read by the portal — check it in the RazorpayX dashboard before large payouts. Mode:{" "}
+            {providerOn ? (sum.automatic ? "RazorpayX, automatic once a day" : "RazorpayX, founder-approved") : `manual transfers (PAYOUTS_MODE=${env.payoutsMode})`}.
+          </p>
+        </section>
+      )}
+
+      {isFounder && (
+        <Card id="destinations">
+          <CardHeader>
+            <CardTitle>UPI IDs to verify ({toReview.length})</CardTitle>
+            <CardDescription>
+              A correct format does not prove the UPI ID exists or belongs to the person.{" "}
+              {providerOn ? "Validate it with RazorpayX and compare the registered name," : "Ask for an INR 1 test transfer or check the name in your UPI app,"} then
+              approve. Changed UPI IDs also wait for the cooling-off period.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {toReview.length === 0 ? (
+              <p className="text-muted-foreground text-sm">Nothing to verify.</p>
+            ) : (
+              <ul className="divide-y">
+                {toReview.map((d) => (
+                  <li key={d.profile_id} className="grid gap-2 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-medium">
+                          {d.person?.full_name ?? "—"} <span className="text-muted-foreground">· {d.person && isRole(d.person.role) ? ROLE_LABELS[d.person.role] : ""}</span>
+                        </p>
+                        <p className="font-mono">{d.upi_id}</p>
+                        <p className="text-muted-foreground text-xs">
+                          Name given: {d.account_name ?? "—"}
+                          {d.validated_name ? ` · RazorpayX name: ${d.validated_name}` : ""} · updated {formatDateTime(d.updated_at)}
+                          {d.cooling_off_until && new Date(d.cooling_off_until) > new Date() ? ` · cooling-off until ${formatDateTime(d.cooling_off_until)}` : ""}
+                        </p>
+                      </div>
+                      <ToneBadge tone={destinationTone(d.status)}>{DESTINATION_STATUS_LABELS[d.status]}</ToneBadge>
+                    </div>
+                    {d.profile_id === user.id ? (
+                      <p className="text-muted-foreground text-xs">Your own UPI ID must be verified by another founder.</p>
+                    ) : (
+                      <DestinationReviewButtons profileId={d.profile_id} name={d.person?.full_name ?? "this person"} upi={d.upi_id ?? ""} canValidate={providerOn && d.status === "unverified"} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
           <CardTitle>Balances</CardTitle>
           <CardDescription>
-            Negative &quot;ready&quot; means a refund arrived after the money was paid out; it is taken from the next payout.
+            Negative &quot;ready&quot; means a refund arrived after the money was paid out; it is taken from the next payout. Held money is never moved
+            to anyone else or marked paid.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {people.length === 0 ? (
-            <EmptyState icon={HandCoins} title="No earnings yet" description="Earnings appear when a referred customer's payment is confirmed." />
+            <EmptyState icon={HandCoins} title="No earnings yet" description="Earnings appear when a customer's payment is confirmed." />
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -104,6 +244,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                     <TableHead className="text-right">On hold</TableHead>
                     <TableHead className="text-right">In a payout</TableHead>
                     <TableHead className="text-right">Paid</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -118,8 +259,11 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                       <TableCell className="text-right tabular-nums">{formatMoney(p.on_hold)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatMoney(p.in_payout)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatMoney(p.paid)}</TableCell>
+                      <TableCell className="text-xs">
+                        {p.hold_reason ? <ToneBadge tone="warning">Held: {p.hold_reason}</ToneBadge> : <ToneBadge tone="success">Payable</ToneBadge>}
+                      </TableCell>
                       <TableCell className="text-right">
-                        {p.ready > 0 && p.in_payout === 0 && (p.beneficiary_id !== user.id || isFounder) && (
+                        {p.ready > 0 && p.in_payout === 0 && !p.hold_reason && (p.beneficiary_id !== user.id || isFounder) && (
                           <PreparePayoutButton beneficiaryId={p.beneficiary_id} name={p.full_name} amount={p.ready} />
                         )}
                       </TableCell>
@@ -131,6 +275,31 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           )}
         </CardContent>
       </Card>
+
+      {problems.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Payout problems</CardTitle>
+            <CardDescription>Failed, reversed or disputed payouts, and transfers whose outcome must be checked before anything else is done.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {problems.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/payouts/${r.id}`} className="hover:bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-3 text-sm">
+                    <span>
+                      {r.reference} · {r.beneficiary?.full_name ?? "—"} {r.closed_reason ? `· ${r.closed_reason}` : ""}
+                    </span>
+                    <ToneBadge tone={r.needs_reconciliation ? "danger" : payoutTone(r.status)}>
+                      {r.needs_reconciliation ? "Needs a status check" : PAYOUT_STATUS_LABELS[r.status]}
+                    </ToneBadge>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -160,6 +329,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                       </p>
                       <p className="text-muted-foreground text-xs">
                         {r.paid_on ? `Sent ${formatDate(r.paid_on)}` : `Prepared ${formatDate(r.created_at)}`} · {r.method === "razorpayx" ? "RazorpayX" : "Manual transfer"}
+                        {r.automatic ? " · automatic" : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -174,17 +344,25 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
         </CardContent>
       </Card>
 
+      {waiting > 0 && !isFounder && <p className="text-muted-foreground text-sm">{waiting} payout(s) are waiting for the founder to approve.</p>}
+
       {isFounder && (
         <Card>
           <CardHeader>
             <CardTitle>Payout rules</CardTitle>
             <CardDescription>
-              Sales commission uses the rate frozen on each project (Settings → commission). Payout method:{" "}
-              {env.payoutsMode === "razorpayx" ? "RazorpayX enabled (PAYOUTS_MODE=razorpayx)" : "manual bank/UPI transfer (default)"}.
+              Refund hold, UPI cooling-off, automatic payouts and the older developer rule. Commission percentages are fixed on each project when it
+              is created.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <PayoutRulesForm holdDays={holdDays} developer={developer} />
+            <PayoutRulesForm
+              holdDays={holdDays}
+              developer={developer}
+              automatic={map.payouts_automatic === true}
+              coolingHours={Number(map.payout_upi_cooling_hours ?? 24)}
+              minAmount={Number(map.payout_min_amount ?? 10000)}
+            />
           </CardContent>
         </Card>
       )}

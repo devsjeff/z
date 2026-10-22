@@ -536,11 +536,21 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "earnings-how",
     question: "When do I earn commission and when is it paid?",
     answer:
-      "Commission is added to My earnings only when Razorpay confirms the customer's payment — never for a sent link, a partial or a failed payment. It uses the rate saved on the project when it was created (30% by default), separately for the booking and the final payment. If the customer gets a refund or disputes the payment, the matching commission is reversed automatically. New earnings wait a short refund hold, then a manager or the founder prepares a payout, the founder approves it and the transfer reference is recorded.",
-    keywords: ["commission", "earn", "earnings", "when paid", "payout", "my money", "salary", "incentive paid", "refund commission"],
+      "Only when Razorpay confirms the customer's payment — never for a sent link, a partial or a failed payment. On new projects each confirmed payment is split: 30% to the referring agent (credited at once), 25% to the developer and 15% to the manager (credited when the project is completed), 30% to the company. Refunds and disputes reverse the matching share automatically. To be paid you need a verified UPI ID in Settings; until then your money stays held for you in the company account. After a short refund hold it is paid, automatically or after founder approval.",
+    keywords: ["commission", "earn", "earnings", "when paid", "payout", "my money", "salary", "incentive paid", "refund commission", "share", "25%", "15%"],
     roles: ["sales", "developer", "manager"],
     related: ["sales-referral"],
     link: { href: "/earnings", label: "My earnings" },
+  },
+  {
+    id: "upi-add",
+    question: "How do I add or change my UPI ID for payouts?",
+    answer:
+      "Open Settings → Payout details (UPI), type your UPI ID (like name@okbank) and the account holder name, then check the ID character by character in the confirmation box and tick that it is yours. A wrong UPI ID can send money to someone else and UPI transfers may not be reversible. A correct-looking format is not proof — the founder verifies the ID before any payout, and a changed ID waits a cooling-off period. Until then your earnings stay held for you, never given to anyone else.",
+    keywords: ["upi", "upi id", "vpa", "bank", "payout details", "change upi", "add upi", "held", "not paid", "where is my money"],
+    roles: ["founder", "manager", "sales", "developer"],
+    related: ["earnings-how"],
+    link: { href: "/settings#payout-details", label: "Payout details" },
   },
   {
     id: "payouts-how",

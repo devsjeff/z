@@ -12,6 +12,8 @@ export const LEDGER_KINDS = [
   "commission_reinstated",
   "developer_earned",
   "adjustment",
+  "developer_share",
+  "manager_share",
 ] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
@@ -21,6 +23,8 @@ export const LEDGER_KIND_LABELS: Record<LedgerKind, string> = {
   commission_reinstated: "Commission reinstated",
   developer_earned: "Delivery payment",
   adjustment: "Adjustment by the founder",
+  developer_share: "Developer share (25%)",
+  manager_share: "Manager share (15%)",
 };
 
 export const PAYOUT_STATUSES = [
@@ -99,6 +103,8 @@ export interface PayoutBalance {
   on_hold: number;
   in_payout: number;
   paid: number;
+  /** Why this person cannot be paid now (no / unverified / recently changed UPI ID). null = payable. */
+  hold_reason: string | null;
 }
 
 export function toBalance(row: Record<string, unknown>): PayoutBalance {
@@ -110,6 +116,7 @@ export function toBalance(row: Record<string, unknown>): PayoutBalance {
     on_hold: Number(row.on_hold) || 0,
     in_payout: Number(row.in_payout) || 0,
     paid: Number(row.paid) || 0,
+    hold_reason: typeof row.hold_reason === "string" && row.hold_reason ? row.hold_reason : null,
   };
 }
 

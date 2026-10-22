@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, payProject, verifyUpi, type TestDb } from "./harness";
 
 /**
  * The whole simulated business workflow in one database, using only the
@@ -85,7 +85,26 @@ describe("end-to-end workflow", () => {
       { kind: "commission_earned", amount: 336000 },
     ]);
 
-    // 8. Manager prepares, founder approves and records the transfer.
+    // 7b. At completion the pooled shares are credited: developer 25%, manager 15%; the company keeps 30%.
+    const shares = await t.admin<{ kind: string; beneficiary_id: string; amount: number }>(
+      "select kind, beneficiary_id, amount::int from earnings_ledger where project_id = $1 and kind in ('developer_share', 'manager_share') order by kind",
+      [projectId],
+    );
+    expect(shares).toEqual([
+      { kind: "developer_share", beneficiary_id: dev, amount: 400000 },
+      { kind: "manager_share", beneficiary_id: manager, amount: 240000 },
+    ]);
+    const [{ company }] = await t.admin<{ company: number }>(
+      "select sum(amount)::int as company from payment_allocations where project_id = $1 and role = 'company'",
+      [projectId],
+    );
+    expect(company).toBe(480000);
+
+    // 8. No UPI ID yet → the commission is held, not paid and not moved to anyone else.
+    await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: sales }), /Payout held: No UPI ID added/);
+    await verifyUpi(t, sales, founder);
+
+    // 9. Manager prepares, founder approves and records the transfer.
     const payoutId = await t.rpc<string>(manager, "create_payout", { p_beneficiary_id: sales, p_note: "Kiran Bakery" });
     await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true }), /permission/);
     await t.rpc(founder, "review_payout", { p_payout_id: payoutId, p_approve: true });

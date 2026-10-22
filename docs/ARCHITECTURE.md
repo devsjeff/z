@@ -66,7 +66,8 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 | `earnings_ledger` | Append-only commission / developer-pay entries (`ERN-…`): beneficiary, kind, project, payment, base amount, frozen rate, signed amount, payment mode. Written only by triggers and founder adjustments. Readable by the owner, managers and the founder. | → profiles, projects, payments |
 | `payouts` | Staff payout (`PO-…`): amount, status, method (`manual` / `razorpayx`), approver, transfer reference (unique), provider payout id. One open payout per person. | → profiles |
 | `payout_items` | Which ledger entries a payout contains; `released_at` is set when a payout is rejected, cancelled, failed or reversed. Partial unique index: an entry is in at most one live payout. | → payouts, earnings_ledger |
-| `payout_accounts` | Founder-only: RazorpayX fund account id (`fa_…`) and a short label per person. No bank or UPI details. | → profiles |
+| `payout_accounts` | Each person's payout UPI ID, account name, verification status (`unverified` / `pending_approval` / `verified` / `rejected`), who verified it, cooling-off end, RazorpayX contact / fund account / validation ids. Readable only by the person and the founder. | → profiles |
+| `payment_allocations` | Append-only split of every confirmed payment on new projects: sales / developer / manager / company / tax, with rate, base and reason (`confirmed`, `refund`, `dispute`, `reinstated`). Founder-only read. | → payments, projects |
 
 Indexes cover status, assignee, sales agent, client, deadline (open projects only), payment status, issue status and assignee, and audit time and entity.
 
@@ -116,6 +117,8 @@ src/components/site-templates/        one shared renderer + gallery, scaled live
 | Earnings ledger | all | all | own | own |
 | Prepare a payout | ✔ | ✔ (not for themselves) | — | — |
 | Approve / record / cancel payouts, ledger adjustments, payout rules | ✔ | — | — | — |
+| Add / change own payout UPI ID | ✔ | ✔ | ✔ | ✔ |
+| See others' UPI IDs, verify UPI IDs (not own), pause payouts | ✔ | — | — | — |
 | Permanently delete an account | ✔ | — (deactivate only) | — | — |
 
 Client accounts have no access to staff tables. They read their projects only through `get_client_projects()` / `get_client_project(id)`, which return a curated summary (no internal notes, attribution, staff contact details or audit data), and they can create and reply to their own support requests.

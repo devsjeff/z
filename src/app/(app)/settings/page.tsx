@@ -10,6 +10,10 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import { Button } from "@/components/ui/button";
 import { BusinessSettingsForm, ChangePasswordForm, PasswordLinkButton, ProfileForm } from "./settings-forms";
+import { UpiForm } from "@/components/earnings/upi-form";
+import { isMissingSchema } from "@/components/db-update-notice";
+import { DESTINATION_STATUS_LABELS, destinationTone, type DestinationStatus } from "@/lib/domain/upi";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -23,6 +27,23 @@ export default async function SettingsPage() {
   const me = meRow as { city?: string | null; district?: string | null } | null;
   const map = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value]));
   const env = getServerEnv();
+  // Own payout destination (RLS: only the owner and the founder can read it).
+  const { data: payoutRow, error: payoutError } = await supabase
+    .from("payout_accounts")
+    .select("upi_id, account_name, status, status_note, updated_at, cooling_off_until, verified_at")
+    .eq("profile_id", user.id)
+    .maybeSingle();
+  const payout = payoutRow as {
+    upi_id: string | null;
+    account_name: string | null;
+    status: Exclude<DestinationStatus, "missing">;
+    status_note: string | null;
+    updated_at: string;
+    cooling_off_until: string | null;
+    verified_at: string | null;
+  } | null;
+  const destStatus: DestinationStatus = payout?.upi_id ? payout.status : "missing";
+  const cooling = payout?.cooling_off_until && new Date(payout.cooling_off_until) > new Date() ? payout.cooling_off_until : null;
 
   return (
     <div className="grid max-w-3xl gap-6">
@@ -55,6 +76,39 @@ export default async function SettingsPage() {
           <PasswordLinkButton />
         </CardContent>
       </Card>
+      {!isMissingSchema(payoutError) && (
+        <Card id="payout-details">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              Payout details (UPI)
+              <ToneBadge tone={destinationTone(destStatus)}>{DESTINATION_STATUS_LABELS[destStatus]}</ToneBadge>
+            </CardTitle>
+            <CardDescription>
+              Your commission and project shares are sent to this UPI ID. Only you and the founder can see it. Until it is added and
+              verified, your earnings stay safely recorded as owed to you in the company account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            {payout?.upi_id && (
+              <dl className="grid gap-2">
+                <DetailRow label="Current UPI ID">
+                  <span className="font-mono">{payout.upi_id}</span>
+                </DetailRow>
+                <DetailRow label="Last updated">{formatDateTime(payout.updated_at)}</DetailRow>
+                <DetailRow label="Payout eligibility">
+                  {destStatus === "verified" && !cooling
+                    ? "Eligible"
+                    : cooling
+                      ? `Held — recently changed, eligible after ${formatDateTime(cooling)} if verified`
+                      : "Held — waiting for verification by the founder"}
+                </DetailRow>
+                {payout.status_note && destStatus === "rejected" && <DetailRow label="Reason">{payout.status_note}</DetailRow>}
+              </dl>
+            )}
+            <UpiForm current={payout?.upi_id ? { upi: payout.upi_id, name: payout.account_name ?? "" } : null} />
+          </CardContent>
+        </Card>
+      )}
       {isFounder && (
         <>
           <Card>

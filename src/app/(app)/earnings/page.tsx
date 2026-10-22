@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
-import { EarningsTiles, loadMyBalance } from "@/components/earnings/earnings-summary";
+import { EarningsTiles, HeldNotice, loadMyBalance } from "@/components/earnings/earnings-summary";
 
 export const metadata: Metadata = { title: "My earnings" };
 
@@ -42,7 +42,7 @@ export default async function EarningsPage() {
   const user = await requireCapability("earnings.view");
   const supabase = await createClient();
   // Filter by the person explicitly: the founder's "view as" reads with founder rights.
-  const [entries, payouts, balance] = await Promise.all([
+  const [entries, payouts, balance, pending] = await Promise.all([
     supabase
       .from("earnings_ledger")
       .select("id, reference, kind, amount, base_amount, rate_percent, stage, payment_mode, note, created_at, project:projects(id, reference, title)")
@@ -51,7 +51,10 @@ export default async function EarningsPage() {
       .limit(200),
     supabase.from("payouts").select("id, reference, amount, status, paid_on, created_at").eq("beneficiary_id", user.id).order("created_at", { ascending: false }).limit(50),
     loadMyBalance(supabase, user.id),
+    supabase.rpc("get_my_pending_shares"),
   ]);
+  // Developer / manager shares that are credited when the project is completed.
+  const pendingShares = (pending.data ?? []) as { project_id: string; reference: string; title: string; role: string; amount: number }[];
 
   if (entries.error && isMissingSchema(entries.error)) {
     return (
@@ -69,12 +72,39 @@ export default async function EarningsPage() {
       <PageHeader
         title="My earnings"
         description={
-          user.role === "developer"
-            ? "Delivery pay for completed projects, when the founder has set a rule. Payouts are approved by the founder."
-            : "Commission on customer payments confirmed by Razorpay, at the rate frozen on each project. Refunds and disputes reverse it automatically."
+          user.role === "sales"
+            ? "Your 30% commission on customer payments confirmed by Razorpay, at the rate frozen on each project. Refunds and disputes reverse it automatically."
+            : user.role === "developer"
+              ? "Your 25% share of confirmed customer payments on projects you build, credited when the project is completed. Refunds and disputes adjust it."
+              : "Your 15% share of confirmed customer payments on projects you manage (plus any referral commission), credited when the project is completed."
         }
       />
+      {balance && <HeldNotice balance={balance} />}
       {balance && <EarningsTiles balance={balance} />}
+      {pendingShares.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Waiting for project completion</CardTitle>
+            <CardDescription>
+              Your share of payments already confirmed on these projects. It is credited when the project is completed; refunds before then reduce it.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              {pendingShares.map((p) => (
+                <li key={`${p.project_id}-${p.role}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/projects/${p.project_id}`} className="text-primary hover:underline">
+                    {p.reference} · {p.title}
+                  </Link>
+                  <span className="tabular-nums">
+                    {p.role === "developer" ? "Developer share" : "Manager share"}: <strong>{formatMoney(Number(p.amount))}</strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

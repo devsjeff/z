@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { ActionDialog, useServerAction } from "@/components/forms/action-dialog";
 import { NativeSelect } from "@/components/forms/native-select";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/domain/money";
@@ -17,9 +18,12 @@ import {
   createPayoutAction,
   recordManualPayoutAction,
   reviewPayoutAction,
+  reviewDestinationAction,
+  runPayoutsNowAction,
   sendProviderPayoutAction,
-  setPayoutAccountAction,
+  setPayoutsPausedAction,
   updatePayoutRulesAction,
+  validateDestinationAction,
 } from "./actions";
 
 export function PreparePayoutButton({ beneficiaryId, name, amount }: { beneficiaryId: string; name: string; amount: number }) {
@@ -154,36 +158,91 @@ export function ProviderPayoutButtons({ payoutId, canSend, canCheck }: { payoutI
   );
 }
 
-export function PayoutAccountForm({ profileId, current }: { profileId: string; current: { id: string; label: string } | null }) {
-  const [fundId, setFundId] = useState(current?.id ?? "");
-  const [label, setLabel] = useState(current?.label ?? "");
+export function DestinationReviewButtons({ profileId, name, upi, canValidate }: { profileId: string; name: string; upi: string; canValidate: boolean }) {
   const { pending, run } = useServerAction();
   return (
-    <form
-      className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run(() => setPayoutAccountAction(profileId, fundId, label));
-      }}
-    >
-      <div className="grid gap-1.5">
-        <Label htmlFor="fund-id">RazorpayX fund account id</Label>
-        <Input id="fund-id" value={fundId} onChange={(e) => setFundId(e.target.value)} placeholder="fa_…" maxLength={60} autoComplete="off" />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="fund-label">Label (no full account numbers)</Label>
-        <Input id="fund-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="UPI ending 21" maxLength={60} />
-      </div>
-      <Button type="submit" variant="outline" disabled={pending}>
-        {pending && <Loader2 className="animate-spin" />}
-        Save
-      </Button>
-    </form>
+    <div className="flex flex-wrap gap-2">
+      {canValidate && (
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => validateDestinationAction(profileId))}>
+          {pending && <Loader2 className="animate-spin" />}
+          Validate with RazorpayX
+        </Button>
+      )}
+      <ActionDialog
+        trigger={<Button size="sm">Approve</Button>}
+        title={`Verify the UPI ID of ${name}`}
+        description={`Approve ${upi} only after the RazorpayX name matches or ${name} confirmed an INR 1 test transfer. You cannot verify your own UPI ID.`}
+        confirmLabel="Mark verified"
+        noteLabel="How did you check it?"
+        noteRequired
+        onConfirm={(note) => reviewDestinationAction(profileId, true, note)}
+      />
+      <ActionDialog
+        trigger={
+          <Button size="sm" variant="outline">
+            Reject
+          </Button>
+        }
+        title={`Reject the UPI ID of ${name}`}
+        description="The person is asked to add a correct UPI ID. Their earnings stay held, not lost."
+        confirmLabel="Reject"
+        destructive
+        noteLabel="Reason"
+        noteRequired
+        onConfirm={(note) => reviewDestinationAction(profileId, false, note)}
+      />
+    </div>
   );
 }
 
-export function PayoutRulesForm({ holdDays, developer }: { holdDays: number; developer: DeveloperCompensation }) {
+export function PauseToggle({ paused }: { paused: boolean }) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button size="sm" variant={paused ? "default" : "destructive"}>
+          {paused ? "Resume payouts" : "Pause all payouts"}
+        </Button>
+      }
+      title={paused ? "Resume RazorpayX payouts" : "Pause all RazorpayX payouts"}
+      description={
+        paused
+          ? "Automatic and founder-sent RazorpayX payouts can run again. Held money is unchanged."
+          : "No new RazorpayX transfer starts until you resume. Customer payments, the ledger and existing records are not affected."
+      }
+      confirmLabel={paused ? "Resume" : "Pause now"}
+      destructive={!paused}
+      onConfirm={() => setPayoutsPausedAction(!paused)}
+    />
+  );
+}
+
+export function RunPayoutsNowButton() {
+  const { pending, run } = useServerAction();
+  return (
+    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => runPayoutsNowAction())}>
+      {pending && <Loader2 className="animate-spin" />}
+      Run automatic payouts now
+    </Button>
+  );
+}
+
+export function PayoutRulesForm({
+  holdDays,
+  developer,
+  automatic,
+  coolingHours,
+  minAmount,
+}: {
+  holdDays: number;
+  developer: DeveloperCompensation;
+  automatic: boolean;
+  coolingHours: number;
+  minAmount: number;
+}) {
   const [hold, setHold] = useState(String(holdDays));
+  const [auto, setAuto] = useState(automatic);
+  const [cool, setCool] = useState(String(coolingHours));
+  const [min, setMin] = useState(String(minAmount / 100));
   const [mode, setMode] = useState<DeveloperCompensation["mode"]>(developer.mode);
   const [amount, setAmount] = useState(developer.mode === "fixed" ? String(developer.amount / 100) : "");
   const [percent, setPercent] = useState(developer.mode === "percent" ? String(developer.percent) : "");
@@ -199,6 +258,9 @@ export function PayoutRulesForm({ holdDays, developer }: { holdDays: number; dev
             devMode: mode,
             devAmountRupees: Number(amount) || 0,
             devPercent: Number(percent) || 0,
+            automatic: auto,
+            coolingHours: Number(cool),
+            minAmountRupees: Number(min),
           }),
         );
       }}
@@ -210,7 +272,25 @@ export function PayoutRulesForm({ holdDays, developer }: { holdDays: number; dev
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor="dev-mode">Developer delivery pay</Label>
+          <Label htmlFor="cool-hours">UPI change cooling-off (hours)</Label>
+          <Input id="cool-hours" type="number" min={0} max={720} step={1} value={cool} onChange={(e) => setCool(e.target.value)} />
+          <p className="text-muted-foreground text-xs">After someone changes their UPI ID, no payout goes to it for this long.</p>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="min-amount">Smallest automatic payout (INR)</Label>
+          <Input id="min-amount" type="number" min={1} max={100000} step={1} value={min} onChange={(e) => setMin(e.target.value)} />
+        </div>
+      </div>
+      <label className="flex items-start gap-3 text-sm">
+        <Checkbox checked={auto} onCheckedChange={(v) => setAuto(v === true)} aria-label="Automatic payouts" />
+        <span>
+          <strong>Automatic payouts.</strong> Once a day, everyone with a verified UPI ID and money past the refund hold is paid through
+          RazorpayX without a manual approval. Needs PAYOUTS_MODE=razorpayx on the server. Off means every payout waits for your approval.
+        </span>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="dev-mode">Developer delivery pay (older projects only)</Label>
           <NativeSelect id="dev-mode" value={mode} onChange={(e) => setMode(e.target.value as DeveloperCompensation["mode"])}>
             <option value="off">Off (not configured)</option>
             <option value="fixed">Fixed amount per completed project</option>
@@ -231,8 +311,8 @@ export function PayoutRulesForm({ holdDays, developer }: { holdDays: number; dev
         )}
       </div>
       <p className="text-muted-foreground text-xs">
-        The rule is saved on each project when its developer is assigned and paid when the project is completed (shared equally with a
-        second developer). Changing it later does not change projects already assigned.
+        Projects created since the 30/25/15/30 split pay developers their 25% share instead. This older rule applies only to projects
+        from before the split: it is saved on each project when its developer is assigned and paid at completion.
       </p>
       <Button type="submit" className="w-fit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}

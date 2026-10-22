@@ -47,6 +47,7 @@ describe("payout vocabulary", () => {
       on_hold: 0,
       in_payout: 0,
       paid: 5,
+      hold_reason: null,
     });
   });
 });

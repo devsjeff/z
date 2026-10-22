@@ -59,6 +59,7 @@ describe("question matching", () => {
     ["manager", "same phone duplicate enquiry", "lead-duplicates"],
     ["sales", "when do I earn commission", "earnings-how"],
     ["founder", "how do I approve a payout for an agent", "payouts-how"],
+    ["developer", "how do I change my upi id", "upi-add"],
   ] as const)("%s: %s → %s", (role, question, expected) => {
     const [best] = findAnswers(question, role);
     expect(best?.entry.id).toBe(expected);

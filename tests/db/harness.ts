@@ -229,3 +229,28 @@ export async function payProject(t: TestDb, projectId: string, manager: string, 
   });
   return id;
 }
+
+/**
+ * Give a staff member a verified payout UPI ID the legitimate way: they add it
+ * (confirming the warning), the founder reviews it. Optionally attach a
+ * RazorpayX fund account as the validation job would.
+ */
+export async function verifyUpi(t: TestDb, person: string, founder: string, options: { fundAccountId?: string } = {}) {
+  const upi = `${person.slice(0, 8)}@okbank`;
+  await t.rpc(person, "set_my_payout_upi", { p_upi_id: upi, p_account_name: "Test Person", p_confirmed: true });
+  if (options.fundAccountId) {
+    await t.rpc("service", "record_upi_validation", {
+      p_profile_id: person, p_upi_id: upi, p_contact_id: "cont_TEST000001", p_fund_account_id: options.fundAccountId,
+      p_validation_id: "fav_TEST000001", p_account_status: "active", p_registered_name: "TEST PERSON",
+    });
+  }
+  await t.rpc(founder, "review_payout_destination", { p_profile_id: person, p_approve: true, p_note: "Name matches, INR 1 test received" });
+  return upi;
+}
+
+/** Turn a project back into a pre-split (legacy) project, as if it existed before the split migration. */
+export async function makeLegacyProject(t: TestDb, projectId: string) {
+  await t.admin("select set_config('zep.attribution_change', 'on', false)");
+  await t.admin("update projects set commission_split = null where id = $1", [projectId]);
+  await t.admin("select set_config('zep.attribution_change', 'off', false)");
+}

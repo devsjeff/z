@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { authEmailRedirect } from "@/lib/app-url";
 import { PRIORITIES } from "@/lib/validation/intake";
+import { isValidUpiFormat, normalizeUpi } from "@/lib/domain/upi";
 
 export async function updateProfileAction(fullName: string, phone: string, city = "", district = ""): Promise<ActionResult> {
   const auth = await actionUser(undefined, { allowClient: true });
@@ -100,4 +101,24 @@ export async function changeOwnPasswordAction(password: string, confirm: string)
   const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
   if (signOutError) console.error("[settings] global sign-out failed after password change", { status: signOutError.status });
   redirect("/login?passwordChanged=1");
+}
+
+/**
+ * Staff: add or change their own payout UPI ID. The browser must send the
+ * explicit confirmation from the wrong-UPI warning; the database checks the
+ * format again, records an audit event (masked), resets verification and
+ * starts the cooling-off period.
+ */
+export async function setMyUpiAction(upiId: string, accountName: string, confirmed: boolean): Promise<ActionResult> {
+  const auth = await actionUser();
+  if (auth.error) return auth.error;
+  if (confirmed !== true) return fail("Please read the warning and confirm that the UPI ID is correct and belongs to you.");
+  const upi = normalizeUpi(String(upiId ?? ""));
+  if (!isValidUpiFormat(upi)) return fail("Enter a UPI ID like name@bank (letters, numbers, dot, dash or underscore before the @).");
+  const name = String(accountName ?? "").trim();
+  if (name.length < 2 || name.length > 120) return fail("Enter the account holder name exactly as your bank shows it.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_my_payout_upi", { p_upi_id: upi, p_account_name: name, p_confirmed: true });
+  if (error) return fail(dbErrorMessage(error, "set_my_payout_upi"));
+  return ok(undefined, "UPI ID saved. Payouts start after it is verified.");
 }

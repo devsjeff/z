@@ -85,6 +85,26 @@ Only after test mode works end to end:
 - **Changing the agent on a project** is possible only through `set_project_acquisition` by the founder or a manager, with a reason of at least 10 characters. A trigger refuses any other change to `acquisition`, `referral_agent_id`, `commission_percent` or `discount_percent`. Managers cannot credit themselves. Old and new agent and the reason are audited, and both agents are notified. Enquiries keep their original referrer permanently.
 - Commission and discount are internal: never shown on public pages, in `/portal`, or returned by `get_client_project*`.
 
+## Commission split (30 / 25 / 15 / 30)
+
+Every project created after migration `20261104000100` has `commission_split` frozen on it: **sales agent 30%, developer 25%, manager 15%, founder/company 30%**. Projects that existed before keep their original rule (agent commission only, plus the optional developer rule) — nothing historical is recalculated.
+
+| Customer pays | Agent | Developer | Manager | Company |
+|---|---|---|---|---|
+| ₹4,000 | ₹1,200 | ₹1,000 | ₹600 | ₹1,200 |
+| ₹5,000 | ₹1,500 | ₹1,250 | ₹750 | ₹1,500 |
+| ₹9,000 | ₹2,700 | ₹2,250 | ₹1,350 | ₹2,700 |
+| ₹16,000 | ₹4,800 | ₹4,000 | ₹2,400 | ₹4,800 |
+
+- **Per confirmed payment, from the money actually received.** The booking (30%) and the final balance are split separately when each is confirmed by Razorpay; together they equal the split of the total, so nothing is counted twice. Every split is written to the append-only `payment_allocations` table (one row per role per change).
+- **Partial payments:** payment links do not allow partial payment. If one happens anyway, nothing is allocated until that request is fully paid.
+- **Refunds and disputes:** the allocation follows the money we kept (`amount_paid − amount_refunded`; 0 while disputed). Each change adds negative (or reinstating) rows — history is never edited.
+- **Taxes:** if the accepted quote includes GST, the tax part (taxable ÷ total) is excluded from the base and recorded as `tax` — it is owed to the government, not split.
+- **Payment gateway fees** are not deducted from staff shares; the company absorbs them from its share.
+- **Rounding:** each staff share is rounded to the nearest paisa; the company share is the remainder, so the parts always add up to the payment exactly.
+- **When each share is credited:** the agent's 30% as soon as the payment is confirmed. Developer (25%) and manager (15%) shares collect per project and are credited when the project is **completed** (the existing policy for delivery pay; the booking is paid before anyone is assigned). A refund after completion adjusts them. Two developers share equally. The manager is the project's `manager_id` if that account is a manager.
+- **Nobody in a role** (direct customer without an agent, or a project managed by the founder): that share stays with the company and is shown as such. It is never given to another staff member.
+
 ## Commission ledger
 
 `earnings_ledger` is an **append-only** record (a trigger blocks update/delete, even for the service role). Entries are written by database triggers, never by the browser:
@@ -101,6 +121,34 @@ Only after test mode works end to end:
 Rules: unpaid, partially paid, failed, expired or mismatched payments earn nothing. Direct customers (no agent) earn nothing. The rate is the one saved on the project when it was created (30% default today); changing the default later does not change existing projects. Changing the agent on a project affects payments confirmed afterwards; correct earlier entries with a founder adjustment. Entries from simulated payments are labelled *Simulated*.
 
 **Developer compensation** is **off** until the founder sets it on *Staff payouts → Payout rules*: a fixed amount per completed project, or a percentage of the money collected. The rule is copied onto each project when its lead developer is assigned (`projects.developer_compensation`) and paid when the project reaches `completed`, split equally with a co-developer. Projects assigned while it was off never earn it retroactively.
+
+## UPI payout destinations
+
+Every founder, manager, sales agent and developer adds their UPI ID under **Settings → Payout details (UPI)**:
+
+1. The format is checked in the browser and again in the database (`name@handle`). A valid format does **not** prove the ID exists or belongs to the person — the page says so.
+2. Before saving, a warning dialog shows the UPI ID in large type with the required text ("IMPORTANT: Verify your UPI ID carefully before saving…"). Saving needs an explicit tick; the database refuses the call without it.
+3. Every save of a new UPI ID: status goes back to **not verified**, any RazorpayX fund account is cleared, a **cooling-off** period starts for changes (`payout_upi_cooling_hours`, default 24), the person and the founder are notified, and an audit event is written with masked values only (`as****@okhdfc`).
+4. **Verification** (founder, on *Staff payouts → UPI IDs to verify*): with RazorpayX enabled, *Validate with RazorpayX* registers a contact + VPA fund account and runs a fund-account validation; compare the registered name, then approve. Without RazorpayX, verify manually (e.g. an INR 1 test transfer) and approve with a note. Nobody can verify their own UPI ID; a founder's own ID needs another founder.
+5. Only the person and the founder can read a UPI ID (RLS); managers and other staff cannot.
+
+**Held money.** While someone has no UPI ID, an unverified/rejected one, or is in cooling-off, their earnings stay in the ledger as owed and **held in the company account**: no payout can be prepared, recorded or sent, nothing is marked paid, and nothing moves to anyone else. Their *My earnings* page and the founder dashboard show the held amount and the reason. Once the UPI ID is verified (and cooling-off has passed), the held amount becomes payable.
+
+## Automatic payouts
+
+Off by default. Requires all of: `PAYOUTS_MODE=razorpayx` with RazorpayX keys and account number, the founder's *Automatic payouts* switch (*Staff payouts → Payout rules*), and payouts not paused.
+
+1. Razorpay Checkout → verified webhook → `apply_payment_event` records the payment once.
+2. Triggers write the allocation and the ledger entries (above), exactly once per change.
+3. Once a day (`/api/cron/payouts`, Vercel Cron, `CRON_SECRET`) — or when the founder presses *Run automatic payouts now* — the job:
+   - reconciles every unfinished RazorpayX payout first (by payout id, or by our reference),
+   - creates one automatic payout per eligible person: verified UPI ID, past cooling-off, money past the refund hold, at least the minimum amount (`payout_min_amount`, default ₹100), no payout already open,
+   - sends each with `POST /v1/payouts` (mode `UPI`, `X-Payout-Idempotency` = our payout reference).
+4. A payout is **paid only when RazorpayX reports `processed`** (API response, verified `payout.*` webhook or reconciliation). `queued`/`pending`/`processing` → processing; `failed`/`rejected`/`cancelled` → failed and the money returns to the balance; `reversed` → reversed and returns to the balance; any unknown status keeps the payout as it is and flags it.
+5. **Ambiguous requests** (timeout, 5xx) are flagged *needs a status check* and are not re-sent. The next run looks the payout up at RazorpayX; only if RazorpayX has no payout with that reference after 15 minutes is the same request (same idempotency key) sent again — and only if the UPI ID is still verified.
+6. **Emergency stop:** *Pause all payouts* on *Staff payouts* stops every new RazorpayX transfer (automatic or founder-sent). Customer payments, the ledger and existing records are not affected.
+
+The portal does not read the RazorpayX balance; check it in the RazorpayX dashboard. With `queue_if_low_balance`, RazorpayX queues payouts until funds arrive.
 
 ## Staff payouts
 
@@ -124,11 +172,13 @@ side exits: cancelled (before money moves), failed / reversed (provider or bank)
 Leave `PAYOUTS_MODE=manual` until all of this is done. Nothing in the app reports a payout as paid unless RazorpayX says `processed`.
 
 1. Activate RazorpayX for the business (separate KYC) and note the **account number** money is sent from. Try everything in **test mode** first.
-2. For each person, create a Contact and a Fund Account (bank or UPI) in the RazorpayX dashboard. The portal stores only the `fa_…` id and a short label (founder-only table `payout_accounts`) — never account numbers or UPI ids.
+2. Staff add their own UPI IDs in Settings. *Validate with RazorpayX* creates the Contact and the VPA Fund Account through the API and stores only their ids (`cont_…`, `fa_…`). Fund-account validation must be enabled on the RazorpayX account (it may cost a small fee per check); otherwise verify manually.
 3. Set server env vars: `PAYOUTS_MODE=razorpayx` and `RAZORPAYX_ACCOUNT_NUMBER`. The existing `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` are used for the API.
-4. In the Razorpay webhook settings add `payout.queued`, `payout.pending`, `payout.processed`, `payout.reversed`, `payout.failed` and `payout.rejected` to the same URL (`/api/webhooks/razorpay`, same secret).
+4. In the Razorpay webhook settings add `payout.queued`, `payout.pending`, `payout.processed`, `payout.reversed`, `payout.failed` and `payout.rejected` to the same URL (`/api/webhooks/razorpay`, same secret). Make sure `CRON_SECRET` is set so `/api/cron/payouts` runs daily.
 5. On an approved payout the founder sees *Send via RazorpayX*. The server calls `POST /v1/payouts` with `X-Payout-Idempotency` = the payout reference, so a retry after a timeout cannot send money twice. If the outcome is unknown the payout stays *queued*; *Check status / retry* repeats the same request or reads the payout from RazorpayX.
-6. Do a ₹1 test payout end to end before using live keys.
+6. Do a ₹1 test payout end to end in **test mode** before using live keys. Then switch on *Automatic payouts* only when manual RazorpayX payouts have worked.
+
+**Before enabling live automatic payouts:** RazorpayX KYC and activation done; live keys and account number set in Production only; live `payout.*` webhook added; fund-account validation available or a manual verification routine agreed; every staff UPI ID verified; a test payout to each person checked; the founder knows where *Pause all payouts* is.
 
 ## What is never stored
 

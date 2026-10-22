@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, payProject, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, makeLegacyProject, payProject, verifyUpi, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string, dev2: string, client: string;
@@ -187,7 +187,9 @@ describe("commission ledger", () => {
 
 describe("developer compensation", () => {
   it("stays off until configured, then uses the rule snapshotted at assignment", async () => {
+    // The optional developer rule applies to projects from before the 30/25/15/30 split.
     const before = await newProject();
+    await makeLegacyProject(t, before);
     await completeProject(before);
     expect((await entries(before)).filter((r) => r.kind === "developer_earned")).toEqual([]);
 
@@ -197,6 +199,7 @@ describe("developer compensation", () => {
     );
     await t.rpc(founder, "update_app_setting", { p_key: "developer_compensation", p_value: { mode: "percent", percent: 10 } });
     const shared = await newProject();
+    await makeLegacyProject(t, shared);
     await completeProject(shared, [dev, dev2]);
     // A rule change after assignment does not affect the agreed rule.
     await t.rpc(founder, "update_app_setting", { p_key: "developer_compensation", p_value: { mode: "fixed", amount: 99900 } });
@@ -216,6 +219,9 @@ describe("payouts", () => {
   });
 
   it("waits for the refund hold, and only managers or the founder prepare payouts", async () => {
+    await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: otherSales }), /Payout held: No UPI ID added/);
+    await verifyUpi(t, otherSales, founder);
+    await verifyUpi(t, sales, founder, { fundAccountId: "fa_SALES0000001" });
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: otherSales }), /Nothing is ready to pay yet/);
     await t.rpc(founder, "update_app_setting", { p_key: "payout_hold_days", p_value: 0 });
     await expectDbError(t.rpc(otherSales, "create_payout", { p_beneficiary_id: otherSales }), /permission/);
@@ -293,15 +299,12 @@ describe("payouts", () => {
     await expectDbError(t.rpc(founder, "queue_provider_payout", { p_payout_id: payoutId, p_actor: founder }), /permission denied/);
     await expectDbError(t.rpc(founder, "apply_payout_event", { p_reference: "x", p_provider_payout_id: "pout_1", p_provider_status: "processed" }), /permission denied/);
     await expectDbError(t.rpc("service", "queue_provider_payout", { p_payout_id: payoutId, p_actor: manager }), /Only the founder/);
-    await expectDbError(t.rpc("service", "queue_provider_payout", { p_payout_id: payoutId, p_actor: founder }), /fund account/);
-
-    await expectDbError(t.rpc(manager, "set_payout_account", { p_profile_id: sales, p_fund_account_id: "fa_ABCDEF123", p_label: "UPI" }), /permission/);
-    await t.rpc(founder, "set_payout_account", { p_profile_id: sales, p_fund_account_id: "fa_ABCDEF123", p_label: "UPI ending 21" });
-    expect(await t.query(sales, "select * from payout_accounts")).toEqual([]);
+    // Staff see only their own destination; managers see none.
+    expect((await t.query<{ profile_id: string }>(sales, "select profile_id from payout_accounts")).map((r) => r.profile_id)).toEqual([sales]);
     expect(await t.query(manager, "select * from payout_accounts")).toEqual([]);
 
     const queued = await t.rpc<{ reference: string; fund_account_id: string }>("service", "queue_provider_payout", { p_payout_id: payoutId, p_actor: founder });
-    expect(queued.fund_account_id).toBe("fa_ABCDEF123");
+    expect(queued.fund_account_id).toBe("fa_SALES0000001");
     // The manual path is closed once the provider owns the payout.
     await expectDbError(
       t.rpc(founder, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTR55555", p_paid_on: new Date().toISOString().slice(0, 10) }),

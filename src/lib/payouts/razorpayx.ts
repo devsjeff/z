@@ -65,7 +65,8 @@ export function createPayout(input: { reference: string; amount: number; currenc
       fund_account_id: input.fundAccountId,
       amount: input.amount,
       currency: input.currency,
-      mode: "IMPS",
+      // Fund accounts are UPI (VPA) destinations, so the transfer mode is UPI.
+      mode: "UPI",
       purpose: "payout",
       queue_if_low_balance: true,
       reference_id: input.reference.slice(0, 40),
@@ -77,6 +78,53 @@ export function createPayout(input: { reference: string; amount: number; currenc
 
 export function fetchPayout(id: string) {
   return call<PayoutEntity>("GET", `/payouts/${encodeURIComponent(id)}`);
+}
+
+/** Find a payout by our reference (used before ever re-sending an ambiguous request). */
+export async function findPayoutByReference(reference: string): Promise<PayoutEntity | null> {
+  const account = encodeURIComponent(getServerEnv().razorpayxAccountNumber);
+  const list = await call<{ items?: PayoutEntity[] }>("GET", `/payouts?account_number=${account}&reference_id=${encodeURIComponent(reference)}`);
+  return list.items?.find((p) => p.reference_id === reference) ?? null;
+}
+
+export interface ValidationEntity {
+  id: string;
+  status: string;
+  results?: { account_status?: string | null; registered_name?: string | null } | null;
+}
+
+/**
+ * Register a UPI ID with RazorpayX and ask RazorpayX to validate it. The
+ * result (active / invalid and the registered name) goes to the founder, who
+ * still approves the destination. Validation may cost a small fee per check.
+ */
+export async function validateUpiDestination(input: { profileId: string; name: string; upi: string }) {
+  const contact = await call<{ id: string }>("POST", "/contacts", {
+    name: input.name.slice(0, 50),
+    type: "employee",
+    reference_id: input.profileId.slice(0, 40),
+  });
+  const fundAccount = await call<{ id: string }>("POST", "/fund_accounts", {
+    contact_id: contact.id,
+    account_type: "vpa",
+    vpa: { address: input.upi },
+  });
+  const validation = await call<ValidationEntity>("POST", "/fund_accounts/validations", {
+    account_number: getServerEnv().razorpayxAccountNumber,
+    fund_account: { id: fundAccount.id },
+    notes: { purpose: "ZEP payout destination check" },
+  });
+  return { contactId: contact.id, fundAccountId: fundAccount.id, validation };
+}
+
+export function fetchValidation(id: string) {
+  return call<ValidationEntity>("GET", `/fund_accounts/validations/${encodeURIComponent(id)}`);
+}
+
+/** RazorpayX validation → what public.record_upi_validation understands (null = still pending). */
+export function validationAccountStatus(v: ValidationEntity): "active" | "invalid" | null {
+  if (v.status !== "completed") return null;
+  return v.results?.account_status === "active" ? "active" : "invalid";
 }
 
 export function payoutFailureText(p: PayoutEntity): string | null {

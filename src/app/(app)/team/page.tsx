@@ -347,7 +347,8 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                       {!s.is_active && !viewing && !isSelf && canRevokeAccess(user.role, s.role) && !blockedForMe && (
                         <>
                           <RestoreStaffAccessButton userId={s.id} name={s.full_name} role={s.role} phone={s.phone ?? ""} city={s.city ?? ""} district={s.district ?? ""} />
-                          <DeleteStaffAccountButton userId={s.id} name={s.full_name} role={s.role} />
+                          {/* Permanent deletion is founder-only (also enforced in the database). */}
+                          {isFounder && <DeleteStaffAccountButton userId={s.id} name={s.full_name} role={s.role} />}
                         </>
                       )}
                       {manageable && s.role === "client" && clientsSupported && (

@@ -12,13 +12,19 @@ beforeAll(async () => {
 });
 
 describe("permanent account deletion", () => {
-  it("allows a manager to prepare deletion only for revoked sales accounts", async () => {
+  it("never lets a manager permanently delete any account, even by calling the database directly", async () => {
     const sales = await t.createStaff("sales", "Revoked sales", false);
-    const result = await t.rpc<{ role: string; email: string }>(manager, "assert_staff_account_deletable", { p_user_id: sales });
-    expect(result.role).toBe("sales");
-
     const developer = await t.createStaff("developer", "Revoked developer", false);
-    await expectDbError(t.rpc(manager, "assert_staff_account_deletable", { p_user_id: developer }), /managers may permanently delete.*sales/i);
+    for (const target of [sales, developer]) {
+      await expectDbError(t.rpc(manager, "assert_staff_account_deletable", { p_user_id: target }), /only the founder can permanently delete/i);
+      await expectDbError(
+        t.rpc(manager, "record_staff_account_deleted", { p_user_id: target, p_role: "sales", p_email: "x@example.test" }),
+        /only the founder/i,
+      );
+    }
+    // The founder may (for accounts without business history).
+    const result = await t.rpc<{ role: string; email: string }>(founder, "assert_staff_account_deletable", { p_user_id: sales });
+    expect(result.role).toBe("sales");
   });
 
   it("requires deactivation and protects founder accounts and self-deletion", async () => {
@@ -55,7 +61,7 @@ describe("permanent account deletion", () => {
     await t.admin("delete from auth.users where id = $1", [developer]);
     await expectDbError(
       t.rpc(manager, "record_staff_account_deleted", { p_user_id: developer, p_role: "developer", p_email: "dev@example.test" }),
-      /cannot record deletion/i,
+      /only the founder/i,
     );
   });
 });

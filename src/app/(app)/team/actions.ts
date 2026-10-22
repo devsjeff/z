@@ -286,6 +286,7 @@ export async function revokeInvitationAction(userId: string): Promise<ActionResu
 export async function deleteStaffAccountAction(userId: string): Promise<ActionResult> {
   const auth = await actionUser("accounts.manage");
   if (auth.error) return auth.error;
+  if (auth.user.role !== "founder") return fail("Only the founder can permanently delete an account. Deactivate it instead.");
   if (!uuid.safeParse(userId).success || userId === auth.user.id) return fail("Choose a different account to delete.");
 
   const supabase = await createClient();

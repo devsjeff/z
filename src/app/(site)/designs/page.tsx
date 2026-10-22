@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Eye, Search, X } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { ScaledPreview } from "@/components/site-templates/scaled-preview";
+import { TemplateThumbnail } from "@/components/site-templates/template-thumbnail";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, isCategory } from "@/lib/domain/page-templates";
 import { DESIGN_TIER_LABELS, DESIGN_TIERS, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
 import { searchTemplates, SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   description: "Browse visual sample designs for informational business websites and request a written quote. Samples use fictional content.",
   alternates: { canonical: "/designs" },
 };
+
+/** Cards rendered per step. Each card is a scaled website, so phones get a few at a time. */
+const PAGE_SIZE = 12;
 
 function one(v: string | string[] | undefined) {
   return (Array.isArray(v) ? v[0] : v)?.slice(0, 80) ?? "";
@@ -47,6 +50,8 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
   if (tierFilter) results = results.filter((t) => templateTier(t) === tierFilter);
   if (styleFilter) results = results.filter((t) => templateStyles(t).includes(styleFilter));
   if (sort === "newest") results = latestTemplates(results, results.length);
+  const shown = Math.min(Math.max(Number.parseInt(one(sp.n), 10) || PAGE_SIZE, PAGE_SIZE), results.length);
+  const visible = results.slice(0, shown);
 
   const params = { q, category, package: pkg?.slug ?? "", tier: tierFilter, style: styleFilter, sort: sort === "newest" ? "newest" : "", all: showAll ? "1" : "" };
   const href = (over: Partial<typeof params>) => {
@@ -172,7 +177,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
       )}
 
       <p className="text-sm text-white/55" aria-live="polite">
-        Showing {results.length} design{results.length === 1 ? "" : "s"}
+        Showing {shown < results.length ? `${shown} of ${results.length}` : results.length} design{results.length === 1 ? "" : "s"}
         {pkg && !showAll && !tierFilter && (
           <>
             {" "}
@@ -199,7 +204,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         </div>
       ) : (
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((t, i) => {
+          {visible.map((t) => {
             const tier = templateTier(t);
             return (
               <li key={t.id} className="min-w-0">
@@ -207,7 +212,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                   {/* Not a link: the preview contains the sample site's own anchors (nested <a> is invalid). */}
                   <div className="relative overflow-hidden">
                     <div className="transition duration-500 group-hover:scale-[1.03]">
-                      <ScaledPreview template={t} lazy={i > 5} />
+                      <TemplateThumbnail template={t} />
                     </div>
                     <span
                       className={cn(
@@ -257,6 +262,15 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
             );
           })}
         </ul>
+      )}
+      {shown < results.length && (
+        <div className="flex justify-center">
+          <Button asChild variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
+            <Link href={`${href({})}${href({}).includes("?") ? "&" : "?"}n=${shown + PAGE_SIZE}`} scroll={false}>
+              Show {Math.min(PAGE_SIZE, results.length - shown)} more designs
+            </Link>
+          </Button>
+        </div>
       )}
 
       <div className="grid justify-items-center gap-3 rounded-3xl border border-white/10 bg-gradient-to-r from-[#2a1650] to-[#1c1331] p-10 text-center">

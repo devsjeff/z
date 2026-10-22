@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, CircleDot, MessageCircle, Phone } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { ScaledPreview } from "@/components/site-templates/scaled-preview";
+import { TemplateThumbnail } from "@/components/site-templates/template-thumbnail";
 import type { SiteTemplate } from "@/lib/site-templates/types";
 import { siteContact } from "./content";
 
@@ -46,7 +46,7 @@ export function Section({ id, children, className, tone = "base" }: { id?: strin
     <section
       id={id}
       className={cn(
-        "relative scroll-mt-20 overflow-hidden",
+        "site-section relative scroll-mt-20 overflow-hidden",
         tone === "deep" && "bg-[#0d0719]/70",
         tone === "glow" && "bg-gradient-to-b from-[#1a0f33] to-[#120a22]",
         className,
@@ -70,7 +70,7 @@ export function LaptopMockup({ template, className, url = "your-business.in" }: 
           <span className="ml-2 truncate rounded bg-white/8 px-2 py-0.5 text-[10px] text-white/50">{url}</span>
         </div>
         <div className="overflow-hidden rounded-md">
-          <ScaledPreview template={template} aspectRatio="16 / 10" />
+          <TemplateThumbnail template={template} aspectRatio="16 / 10" />
         </div>
       </div>
       <div className="mx-auto h-3 w-[104%] -translate-x-[2%] rounded-b-xl bg-gradient-to-b from-[#3b3150] to-[#1c1331]" />
@@ -84,7 +84,7 @@ export function PhoneMockup({ template, className }: { template: SiteTemplate; c
     <div className={cn("relative rounded-[2rem] border-4 border-[#2a2140] bg-[#0b0614] p-1.5 shadow-2xl shadow-black/50", className)}>
       <div aria-hidden className="absolute top-2.5 left-1/2 z-10 h-4 w-16 -translate-x-1/2 rounded-full bg-[#0b0614]" />
       <div className="overflow-hidden rounded-[1.5rem]">
-        <ScaledPreview template={template} baseWidth={390} aspectRatio="9 / 19" />
+        <TemplateThumbnail template={template} baseWidth={390} aspectRatio="9 / 19" />
       </div>
     </div>
   );
@@ -227,7 +227,7 @@ export function FloatingActions() {
           <MessageCircle className="size-7" />
         </a>
       )}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#120a22]/95 p-3 backdrop-blur sm:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#120a22] p-3 sm:hidden">
         <Button asChild className="h-12 w-full rounded-full text-base tracking-wide uppercase">
           <Link href="/contact">Get a free quote</Link>
         </Button>

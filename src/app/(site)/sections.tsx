@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, Download, Eye, FileText, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { ScaledPreview } from "@/components/site-templates/scaled-preview";
+import { TemplateThumbnail } from "@/components/site-templates/template-thumbnail";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { latestTemplates } from "@/lib/site-templates/tiers";
@@ -97,7 +97,7 @@ export function AboutSection({ more = true }: { more?: boolean }) {
         <div className="relative">
           <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-[#7c3aed]/40 to-[#c6f432]/10 blur-2xl" />
           <Image src={ABOUT_IMAGES.team} alt="The ZEP team at work" width={1200} height={800} unoptimized className="w-full rounded-3xl border border-white/10 object-cover" />
-          <div className="absolute -bottom-6 left-6 rounded-2xl border border-white/10 bg-[#1c1331]/95 px-5 py-4 shadow-xl backdrop-blur">
+          <div className="absolute -bottom-6 left-6 rounded-2xl border border-white/10 bg-[#1c1331] px-5 py-4 shadow-xl sm:bg-[#1c1331]/95 sm:backdrop-blur">
             <p className="text-sm font-bold text-primary">Client portal from day one</p>
             <p className="text-xs text-white/65">Track every step of your project</p>
           </div>
@@ -226,7 +226,7 @@ export function ShowcaseSection() {
           <article key={t.id} className="group overflow-hidden rounded-3xl border border-white/10 bg-[#1c1331] transition hover:border-[#8b5cf6]/60">
             <div className="overflow-hidden">
               <div className="transition duration-500 group-hover:scale-[1.03]">
-                <ScaledPreview template={t} />
+                <TemplateThumbnail template={t} />
               </div>
             </div>
             <div className="grid gap-3 p-5">

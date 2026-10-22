@@ -26,7 +26,7 @@ const LEGAL = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#120a22]/85 backdrop-blur-md print:hidden">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#120a22] sm:bg-[#120a22]/85 sm:backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
         <Link href="/" aria-label={`${COMPANY.name} home`}>
           <ZepLogo />

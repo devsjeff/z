@@ -945,8 +945,8 @@ export function SampleBanner() {
 }
 
 /**
- * @param mode "full" renders the whole page; "thumbnail" renders nav, hero and
- *   the first section only (for gallery cards).
+ * @param mode "full" renders the whole page; "thumbnail" renders nav and hero
+ *   only (for gallery cards and device mockups).
  */
 export function SiteRenderer({ template, mode = "full", className, page = template.pages[0] }: { template: SiteTemplate; mode?: "full" | "thumbnail"; className?: string; page?: string }) {
   const theme = template.theme;
@@ -955,7 +955,8 @@ export function SiteRenderer({ template, mode = "full", className, page = templa
     r: radius(theme),
     heading: cn(theme.headingCase === "upper" && "uppercase tracking-wide", theme.font === "condensed" ? "font-black tracking-tight" : "font-bold"),
   };
-  const sections = mode === "thumbnail" ? template.sections.slice(0, 1) : template.pageMode === "multi" ? sectionsForPage(template, page) : template.sections;
+  // Thumbnails show only what fits in a card (nav + hero); the rest would be cropped anyway.
+  const sections = mode === "thumbnail" ? [] : template.pageMode === "multi" ? sectionsForPage(template, page) : template.sections;
 
   const style = {
     "--t-bg": theme.background,

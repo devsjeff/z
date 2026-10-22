@@ -291,3 +291,31 @@
     transition: none;
   }
 }
+
+/*
+ * Scaled-down previews (cards, mockups) are static pictures: no endless
+ * animations, blur filters or hover effects. Dozens of animated, blurred
+ * layers at once made long pages stutter and freeze on low-end phones.
+ */
+.template-static *,
+.template-static *::before,
+.template-static *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+}
+
+.template-static .template-art-halo {
+  filter: none;
+}
+
+/*
+ * Phones and tablets: sections of the long public pages are laid out and
+ * painted only when they come near the screen.
+ */
+@media (max-width: 1023px) {
+  .site-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 900px;
+  }
+}

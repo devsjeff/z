@@ -54,7 +54,7 @@ export function ScaledPreview({
   return (
     <div
       ref={ref}
-      className="relative w-full overflow-hidden"
+      className="template-static relative w-full overflow-hidden"
       style={{ aspectRatio, background: template.theme.background }}
       aria-hidden
       inert

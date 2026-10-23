@@ -1,7 +1,10 @@
 import "server-only";
-import type { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 import { isPaymentStage, JOURNEY_STAGES, journeyStageOf, type JourneyStageKey, type PaymentStage } from "@/lib/domain/project-flow";
 import type { ProjectStatus } from "@/lib/domain/project-status";
+import type { BusinessCategory } from "@/lib/domain/page-templates";
+import { developerProjectIds } from "@/lib/queries/projects";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -38,3 +41,61 @@ export function countJourney(rows: { status: ProjectStatus; completed_at?: strin
   }
   return counts;
 }
+
+/* ---------------------------------------------------------------------------
+ * Cached dashboard loaders. React cache() shares one result per request, so
+ * the dashboard can stream several sections (each in its own <Suspense>)
+ * without running the same query twice.
+ * ------------------------------------------------------------------------ */
+
+export interface DashboardProject {
+  id: string;
+  reference: string;
+  status: ProjectStatus;
+  deadline: string | null;
+  progress_percent?: number;
+  client: { business_name: string; category: BusinessCategory } | null;
+  developer?: { full_name: string } | null;
+  co_developer?: { full_name: string } | null;
+  sales?: { full_name: string } | null;
+}
+
+const FLOW_SELECT =
+  "id, reference, status, deadline, progress_percent, client:clients(business_name, category), developer:profiles!projects_developer_id_fkey(full_name), co_developer:profiles!projects_co_developer_id_fkey(full_name), sales:profiles!projects_sales_agent_id_fkey(full_name)";
+
+/** "all" | "sales:<profile id>" | "dev:<profile id>" — a string so cache() can dedupe it. */
+export type DashboardScope = string;
+
+const scopeIds = cache(async (scope: DashboardScope): Promise<{ salesAgentId?: string; ids?: string[] }> => {
+  if (scope.startsWith("sales:")) return { salesAgentId: scope.slice(6) };
+  if (scope.startsWith("dev:")) return { ids: await developerProjectIds(scope.slice(4)) };
+  return {};
+});
+
+/** Up to 200 open projects (not completed/cancelled) plus their payment stages. */
+export const getOpenProjects = cache(async (scope: DashboardScope, order: "updated" | "deadline" | "activity") => {
+  const supabase = await createClient();
+  const { salesAgentId, ids } = await scopeIds(scope);
+  let q = supabase.from("projects").select(FLOW_SELECT).not("status", "in", "(completed,cancelled)");
+  if (salesAgentId) q = q.eq("sales_agent_id", salesAgentId);
+  if (ids) q = q.in("id", ids);
+  q =
+    order === "deadline"
+      ? q.order("deadline", { ascending: true, nullsFirst: false })
+      : q.order(order === "activity" ? "last_activity_at" : "updated_at", { ascending: false });
+  const { data } = await q.limit(200);
+  const rows = (data ?? []) as unknown as DashboardProject[];
+  const payments = await loadPaymentStages(supabase, rows.map((r) => r.id));
+  return { rows, payments };
+});
+
+/** Status of every non-cancelled project in scope, for the six-step counts. */
+export const getJourneyCounts = cache(async (scope: DashboardScope) => {
+  const supabase = await createClient();
+  const { salesAgentId, ids } = await scopeIds(scope);
+  let q = supabase.from("projects").select("status, completed_at").neq("status", "cancelled");
+  if (salesAgentId) q = q.eq("sales_agent_id", salesAgentId);
+  if (ids) q = q.in("id", ids);
+  const { data } = await q.limit(2000);
+  return countJourney((data ?? []) as { status: ProjectStatus; completed_at: string | null }[]);
+});

@@ -18,6 +18,12 @@ const nextConfig: NextConfig = {
   // Every page in this app is per-user and session dependent, so Cache
   // Components (static shell + streaming) is intentionally left disabled.
   poweredByHeader: false,
+  experimental: {
+    // Client router cache: a page you visited in the last 30 s opens instantly
+    // (back/forward, sidebar hops) instead of waiting for the server again.
+    // Saving anything calls router.refresh(), which clears this cache.
+    staleTimes: { dynamic: 30, static: 300 },
+  },
   turbopack: {
     root: process.cwd(),
     rules: {

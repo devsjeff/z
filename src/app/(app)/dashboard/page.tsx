@@ -1,42 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleDollarSign, Clock3, Link2, Plus, UsersRound } from "lucide-react";
+import { BarChart3, CheckCircle2, Link2, Plus, UsersRound } from "lucide-react";
 import { requireUser, type CurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { can } from "@/lib/domain/roles";
-import { STATUS_DESCRIPTIONS, type ProjectStatus } from "@/lib/domain/project-status";
-import { CATEGORY_LABELS, type BusinessCategory } from "@/lib/domain/page-templates";
-import { formatDate, isOverdue, todayIso } from "@/lib/format";
+import { can, type Role } from "@/lib/domain/roles";
+import type { ProjectStatus } from "@/lib/domain/project-status";
+import { isMyTurn, JOURNEY_STAGES, journeyStageOf, nextStep, type PaymentStage } from "@/lib/domain/project-flow";
+import { isOverdue } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PageHeader, StatCard } from "@/components/page-header";
-import { PriorityBadge, ProjectStatusBadge } from "@/components/status-badges";
-import type { Priority } from "@/lib/validation/intake";
+import { PageHeader } from "@/components/page-header";
 import { getAppOrigin } from "@/lib/app-url";
 import { developerProjectIds, getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
+import { countJourney, loadPaymentStages } from "@/lib/queries/dashboard";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { FollowUpsCard, loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
+import { ActionList, FlowProjectList, JourneyStrip, type ActionItem, type FlowProject } from "@/components/dashboard/flow";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-interface MiniProject {
-  id: string;
-  reference: string;
-  status: ProjectStatus;
-  priority: Priority;
-  deadline: string | null;
-  progress_percent?: number;
-  client: { business_name: string; category: BusinessCategory } | null;
-  developer?: { full_name: string } | null;
-  co_developer?: { full_name: string } | null;
-}
+const FLOW_SELECT =
+  "id, reference, status, deadline, progress_percent, last_activity_at, client:clients(business_name, category), developer:profiles!projects_developer_id_fkey(full_name), co_developer:profiles!projects_co_developer_id_fkey(full_name), sales:profiles!projects_sales_agent_id_fkey(full_name)";
 
-const MINI_SELECT =
-  "id, reference, status, priority, deadline, progress_percent, client:clients(business_name, category), developer:profiles!projects_developer_id_fkey(full_name), co_developer:profiles!projects_co_developer_id_fkey(full_name)";
+const OPEN = "(completed,cancelled)";
+const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
+
+const ROLE_INTRO: Record<Exclude<Role, "client">, string> = {
+  sales: "Your clients, where each project is, and whether the customer has paid.",
+  developer: "Your assigned work by deadline, and which projects are cleared to start.",
+  manager: "What needs you today, where every project is, and who has room for work.",
+  founder: "Your approvals first, then where every project is and what is stuck.",
+};
 
 async function count(q: PromiseLike<{ count: number | null }>) {
   return (await q).count ?? 0;
@@ -47,29 +45,36 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { welcome } = await searchParams;
   const supabase = await createClient();
   const firstName = user.fullName.split(" ")[0];
+  const role = user.role as Exclude<Role, "client">;
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title={`Hello, ${firstName}`}
-        description={new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}
+        description={ROLE_INTRO[role]}
         actions={
-          can(user.role, "project.create") && (
-            <Button asChild>
-              <Link href="/projects/new">
-                <Plus />
-                New request
-              </Link>
-            </Button>
-          )
+          <>
+            {can(user.role, "reports.view") && (
+              <Button variant="outline" asChild>
+                <Link href="/reports">
+                  <BarChart3 /> Reports
+                </Link>
+              </Button>
+            )}
+            {can(user.role, "project.create") && (
+              <Button asChild>
+                <Link href="/projects/new">
+                  <Plus /> New request
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
       {welcome && (
         <Alert>
           <CheckCircle2 />
-          <AlertDescription>
-            Your password is set. Welcome to the portal! Use the Help button (bottom right) whenever you are unsure.
-          </AlertDescription>
+          <AlertDescription>Your password is set. Welcome to the portal! Use the Help button (bottom right) whenever you are unsure.</AlertDescription>
         </Alert>
       )}
       {user.role === "sales" && <SalesDashboard supabase={supabase} user={user} />}
@@ -79,26 +84,57 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   );
 }
 
+/** Which projects a dashboard covers (RLS already limits each role; this mirrors it for "view as"). */
+interface Scope {
+  salesAgentId?: string;
+  ids?: string[];
+}
+
+/** Up to 200 open projects plus their payment stages. */
+async function openProjects(supabase: Supabase, scope: Scope, order: "updated" | "deadline" | "activity") {
+  let q = supabase.from("projects").select(FLOW_SELECT).not("status", "in", OPEN);
+  if (scope.salesAgentId) q = q.eq("sales_agent_id", scope.salesAgentId);
+  if (scope.ids) q = q.in("id", scope.ids);
+  q =
+    order === "deadline"
+      ? q.order("deadline", { ascending: true, nullsFirst: false })
+      : q.order(order === "activity" ? "last_activity_at" : "updated_at", { ascending: false });
+  const { data } = await q.limit(200);
+  const rows = (data ?? []) as unknown as FlowProject[];
+  const payments = await loadPaymentStages(supabase, rows.map((r) => r.id));
+  return { rows, payments };
+}
+
+async function journeyRows(supabase: Supabase, scope: Scope) {
+  let q = supabase.from("projects").select("status, completed_at").neq("status", "cancelled");
+  if (scope.salesAgentId) q = q.eq("sales_agent_id", scope.salesAgentId);
+  if (scope.ids) q = q.in("id", scope.ids);
+  const { data } = await q.limit(2000);
+  return (data ?? []) as { status: ProjectStatus; completed_at: string | null }[];
+}
+
+/** Your-turn projects first, then the rest in their original order. */
+function myTurnFirst(rows: FlowProject[], payments: Record<string, PaymentStage>, role: Role) {
+  const mine = (p: FlowProject) => isMyTurn(nextStep(p.status, payments[p.id] ?? null), role);
+  return [...rows.filter(mine), ...rows.filter((p) => !mine(p))];
+}
+
+function countWhere(rows: FlowProject[], payments: Record<string, PaymentStage>, pred: (p: FlowProject, stage: PaymentStage | null) => boolean) {
+  return rows.filter((p) => pred(p, payments[p.id] ?? null)).length;
+}
+
+/* ------------------------------------------------------------------ sales */
+
 async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
-  const mine = () => supabase.from("projects").select("id", { count: "exact", head: true }).eq("sales_agent_id", user.id);
-  const [drafts, inProgress, delivered, recent, profile, referred, followUps, balance] = await Promise.all([
-    count(mine().eq("status", "draft")),
-    count(mine().not("status", "in", "(draft,delivered,completed,cancelled)")),
-    count(mine().in("status", ["delivered", "completed"])),
-    supabase
-      .from("projects")
-      .select(MINI_SELECT)
-      .eq("sales_agent_id", user.id)
-      .order("updated_at", { ascending: false })
-      .limit(8),
-    // referral_code / leads exist once the 20261018 migration is applied.
+  const mine: Scope = { salesAgentId: user.id };
+  const myLeads = () => supabase.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", user.id);
+  const [{ rows, payments }, journey, profile, referred, followUps, balance, newEnquiries, contacted, qualified, quotesSent, won] = await Promise.all([
+    openProjects(supabase, mine, "updated"),
+    journeyRows(supabase, mine),
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
     loadDueFollowUps(supabase, user.id),
     loadMyBalance(supabase, user.id),
-  ]);
-  const myLeads = () => supabase.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", user.id);
-  const [newEnquiries, contacted, qualified, quotesSent, won] = await Promise.all([
     count(myLeads().eq("status", "new")),
     count(myLeads().eq("status", "contacted")),
     count(myLeads().eq("status", "qualified")),
@@ -107,422 +143,250 @@ async function SalesDashboard({ supabase, user }: { supabase: Supabase; user: Cu
   ]);
   const code = (profile.data as { referral_code?: string | null } | null)?.referral_code ?? null;
   const referralLink = code ? `${await getAppOrigin()}/?ref=${code}` : null;
+
+  const drafts = rows.filter((p) => p.status === "draft").length;
+  const unpaidLinks = countWhere(rows, payments, (_, s) => s === "link_sent");
+  const withFounder = countWhere(rows, payments, (_, s) => s === "awaiting_approval");
+  const actions: ActionItem[] = [
+    { count: drafts, title: `${plural(drafts, "request")} to finish and submit`, detail: "Managers cannot start until you submit.", href: "/projects?status=draft" },
+    {
+      count: unpaidLinks,
+      title: `${plural(unpaidLinks, "customer has", "customers have")} a payment link but ${unpaidLinks === 1 ? "hasn't" : "haven't"} paid`,
+      detail: "Remind them — work waits until the payment is confirmed. Only pay through the official link.",
+      href: "/projects?status=active",
+    },
+    { count: newEnquiries, title: `new ${plural(newEnquiries, "enquiry", "enquiries")} to call`, detail: "Call or WhatsApp, then update the status.", href: "/leads?status=new&owner=me" },
+    { count: followUps.length, title: `${plural(followUps.length, "follow-up")} due today or overdue`, detail: "Open the enquiry and record the next contact.", href: "/leads?due=overdue&owner=me" },
+    { count: quotesSent, title: `${plural(quotesSent, "quote")} waiting for the customer's answer`, detail: "Check in if they have questions.", href: "/leads?status=quote_sent&owner=me", tone: "info" },
+    { count: withFounder, title: `${plural(withFounder, "payment request")} waiting for founder approval`, detail: "No action for you — the customer gets the link once approved.", href: "/projects?status=active", tone: "info" },
+  ];
+
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Drafts to finish" value={drafts} href="/projects?status=draft" tone={drafts ? "warning" : "default"} />
-        <StatCard label="Open projects" value={inProgress} href="/projects?status=active" />
-        <StatCard label="Delivered" value={delivered} href="/projects?status=delivered" />
-      </div>
-      <section className="grid gap-3">
-        <h2 className="text-muted-foreground text-sm font-semibold">Enquiry pipeline</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <StatCard
-            label="New"
-            value={newEnquiries}
-            href="/leads?status=new&owner=me"
-            tone={newEnquiries ? "warning" : "default"}
-          />
-          <StatCard label="Contacted" value={contacted} href="/leads?status=contacted&owner=me" />
-          <StatCard label="Qualified" value={qualified} href="/leads?status=qualified&owner=me" />
-          <StatCard label="Quote sent" value={quotesSent} href="/leads?status=quote_sent&owner=me" />
-          <StatCard label="Won" value={won} href="/leads?status=won&owner=me" />
-        </div>
-      </section>
-      <FollowUpsCard leads={followUps} showOwner={false} href="/leads?due=overdue&owner=me" />
-      {balance && <EarningsSummaryCard balance={balance} />}
-      {referralLink && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Link2 className="size-4" /> Your referral link
-            </CardTitle>
-            <CardDescription>
-              Share this link with customers. Quote requests sent through it are credited to you for commission. Customers do not
-              see anything about commission.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="bg-muted/40 min-w-0 flex-1 truncate rounded-lg border px-3 py-2 text-sm">{referralLink}</code>
-              <CopyTextButton text={referralLink} label="Copy link" successMessage="Referral link copied" />
-            </div>
-            <p className="text-muted-foreground text-sm">
-              Enquiries from your link so far: <strong className="text-foreground">{referred}</strong>.{" "}
-              <Link href="/leads" className="text-primary hover:underline">
-                See enquiries
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
-      )}
-      <ProjectListCard
-        title="Your projects"
-        description="Open any project to see the person working on it, progress and next step."
-        projects={(recent.data ?? []) as unknown as MiniProject[]}
+      <ActionList items={actions} emptyText="Nothing needs you right now. New enquiries and payment updates will appear here." />
+      <JourneyStrip counts={countJourney(journey)} title="Where your projects are" />
+      <FlowProjectList
+        title="Your clients"
+        description="Payment shows whether the customer has paid. “Next” says who has to act."
+        projects={myTurnFirst(rows, payments, "sales").slice(0, 12)}
+        payments={payments}
+        role="sales"
         emptyText="You haven't created any requests yet."
-        showDeveloper
       />
+      <Card>
+        <CardHeader>
+          <CardTitle>Your enquiries</CardTitle>
+          <CardDescription>From first call to a won project.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[
+              ["New", newEnquiries, "new"],
+              ["Contacted", contacted, "contacted"],
+              ["Qualified", qualified, "qualified"],
+              ["Quote sent", quotesSent, "quote_sent"],
+              ["Won", won, "won"],
+            ].map(([label, value, status]) => (
+              <li key={status as string}>
+                <Link href={`/leads?status=${status}&owner=me`} className="block rounded-xl border p-3 hover:border-primary/40 hover:bg-muted/30">
+                  <span className="block text-xs text-muted-foreground">{label}</span>
+                  <span className="text-xl font-semibold tabular-nums">{value}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+      {followUps.length > 0 && <FollowUpsCard leads={followUps} showOwner={false} href="/leads?due=overdue&owner=me" />}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {balance && <EarningsSummaryCard balance={balance} />}
+        {referralLink && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Link2 className="size-4" /> Your referral link
+              </CardTitle>
+              <CardDescription>Quote requests sent through it are credited to you. Customers see nothing about commission.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg border bg-muted/40 px-3 py-2 text-sm">{referralLink}</code>
+                <CopyTextButton text={referralLink} label="Copy link" successMessage="Referral link copied" />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Enquiries from your link so far: <strong className="text-foreground">{referred}</strong>
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </>
   );
 }
 
+/* ------------------------------------------------------------------ developer */
+
 async function DeveloperDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
-  const mineIds = await developerProjectIds(user.id);
-  const [active, activeCount, revisions, issues, overdue, balance] = await Promise.all([
-    supabase
-      .from("projects")
-      .select(MINI_SELECT)
-      .in("id", mineIds)
-      .in("status", ["assigned", "in_progress", "revision_requested", "internal_review"])
-      .order("deadline", { ascending: true, nullsFirst: false })
-      .limit(20),
-    count(
-      supabase
-        .from("projects")
-        .select("id", { count: "exact", head: true })
-        .in("id", mineIds)
-        .in("status", ["assigned", "in_progress", "revision_requested", "internal_review"]),
-    ),
-    count(
-      supabase.from("projects").select("id", { count: "exact", head: true }).in("id", mineIds).eq("status", "revision_requested"),
-    ),
+  const ids = await developerProjectIds(user.id);
+  const mine: Scope = { ids };
+  const [{ rows, payments }, journey, issues, balance] = await Promise.all([
+    openProjects(supabase, mine, "deadline"),
+    journeyRows(supabase, mine),
     count(supabase.from("payment_issues").select("id", { count: "exact", head: true }).not("status", "in", "(resolved,closed)")),
-    count(
-      supabase
-        .from("projects")
-        .select("id", { count: "exact", head: true })
-        .in("id", mineIds)
-        .lt("deadline", todayIso())
-        .not("status", "in", "(delivered,completed,cancelled,draft)"),
-    ),
     loadMyBalance(supabase, user.id),
   ]);
-  const rows = (active.data ?? []) as unknown as MiniProject[];
+  const work = rows.filter((p) => p.status !== "delivered" && p.status !== "draft");
+  const step = (p: FlowProject) => nextStep(p.status, payments[p.id] ?? null).key;
+  const changes = work.filter((p) => step(p) === "make_changes").length;
+  const ready = work.filter((p) => step(p) === "start_building").length;
+  const late = work.filter((p) => isOverdue(p.deadline, p.status)).length;
+  const waiting = work.filter((p) => p.status === "assigned" && step(p) !== "start_building").length;
   const hasEarnings = balance && balance.ready + balance.on_hold + balance.in_payout + balance.paid !== 0;
+
+  const actions: ActionItem[] = [
+    { count: late, title: `${plural(late, "project")} past the deadline`, detail: "Share progress or tell your manager what is blocking you.", href: "/projects?overdue=1", tone: "danger" },
+    { count: changes, title: `${plural(changes, "project needs", "projects need")} changes`, detail: "Read the revision note on the project, update, and send for review.", href: "/projects?status=revision_requested" },
+    { count: ready, title: `${plural(ready, "project")} ready to start`, detail: "The booking payment is confirmed — press “Start work”.", href: "/projects?status=assigned" },
+    { count: issues, title: `open payment ${plural(issues, "issue")}`, detail: "Check the technical side of a failed payment.", href: "/issues" },
+    { count: waiting, title: `${plural(waiting, "project")} waiting for the customer's booking payment`, detail: "No action yet — you'll be notified when you can start.", href: "/projects?status=assigned", tone: "info" },
+  ];
+
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Active tasks" value={activeCount} href="/projects?status=active" />
-        <StatCard
-          label="Changes requested"
-          value={revisions}
-          tone={revisions ? "warning" : "default"}
-          href="/projects?status=revision_requested"
-        />
-        <StatCard label="Past due" value={overdue} tone={overdue ? "danger" : "default"} href="/projects?overdue=1" />
-      </div>
-      {issues > 0 && (
-        <QueueLink
-          href="/issues"
-          icon={<AlertTriangle />}
-          label={`${issues} open payment issue${issues === 1 ? "" : "s"}`}
-          detail="Review the issue on an assigned project."
-        />
-      )}
-      <ProjectListCard
+      <ActionList items={actions} emptyText="Nothing urgent. Keep building and update progress on each project." />
+      <FlowProjectList
         title="Your work, by deadline"
-        description="Open a project for the client brief, contact details, reports and preview links."
-        projects={rows}
+        description="Open a project for the brief, files, and where to share preview links."
+        projects={myTurnFirst(work, payments, "developer").slice(0, 15)}
+        payments={payments}
+        role="developer"
         emptyText="Nothing assigned right now. New assignments appear here and in your notifications."
-        showDeveloper={false}
+        showPeople="none"
       />
+      <JourneyStrip counts={countJourney(journey)} title="Where your projects are" description="You build in step 3. Step 4 is the manager's review; changes come back to you." />
       {hasEarnings && <EarningsSummaryCard balance={balance} />}
     </>
   );
 }
 
+/* ------------------------------------------------------------------ manager / founder */
+
+/** Where to send a manager for a group of projects with the same next step. */
+function groupHref(projects: FlowProject[]): string {
+  const statuses = [...new Set(projects.map((p) => p.status))];
+  if (statuses.length === 1) return `/projects?status=${statuses[0]}`;
+  const stages = [...new Set(statuses.map(journeyStageOf))];
+  return stages.length === 1 && stages[0] ? `/projects?stage=${stages[0]}` : "/projects?status=active";
+}
+
+const MANAGER_STEPS: { key: string; title: (n: number) => string; detail: string; tone?: ActionItem["tone"] }[] = [
+  { key: "check_requirements", title: (n) => `${plural(n, "new request")} to check`, detail: "Read the brief, then approve it or send it back to sales." },
+  { key: "confirm_price", title: (n) => `${plural(n, "project needs", "projects need")} an agreed price`, detail: "Add the written total so the booking payment can be requested." },
+  { key: "request_booking", title: (n) => `booking ${plural(n, "payment")} to request`, detail: "Request it from the project page; the founder approves the link." },
+  { key: "assign_developer", title: (n) => `${plural(n, "project")} ready for a developer`, detail: "Booking is paid. Assign someone with room (see workload)." },
+  { key: "review_preview", title: (n) => `${plural(n, "preview")} to review`, detail: "Approve it or request changes from the developer." },
+  { key: "request_final", title: (n) => `final ${plural(n, "payment")} to request`, detail: "Preview approved — request the balance before handover." },
+  { key: "hand_over", title: (n) => `${plural(n, "project")} paid and ready to hand over`, detail: "Fully paid. Share the live site and mark it delivered." },
+  { key: "mark_complete", title: (n) => `delivered ${plural(n, "project")} to close`, detail: "Mark complete once the client is happy." },
+  { key: "resume", title: (n) => `${plural(n, "project")} on hold`, detail: "Resume when the blocker is gone.", tone: "info" },
+];
+
 async function ManagerDashboard({ supabase, user }: { supabase: Supabase; user: CurrentUser }) {
-  const p = () => supabase.from("projects").select("id", { count: "exact", head: true });
   const founder = user.role === "founder";
+  const all: Scope = {};
   const [
-    toReview,
-    toAssign,
-    inReview,
-    revisions,
-    overdue,
-    openIssues,
+    { rows, payments },
+    journey,
     paymentsToApprove,
     refundsToApprove,
+    payoutsToApprove,
+    openIssues,
     failedEvents,
-    workInProgress,
-    activeProjects,
+    attributionReviews,
     newLeads,
     openTickets,
     followUps,
     newCareerApplications,
     workload,
-    payoutsToApprove,
-    attributionReviews,
   ] = await Promise.all([
-    count(p().in("status", ["submitted", "manager_review"])),
-    count(p().eq("status", "awaiting_assignment")),
-    count(p().eq("status", "internal_review")),
-    count(p().eq("status", "revision_requested")),
-    count(p().lt("deadline", todayIso()).not("status", "in", "(delivered,completed,cancelled,draft)")),
-    count(supabase.from("payment_issues").select("id", { count: "exact", head: true }).not("status", "in", "(resolved,closed)")),
+    openProjects(supabase, all, "activity"),
+    journeyRows(supabase, all),
     count(supabase.from("payments").select("id", { count: "exact", head: true }).eq("status", "awaiting_approval")),
     count(supabase.from("refund_requests").select("id", { count: "exact", head: true }).eq("status", "requested")),
+    count(supabase.from("payouts").select("id", { count: "exact", head: true }).eq("status", "pending_review")),
+    count(supabase.from("payment_issues").select("id", { count: "exact", head: true }).not("status", "in", "(resolved,closed)")),
     count(supabase.from("payment_webhook_events").select("id", { count: "exact", head: true }).eq("status", "failed")),
-    count(p().not("status", "in", "(draft,completed,cancelled)")),
-    supabase
-      .from("projects")
-      .select(MINI_SELECT)
-      .not("status", "in", "(draft,completed,cancelled)")
-      .order("last_activity_at", { ascending: false })
-      .limit(10),
-    // Count as 0 until the newer migrations are applied.
+    count(supabase.from("attribution_reviews").select("id", { count: "exact", head: true }).eq("status", "open")),
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new")),
     count(supabase.from("support_tickets").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"])),
     loadDueFollowUps(supabase),
     count(supabase.from("career_applications").select("id", { count: "exact", head: true }).eq("status", "new")),
     getDeveloperWorkload(),
-    count(supabase.from("payouts").select("id", { count: "exact", head: true }).eq("status", "pending_review")),
-    count(supabase.from("attribution_reviews").select("id", { count: "exact", head: true }).eq("status", "open")),
   ]);
+
+  // Project to-dos are derived from each project's next step, so the list
+  // always matches the "Next" column below.
+  const active = rows.filter((p) => p.status !== "draft");
+  const byStep = new Map<string, FlowProject[]>();
+  for (const p of active) {
+    const key = nextStep(p.status, payments[p.id] ?? null).key;
+    byStep.set(key, [...(byStep.get(key) ?? []), p]);
+  }
+  const stepItem = (key: string): ActionItem | null => {
+    const def = MANAGER_STEPS.find((s) => s.key === key);
+    const list = byStep.get(key) ?? [];
+    return def && list.length ? { count: list.length, title: def.title(list.length), detail: def.detail, href: groupHref(list), tone: def.tone } : null;
+  };
+  const unpaid = (byStep.get("pay_booking")?.length ?? 0) + (byStep.get("pay_final")?.length ?? 0);
+  const late = active.filter((p) => isOverdue(p.deadline, p.status)).length;
+
+  const founderItems: ActionItem[] = founder
+    ? [
+        { count: paymentsToApprove, title: `${plural(paymentsToApprove, "payment request")} to approve`, detail: "Only you can approve. The customer gets the secure link straight after.", href: "/payments?status=awaiting_approval" },
+        { count: refundsToApprove, title: `${plural(refundsToApprove, "refund")} to decide`, detail: "Read the reason before approving.", href: "/refunds" },
+        { count: payoutsToApprove, title: `staff ${plural(payoutsToApprove, "payout")} to approve`, detail: "Check the entries, approve, then record the transfer.", href: "/payouts?status=pending_review" },
+      ]
+    : [];
+  const items: ActionItem[] = [
+    ...founderItems,
+    { count: failedEvents, title: `payment ${plural(failedEvents, "confirmation")} failed`, detail: "Open the payment ledger and check the record.", href: "/payments", tone: "danger" },
+    { count: late, title: `${plural(late, "project")} past the deadline`, detail: "Talk to the developer and agree a new date.", href: "/projects?overdue=1", tone: "danger" },
+    ...MANAGER_STEPS.map((s) => stepItem(s.key)).filter((i): i is ActionItem => i !== null),
+    { count: unpaid, title: `${plural(unpaid, "customer hasn't", "customers haven't")} paid a payment link`, detail: "Ask the sales agent to remind them.", href: "/payments?status=created", tone: "info" },
+    ...(!founder
+      ? [{ count: paymentsToApprove, title: `${plural(paymentsToApprove, "payment request")} with the founder`, detail: "No action — waiting for founder approval.", href: "/payments?status=awaiting_approval", tone: "info" as const }]
+      : []),
+    { count: openIssues, title: `payment ${plural(openIssues, "issue")} open`, detail: "A failed, partial or disputed payment needs a look.", href: "/issues" },
+    { count: attributionReviews, title: `${plural(attributionReviews, "commission question")} to settle`, detail: "A customer came through more than one agent.", href: "/leads/attribution" },
+    { count: newLeads, title: `new ${plural(newLeads, "enquiry", "enquiries")}`, detail: "Make sure each one has an owner.", href: "/leads?status=new" },
+    { count: followUps.length, title: `sales ${plural(followUps.length, "follow-up")} due`, detail: "Check the team is calling back.", href: "/leads?due=overdue" },
+    { count: openTickets, title: `open support ${plural(openTickets, "request")}`, detail: "Reply to client questions and issues.", href: "/support" },
+    { count: newCareerApplications, title: `new job ${plural(newCareerApplications, "applicant")}`, detail: "Review career applications.", href: "/careers/applications", tone: "info" },
+  ];
+
   return (
-    <div className="grid gap-5">
-      <section className="grid gap-3">
-        <h2 className="text-muted-foreground text-sm font-semibold">{founder ? "Your decisions" : "Your next actions"}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {founder ? (
-            <>
-              <StatCard
-                label="Payment approvals"
-                value={paymentsToApprove}
-                href="/payments?status=awaiting_approval"
-                tone={paymentsToApprove ? "warning" : "default"}
-                hint="Only you can approve"
-              />
-              <StatCard
-                label="Refund decisions"
-                value={refundsToApprove}
-                href="/refunds"
-                tone={refundsToApprove ? "warning" : "default"}
-                hint="Only you can approve"
-              />
-              <StatCard label="Projects to review" value={toReview} href="/projects" tone={toReview ? "warning" : "default"} />
-              <StatCard label="Work in progress" value={workInProgress} href="/projects?status=active" />
-            </>
-          ) : (
-            <>
-              <StatCard label="Requests to check" value={toReview} href="/projects" tone={toReview ? "warning" : "default"} />
-              <StatCard
-                label="Waiting for a developer"
-                value={toAssign}
-                href="/projects?status=awaiting_assignment"
-                tone={toAssign ? "warning" : "default"}
-              />
-              <StatCard
-                label="Previews to review"
-                value={inReview}
-                href="/projects?status=internal_review"
-                tone={inReview ? "warning" : "default"}
-              />
-              <StatCard label="Past due" value={overdue} href="/projects?overdue=1" tone={overdue ? "danger" : "default"} />
-            </>
-          )}
-        </div>
-      </section>
-      {failedEvents > 0 && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {failedEvents} payment confirmation event(s) need attention. Open the payment ledger to review them.
-          </AlertDescription>
-        </Alert>
-      )}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]">
-        <ProjectListCard
-          title="Projects and owners"
-          description="See the client, current stage, assigned developer and deadline in one place."
-          projects={(activeProjects.data ?? []) as unknown as MiniProject[]}
+    <>
+      <ActionList items={items} emptyText="All clear — no approvals, reviews or stuck projects right now." />
+      <JourneyStrip counts={countJourney(journey)} title="Where every project is" />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.7fr)]">
+        <FlowProjectList
+          title="Active projects"
+          description="Projects waiting on you are shown first and highlighted."
+          projects={myTurnFirst(active, payments, user.role).slice(0, 12)}
+          payments={payments}
+          role={user.role}
           emptyText="No active projects yet."
-          showDeveloper
+          showPeople="both"
+          allHref="/projects?status=active"
         />
         <DeveloperWorkloadCard workload={workload} />
       </div>
-      <section className="grid gap-3">
-        <h2 className="text-muted-foreground text-sm font-semibold">Other queues</h2>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {founder && (
-            <QueueLink
-              href="/payments?status=awaiting_approval"
-              icon={<CircleDollarSign />}
-              label={`${paymentsToApprove} payment request${paymentsToApprove === 1 ? "" : "s"}`}
-              detail="Approve or reject secure payment links."
-            />
-          )}
-          {founder && (
-            <QueueLink
-              href="/refunds"
-              icon={<CircleDollarSign />}
-              label={`${refundsToApprove} refund request${refundsToApprove === 1 ? "" : "s"}`}
-              detail="Review the reason before approving."
-            />
-          )}
-          {!founder && paymentsToApprove > 0 && (
-            <QueueLink
-              href="/payments?status=awaiting_approval"
-              icon={<Clock3 />}
-              label={`${paymentsToApprove} payment request${paymentsToApprove === 1 ? "" : "s"} with founder`}
-              detail="Only the founder can approve and create the link."
-            />
-          )}
-          {payoutsToApprove > 0 && (
-            <QueueLink
-              href="/payouts?status=pending_review"
-              icon={<CircleDollarSign />}
-              label={`${payoutsToApprove} staff payout${payoutsToApprove === 1 ? "" : "s"} to approve`}
-              detail={founder ? "Check the entries, approve, then record the transfer." : "Waiting for the founder to approve."}
-            />
-          )}
-          {attributionReviews > 0 && (
-            <QueueLink
-              href="/leads/attribution"
-              icon={<AlertTriangle />}
-              label={`${attributionReviews} attribution review${attributionReviews === 1 ? "" : "s"}`}
-              detail="A customer came through more than one agent. Decide who gets the commission."
-            />
-          )}
-          {openIssues > 0 && (
-            <QueueLink
-              href="/issues"
-              icon={<AlertTriangle />}
-              label={`${openIssues} payment issue${openIssues === 1 ? "" : "s"}`}
-              detail="Investigate a failed or disputed payment."
-            />
-          )}
-          {revisions > 0 && (
-            <QueueLink
-              href="/projects?status=revision_requested"
-              icon={<ArrowRight />}
-              label={`${revisions} project${revisions === 1 ? "" : "s"} needing changes`}
-              detail="Check the requested revisions and developer updates."
-            />
-          )}
-          {newLeads > 0 && (
-            <QueueLink
-              href="/leads?status=new"
-              icon={<ArrowRight />}
-              label={`${newLeads} new enquiry${newLeads === 1 ? "" : "s"}`}
-              detail="Follow up with potential clients."
-            />
-          )}
-          {openTickets > 0 && (
-            <QueueLink
-              href="/support"
-              icon={<ArrowRight />}
-              label={`${openTickets} open support request${openTickets === 1 ? "" : "s"}`}
-              detail="Reply to client questions and issues."
-            />
-          )}
-          {newCareerApplications > 0 && (
-            <QueueLink
-              href="/careers/applications"
-              icon={<UsersRound />}
-              label={`${newCareerApplications} new applicant${newCareerApplications === 1 ? "" : "s"}`}
-              detail="Review career applications."
-            />
-          )}
-          {followUps.length > 0 && (
-            <QueueLink
-              href="/leads?due=overdue"
-              icon={<Clock3 />}
-              label={`${followUps.length} sales follow-up${followUps.length === 1 ? "" : "s"} due`}
-              detail="Open the enquiry and record the next contact."
-            />
-          )}
-          <QueueLink href="/reports" icon={<ArrowRight />} label="Reports" detail="Review project, payment and team activity." />
-        </div>
-        {failedEvents > 0 && (
-          <QueueLink
-            href="/payments"
-            icon={<AlertTriangle />}
-            label={`${failedEvents} payment confirmation event${failedEvents === 1 ? "" : "s"} need review`}
-            detail="Razorpay retries automatically; inspect the payment record."
-          />
-        )}
-      </section>
-    </div>
-  );
-}
-
-function ProjectListCard({
-  title,
-  description,
-  projects,
-  emptyText,
-  showDeveloper = false,
-}: {
-  title: string;
-  description?: string;
-  projects: MiniProject[];
-  emptyText: string;
-  showDeveloper?: boolean;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
-        <div className="grid gap-1">
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
-        </div>
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/projects">
-            All projects <ArrowRight />
-          </Link>
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {projects.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">{emptyText}</p>
-        ) : (
-          <ul className="divide-y">
-            {projects.map((p) => {
-              const late = isOverdue(p.deadline, p.status);
-              return (
-                <li key={p.id}>
-                  <Link
-                    href={`/projects/${p.id}`}
-                    className="hover:bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:px-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{p.client?.business_name ?? p.reference}</p>
-                      <p className="text-muted-foreground text-xs">
-                        {p.reference} · {p.client ? CATEGORY_LABELS[p.client.category] : ""}
-                      </p>
-                      {showDeveloper && (
-                        <p className="text-muted-foreground mt-1 text-xs">
-                          Developer: {p.developer?.full_name ?? "Not assigned"}
-                          {p.co_developer?.full_name ? ` · ${p.co_developer.full_name}` : ""}
-                        </p>
-                      )}
-                      <p className="text-muted-foreground mt-1 text-xs">{STATUS_DESCRIPTIONS[p.status]}</p>
-                      {p.progress_percent !== undefined && (
-                        <div className="mt-2 flex items-center gap-2">
-                          <div className="bg-muted h-1.5 min-w-20 flex-1 overflow-hidden rounded-full">
-                            <div className="bg-primary h-full rounded-full" style={{ width: `${p.progress_percent}%` }} />
-                          </div>
-                          <span className="text-muted-foreground text-xs tabular-nums">{p.progress_percent}%</span>
-                        </div>
-                      )}
-                    </div>
-                    <PriorityBadge priority={p.priority} />
-                    <ProjectStatusBadge status={p.status} />
-                    <span
-                      className={"w-full text-left text-sm sm:w-28 sm:text-right " + (late ? "text-destructive font-medium" : "text-muted-foreground")}
-                    >
-                      {late ? "Overdue · " : ""}
-                      {formatDate(p.deadline)}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+      {rows.length === 0 && journey.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          New projects start as a request from sales (or an online order). Steps: {JOURNEY_STAGES.map((s) => s.label).join(" → ")}.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -533,34 +397,32 @@ function DeveloperWorkloadCard({ workload }: { workload: DeveloperLoad[] }) {
         <CardTitle className="flex items-center gap-2">
           <UsersRound className="size-4" /> Developer workload
         </CardTitle>
-        <CardDescription>Who has active work and who has room for an assignment.</CardDescription>
+        <CardDescription>Who has room for the next project.</CardDescription>
       </CardHeader>
       <CardContent>
         {workload.length === 0 ? (
-          <p className="text-muted-foreground py-5 text-center text-sm">No active developers are available.</p>
+          <p className="py-5 text-center text-sm text-muted-foreground">No active developers.</p>
         ) : (
           <ul className="divide-y">
             {workload.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{d.full_name}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {d.active === null
-                      ? "Workload not available"
-                      : `${d.active} active project${d.active === 1 ? "" : "s"} · capacity ${d.capacity ?? "not set"}`}
-                    {d.overdue ? ` · ${d.overdue} past due` : ""}
+                  <p className="text-xs text-muted-foreground">
+                    {d.active === null ? "Workload not available" : `${d.active} of ${d.capacity ?? "?"} slots used`}
+                    {d.overdue ? ` · ${d.overdue} late` : ""}
                   </p>
                 </div>
                 <span
                   className={
                     d.active === null
-                      ? "text-muted-foreground text-xs"
+                      ? "text-xs text-muted-foreground"
                       : d.available
-                        ? "text-xs text-emerald-700 dark:text-emerald-300"
-                        : "text-xs text-amber-700 dark:text-amber-300"
+                        ? "text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                        : "text-xs font-medium text-amber-700 dark:text-amber-300"
                   }
                 >
-                  {d.active === null ? "Check workload" : d.available ? "Can take work" : "At capacity"}
+                  {d.active === null ? "—" : d.available ? "Has room" : "Full"}
                 </span>
               </li>
             ))}
@@ -568,21 +430,5 @@ function DeveloperWorkloadCard({ workload }: { workload: DeveloperLoad[] }) {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function QueueLink({ href, icon, label, detail }: { href: string; icon: React.ReactNode; label: string; detail: string }) {
-  return (
-    <Link
-      href={href}
-      className="bg-card hover:border-primary/40 hover:bg-muted/30 flex min-w-0 items-start gap-3 rounded-xl border p-3 transition"
-    >
-      <span className="text-primary mt-0.5 [&_svg]:size-4">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{label}</span>
-        <span className="text-muted-foreground mt-0.5 block text-xs">{detail}</span>
-      </span>
-      <ArrowRight className="text-muted-foreground mt-1 size-3.5 shrink-0" />
-    </Link>
   );
 }

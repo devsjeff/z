@@ -37,6 +37,15 @@ export const HELP_ENTRIES: HelpEntry[] = [
     related: ["cant-see-project", "change-role"],
   },
   {
+    id: "dashboard-guide",
+    question: "How do I read my dashboard?",
+    answer:
+      "The dashboard has three parts. “Needs you now” is your to-do list — each line opens the exact projects or enquiries to work on, and it says “all clear” when nothing is waiting. “Where projects are” shows the six steps every website goes through: Request → Booking & setup → Building → Preview check → Handed over → Done. The project list shows each client's payment state (for example “Link sent — not paid yet” or “Booking paid · balance later”) and who has to act next; rows marked “Your turn” are waiting for you. Building starts only after the booking payment is confirmed, and the live handover only after the final payment.",
+    keywords: ["dashboard", "home", "overview", "to do", "todo", "paid", "not paid", "payment status", "next step", "your turn", "flow", "stage"],
+    related: ["project-stages"],
+    link: { href: "/dashboard", label: "Dashboard" },
+  },
+  {
     id: "project-stages",
     question: "What do the project statuses mean?",
     answer:

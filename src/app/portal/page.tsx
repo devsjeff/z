@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, FolderKanban, LifeBuoy, Palette, Plus } from "lucide-react";
+import { ArrowRight, Check, CreditCard, ExternalLink, FolderKanban, LifeBuoy, Palette, Plus } from "lucide-react";
+import { cn } from "cn";
 import { requireClient } from "@/lib/auth/session";
 import { getClientProjects } from "@/lib/queries/client-portal";
 import { CLIENT_STATUS_DESCRIPTIONS } from "@/lib/domain/project-status";
@@ -12,6 +13,8 @@ import { ClientProjectStatusBadge } from "@/components/status-badges";
 import { formatMoney } from "@/lib/domain/money";
 import { CLIENT_PAYMENT_KIND_LABELS, CLIENT_PAYMENT_STATUS_LABELS } from "@/lib/domain/payments";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
+import { CLIENT_STEPS, clientStepIndex } from "@/lib/domain/project-flow";
+import type { ProjectStatus } from "@/lib/domain/project-status";
 
 export const metadata: Metadata = { title: "My projects" };
 
@@ -42,6 +45,32 @@ export default async function PortalHome() {
         </div>
       </section>
 
+      {projects
+        .filter((p) => p.payment_summary?.next_payment?.pay_url)
+        .map((p) => (
+          <section
+            key={`due-${p.id}`}
+            className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber-400/50 bg-amber-50 p-5 dark:bg-amber-950/40"
+            aria-label="Payment due"
+          >
+            <CreditCard className="size-6 shrink-0 text-amber-700 dark:text-amber-300" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                Payment due for {p.business_name}: {formatMoney(p.payment_summary!.next_payment!.amount)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {CLIENT_PAYMENT_KIND_LABELS[p.payment_summary!.next_payment!.kind]}. Work continues as soon as it is confirmed. Pay only through this
+                secure link — ZEP never asks for payment to a personal UPI ID or bank account.
+              </p>
+            </div>
+            <Button asChild>
+              <a href={p.payment_summary!.next_payment!.pay_url!} target="_blank" rel="noopener noreferrer">
+                Pay now
+              </a>
+            </Button>
+          </section>
+        ))}
+
       {isMissingSchema(error) ? (
         <DbUpdateNotice feature="The client portal" />
       ) : projects.length === 0 ? (
@@ -65,7 +94,11 @@ export default async function PortalHome() {
                   </div>
                   <ClientProjectStatusBadge status={p.status} />
                 </div>
-                <p className="text-muted-foreground text-sm">{CLIENT_STATUS_DESCRIPTIONS[p.status]}</p>
+                <ClientSteps status={p.status} />
+                <p className="text-sm">
+                  <span className="font-semibold">What happens next: </span>
+                  <span className="text-muted-foreground">{CLIENT_STATUS_DESCRIPTIONS[p.status]}</span>
+                </p>
                 <div className="grid gap-1.5">
                   <div className="flex justify-between text-sm">
                     <span>Progress</span>
@@ -155,5 +188,34 @@ export default async function PortalHome() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Five plain steps from request to live website; the current one is highlighted. */
+function ClientSteps({ status }: { status: ProjectStatus }) {
+  const current = clientStepIndex(status);
+  if (current === null) return null;
+  return (
+    <ol className="grid grid-cols-5 gap-1" aria-label="Project steps">
+      {CLIENT_STEPS.map((step, i) => {
+        const done = i < current || (i === current && status === "completed");
+        const now = i === current && !done;
+        return (
+          <li key={step.label} className="grid justify-items-center gap-1 text-center" aria-current={now ? "step" : undefined}>
+            <span
+              className={cn(
+                "flex size-7 items-center justify-center rounded-full border text-xs font-semibold",
+                done && "border-emerald-500 bg-emerald-500 text-white",
+                now && "border-primary bg-primary text-primary-foreground",
+                !done && !now && "text-muted-foreground",
+              )}
+            >
+              {done ? <Check className="size-3.5" /> : i + 1}
+            </span>
+            <span className={cn("text-[11px] leading-tight", now ? "font-semibold" : "text-muted-foreground")}>{step.label}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

@@ -1,3 +1,4 @@
+import { JOURNEY_STAGES, journeyStatuses } from "@/lib/domain/project-flow";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
@@ -50,6 +51,9 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
   const sp = await searchParams;
   const q = sanitizeSearch(readParam(sp.q) ?? "");
   const status = readParam(sp.status);
+  // Journey stage from the dashboard (several statuses at once).
+  const stage = readParam(sp.stage);
+  const stageStatuses = stage ? journeyStatuses(stage) : null;
   const developer = readParam(sp.developer);
   const sales = readParam(sp.sales);
   const category = readParam(sp.category);
@@ -78,6 +82,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
   if (q) query = query.or(`title.ilike.%${q}%,reference.ilike.%${q}%`);
   if (status && (PROJECT_STATUSES as readonly string[]).includes(status)) query = query.eq("status", status);
   else if (status === "active") query = query.not("status", "in", "(completed,cancelled,draft)");
+  if (stageStatuses) query = query.in("status", [...stageStatuses]);
   if (developer && /^[0-9a-f-]{36}$/.test(developer)) query = query.in("id", await developerProjectIds(developer));
   if (sales && /^[0-9a-f-]{36}$/.test(sales)) query = query.eq("sales_agent_id", sales);
   if (category && (BUSINESS_CATEGORIES as readonly string[]).includes(category)) query = query.eq("client.category", category);
@@ -100,8 +105,8 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
   const rows = (data ?? []) as unknown as ListRow[];
   const developers = (staff.data ?? []).filter((s) => s.role === "developer");
   const salesAgents = (staff.data ?? []).filter((s) => s.role === "sales");
-  const filtersActive = Boolean(q || status || developer || sales || category || priority || from || to || overdue);
-  const params = { q, status, developer, sales, category, priority, from, to, overdue: overdue ? "1" : undefined, sort: sortKey };
+  const filtersActive = Boolean(q || status || stageStatuses || developer || sales || category || priority || from || to || overdue);
+  const params = { q, status, stage: stageStatuses ? stage : undefined, developer, sales, category, priority, from, to, overdue: overdue ? "1" : undefined, sort: sortKey };
 
   return (
     <div className="grid gap-6">
@@ -125,6 +130,15 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
           )
         }
       />
+
+      {stageStatuses && (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          Showing step: <strong>{JOURNEY_STAGES.find((j) => j.key === stage)?.label}</strong>
+          <Link href="/projects" className="text-primary hover:underline">
+            Show all projects
+          </Link>
+        </p>
+      )}
 
       <Form action="/projects" className="grid gap-3 rounded-xl border bg-card p-4" role="search" aria-label="Filter projects">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

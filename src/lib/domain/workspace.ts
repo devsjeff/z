@@ -97,3 +97,14 @@ export function personMatches(p: { full_name: string; email: string; phone?: str
   const hay = `${p.full_name} ${p.email} ${p.phone ?? ""} ${p.id} ${p.city ?? ""} ${p.district ?? ""}`.toLowerCase();
   return q.split(/\s+/).every((word) => hay.includes(word));
 }
+
+/** Dashboard feedback questions (keys match public.submit_app_feedback). */
+export const FEEDBACK_KEYS = ["next_action", "find_details", "payment_status", "project_stage", "labels"] as const;
+export type FeedbackKey = (typeof FEEDBACK_KEYS)[number];
+export const FEEDBACK_QUESTIONS: Record<FeedbackKey, { en: string; hi: string }> = {
+  next_action: { en: "Is the next action clear?", hi: "अगला काम क्या है, क्या साफ़ दिखता है?" },
+  find_details: { en: "Are client and project details easy to find?", hi: "क्लाइंट और प्रोजेक्ट की जानकारी आसानी से मिलती है?" },
+  payment_status: { en: "Is the payment status easy to understand?", hi: "पेमेंट की स्थिति आसानी से समझ आती है?" },
+  project_stage: { en: "Can you see the current stage of each project?", hi: "हर प्रोजेक्ट किस स्टेप पर है, दिखता है?" },
+  labels: { en: "Are menu names and buttons easy to understand?", hi: "मेन्यू के नाम और बटन आसानी से समझ आते हैं?" },
+};

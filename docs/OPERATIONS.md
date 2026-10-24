@@ -2,7 +2,13 @@
 
 ## Careers inbox
 
-The public `/careers` page accepts applications for Web Developer and Business Development Associate roles. Applications are visible only to managers and founders at `/careers/applications`; updates and deletions are recorded in the audit log. The database migration is `20261023000100_career_applications.sql`.
+The public `/careers` page (English, or Hindi with `/careers?lang=hi`) describes the Sales Executive (commission-based) and Web Developer (fixed payment per website) roles and accepts applications. The Sales Executive role is stored as `business_development_associate` in the database.
+
+**Apply once.** A second application with the same email or the same phone number (last 10 digits, any format) is not stored while the first one is open or approved; the applicant sees “You have already applied” with their application number. Someone who already has a team account is told to sign in. A declined applicant may apply again (migration `20261108000100`).
+
+**Signing in after approval.** Approval sends an invitation email. If it is lost or expired, the person can use **Forgot password**: for an approved account that has never been used, the app re-sends the invitation; otherwise it sends a normal reset link. A failed sign-in explains what to do next (reset the password, wait for approval, or apply). Staff can send dashboard feedback from **Help → Dashboard feedback**; founders and managers read it at `/help/feedback`.
+
+Applications are visible only to managers and founders at `/careers/applications`; updates and deletions are recorded in the audit log. The database migration is `20261023000100_career_applications.sql`.
 
 Apply the migration through the normal Supabase migration process after reviewing the target project:
 

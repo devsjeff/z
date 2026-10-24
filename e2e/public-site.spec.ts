@@ -52,17 +52,24 @@ test.describe("public ZEP website (no Supabase required)", () => {
     await expect(page.getByRole("link", { name: /raise a support request/i })).toHaveAttribute("href", /\/login/);
   });
 
-  test("careers page explains both roles and collects an application", async ({ page }) => {
+  test("careers page explains both roles in English and Hindi and collects an application", async ({ page }) => {
     await page.goto("/careers");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Grow with us");
-    await expect(page.getByRole("heading", { name: "Web Developer" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Help local businesses go online");
+    await expect(page.getByRole("heading", { name: "Web Developer" }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sales Executive" }).first()).toBeVisible();
+    await expect(page.getByText("Commission-based").first()).toBeVisible();
+    await expect(page.getByText("Fixed payment per website").first()).toBeVisible();
+    await expect(page.getByText(/no fixed monthly salary/i).first()).toBeVisible();
     await expect(page.getByText(/React/).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Business Development Associate" })).toBeVisible();
-    await expect(page.getByText(/no fixed monthly or basic salary/i)).toBeVisible();
     await expect(page.getByLabel("Full name")).toBeVisible();
     await expect(page.getByLabel("Email address")).toBeVisible();
-    await expect(page.getByLabel("Mobile \/ WhatsApp number")).toBeVisible();
-    await expect(page.getByRole("button", { name: /submit application/i })).toBeVisible();
+    await expect(page.getByLabel("Mobile / WhatsApp number")).toBeVisible();
+    await expect(page.getByRole("button", { name: /send application/i })).toBeVisible();
+
+    await page.getByRole("link", { name: "हिंदी" }).click();
+    await expect(page).toHaveURL(/lang=hi/);
+    await expect(page.getByRole("heading", { name: "आगे क्या होगा?" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /अर्ज़ी भेजें/ })).toBeVisible();
   });
 
   test("every public page opens without a login", async ({ page }) => {

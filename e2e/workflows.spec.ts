@@ -22,7 +22,7 @@ test.skip(!configured, "E2E_* users are not configured — see README › Testin
 async function signIn(page: Page, email: string) {
   await page.context().clearCookies();
   await page.goto("/login");
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(env.password!);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard/);

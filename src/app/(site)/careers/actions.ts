@@ -19,10 +19,17 @@ const schema = z.object({
   consent: z.literal("on", { error: "Please agree to the privacy notice." }),
 });
 
-export type CareerFormState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> };
+export type CareerFormState = {
+  ok?: boolean;
+  /** created = saved; duplicate = this person already applied; member = already on the team. */
+  outcome?: "created" | "duplicate" | "approved" | "member";
+  reference?: string;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+};
 
 export async function applyForCareer(_previous: CareerFormState, formData: FormData): Promise<CareerFormState> {
-  if (String(formData.get("website") ?? "").trim()) return { ok: true };
+  if (String(formData.get("website") ?? "").trim()) return { ok: true, outcome: "created" };
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
   const value = parsed.data;
@@ -33,7 +40,11 @@ export async function applyForCareer(_previous: CareerFormState, formData: FormD
     const hashSecret = process.env.CAREER_IP_HASH_SECRET;
     const ipHash = forwarded && hashSecret ? createHash("sha256").update(`${hashSecret}:${forwarded}`).digest("hex") : null;
     const result = await submitCareerApplication({ ...value, age, gender: value.gender ?? "", experience: value.experience ?? "", resumeUrl: value.resumeUrl ?? "", ipHash });
-    return result.error ? { error: result.error.message || "We could not submit your application. Please try again." } : { ok: true };
+    if (result.error) return { error: result.error.message || "We could not submit your application. Please try again." };
+    // Older databases return just the reference text.
+    const data = result.data as { outcome?: CareerFormState["outcome"]; reference?: string } | string | null;
+    if (typeof data === "string") return { ok: true, outcome: "created", reference: data };
+    return { ok: true, outcome: data?.outcome ?? "created", reference: data?.reference };
   } catch {
     return { error: "We could not submit your application right now. Please try again shortly." };
   }

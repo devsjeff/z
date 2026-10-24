@@ -11,11 +11,12 @@ beforeAll(async () => {
   sales = await t.createStaff("sales");
 });
 
-const sample = (email = "applicant@example.test") => ({
+let phoneSeq = 0;
+const sample = (email = "applicant@example.test", phone = `+9198765${String(10000 + phoneSeq++).slice(-5)}`) => ({
   p_role: "web_developer",
   p_full_name: "Test Applicant",
   p_email: email,
-  p_phone: "+919876543210",
+  p_phone: phone,
   p_city: "Agra, India",
   p_education: "Bachelor degree",
   p_age: 24,
@@ -23,15 +24,53 @@ const sample = (email = "applicant@example.test") => ({
   p_experience: "Learning React",
   p_resume_url: "",
   p_consent: true,
-  p_ip_hash: "a".repeat(64),
+  p_ip_hash: (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ""),
 });
 
 describe("career application access and review", () => {
-  it("accepts applications only through the service role and limits repeats", async () => {
-    const reference = await t.rpc<string>("service", "submit_career_application", sample());
-    expect(reference).toMatch(/^CAREER-/);
+  it("accepts applications only through the service role, once per person", async () => {
+    const first = await t.rpc<{ outcome: string; reference: string }>("service", "submit_career_application", sample("applicant@example.test", "+91 90000 11111"));
+    expect(first).toMatchObject({ outcome: "created", reference: expect.stringMatching(/^CAREER-/) });
     await expectDbError(t.rpc("anon", "submit_career_application", sample("public@example.test")), /permission denied/i);
-    await expectDbError(t.rpc("service", "submit_career_application", sample()), /just received/);
+
+    // Same email, or same phone written differently: not stored again.
+    const sameEmail = await t.rpc<{ outcome: string; reference: string }>("service", "submit_career_application", sample("APPLICANT@example.test"));
+    expect(sameEmail).toMatchObject({ outcome: "duplicate", reference: first.reference });
+    const samePhone = await t.rpc<{ outcome: string; reference: string }>("service", "submit_career_application", sample("other@example.test", "9000011111"));
+    expect(samePhone).toMatchObject({ outcome: "duplicate", reference: first.reference });
+    const [{ n }] = await t.admin<{ n: number }>("select count(*)::int as n from career_applications where email in ('applicant@example.test', 'other@example.test')");
+    expect(n).toBe(1);
+
+    // Someone already on the team is told to sign in.
+    const member = await t.createStaff("sales");
+    const [{ email }] = await t.admin<{ email: string }>("select email from profiles where id = $1", [member]);
+    expect(await t.rpc("service", "submit_career_application", sample(email))).toEqual({ outcome: "member" });
+
+    // A declined applicant may apply again later.
+    const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [first.reference]);
+    await t.rpc(manager, "manage_career_application", { p_id: app.id, p_status: "declined", p_is_important: false, p_internal_note: "", p_delete: false });
+    expect(await t.rpc<{ outcome: string }>("service", "submit_career_application", sample("applicant@example.test", "+91 90000 11111"))).toMatchObject({ outcome: "created" });
+  });
+
+  it("explains failed sign-ins to the server only", async () => {
+    const pending = await t.rpc<{ reference: string }>("service", "submit_career_application", sample("waiting@example.test"));
+    expect(pending.reference).toMatch(/^CAREER-/);
+    expect(await t.rpc("service", "get_login_hint", { p_email: "Waiting@example.test" })).toBe("pending_application");
+    expect(await t.rpc("service", "get_login_hint", { p_email: "nobody@example.test" })).toBe("none");
+    const [{ email }] = await t.admin<{ email: string }>("select email from profiles where id = $1", [sales]);
+    expect(await t.rpc("service", "get_login_hint", { p_email: email })).toBe("active_account");
+    await expectDbError(t.rpc("anon", "get_login_hint", { p_email: email }), /permission denied/i);
+    await expectDbError(t.rpc(sales, "get_login_hint", { p_email: email }), /permission denied/i);
+  });
+
+  it("collects dashboard feedback from staff, visible to managers and the founder", async () => {
+    await expectDbError(t.rpc(sales, "submit_app_feedback", { p_answers: {}, p_missing: "", p_easier: "" }), /at least one/);
+    await expectDbError(t.rpc(sales, "submit_app_feedback", { p_answers: { next_action: "maybe" }, p_missing: "", p_easier: "" }), /Yes, No or Not sure/);
+    const id = await t.rpc<string>(sales, "submit_app_feedback", { p_answers: { next_action: "yes", payment_status: "no", junk: "x" }, p_missing: "A button to call the client", p_easier: "" });
+    const [row] = await t.query<{ answers: Record<string, string> }>(manager, "select answers from app_feedback where id = $1", [id]);
+    expect(row.answers).toEqual({ next_action: "yes", payment_status: "no" });
+    const otherSales = await t.createStaff("sales");
+    expect(await t.query(otherSales, "select id from app_feedback")).toEqual([]);
   });
 
   it("aligns the untouched referral commission default with the public 30% offer", async () => {
@@ -40,7 +79,7 @@ describe("career application access and review", () => {
   });
 
   it("keeps applicant details staff-only and permits managers to update the pipeline", async () => {
-    const reference = await t.rpc<string>("service", "submit_career_application", sample("private@example.test"));
+    const reference = (await t.rpc<{ reference: string }>("service", "submit_career_application", sample("private@example.test"))).reference;
     const [app] = await t.query<{ id: string; reference: string; status: string; age: number }>(manager, "select id, reference, status, age from career_applications where reference = $1", [reference]);
     expect(app).toMatchObject({ reference, status: "new", age: 24 });
     expect(await t.query(sales, "select id from career_applications")).toHaveLength(0);
@@ -51,7 +90,7 @@ describe("career application access and review", () => {
   });
 
   it("removes an application when an authorized manager confirms deletion", async () => {
-    const reference = await t.rpc<string>("service", "submit_career_application", sample("delete@example.test"));
+    const reference = (await t.rpc<{ reference: string }>("service", "submit_career_application", sample("delete@example.test"))).reference;
     const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);
 
     await t.rpc(manager, "manage_career_application", {
@@ -76,7 +115,7 @@ describe("career application access and review", () => {
   });
 
   it("lets managers approve an applicant only with a matching active staff account", async () => {
-    const reference = await t.rpc<string>("service", "submit_career_application", sample("approved@example.test"));
+    const reference = (await t.rpc<{ reference: string }>("service", "submit_career_application", sample("approved@example.test"))).reference;
     const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);
     const developer = await t.createStaff("developer");
     await t.admin("update profiles set email = 'approved@example.test' where id = $1", [developer]);
@@ -90,7 +129,7 @@ describe("career application access and review", () => {
   });
 
   it("rejects approval when the invited account email does not match the applicant", async () => {
-    const reference = await t.rpc<string>("service", "submit_career_application", sample("different@example.test"));
+    const reference = (await t.rpc<{ reference: string }>("service", "submit_career_application", sample("different@example.test"))).reference;
     const [app] = await t.query<{ id: string }>(manager, "select id from career_applications where reference = $1", [reference]);
     const developer = await t.createStaff("developer");
     await expectDbError(t.rpc(manager, "approve_career_application", { p_id: app.id, p_user_id: developer }), /does not match/i);

@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Career applications" };
 type Application = { id: string; reference: string; role: string; full_name: string; email: string; phone: string; city: string; education: string; age: number | null; gender: string; experience: string; resume_url: string; status: string; is_important: boolean; internal_note: string; created_at: string; approved_user_id?: string | null };
 const APPLICATION_ROLES = ["web_developer", "business_development_associate"] as const;
 type ApplicationRole = (typeof APPLICATION_ROLES)[number];
-const roleName = (role: string) => role === "web_developer" ? "Web Developer" : "Business Development Associate";
+const roleName = (role: string) => role === "web_developer" ? "Web Developer" : "Sales Executive";
 const applicationDateTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
   dateStyle: "medium",
@@ -34,7 +34,7 @@ export default async function CareerApplicationsPage({ searchParams }: PageProps
   const roleOptions = [
     { value: "", label: "All roles" },
     { value: "web_developer", label: "Web Developer" },
-    { value: "business_development_associate", label: "Business Development Associate" },
+    { value: "business_development_associate", label: "Sales Executive" },
   ] as const;
   const selectedRoleLabel = roleFilter ? roleName(roleFilter) : "all roles";
   return <div className="grid gap-6">

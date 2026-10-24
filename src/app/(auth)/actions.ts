@@ -3,14 +3,29 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/env";
 import { authEmailRedirect } from "@/lib/app-url";
 import { safeRedirectPath } from "@/lib/domain/urls";
+
+/** Why a sign-in failed, so the page can say what to do next. */
+export type LoginHint = "active_account" | "inactive_account" | "pending_application" | "declined_application" | "none" | "unknown";
 
 export interface AuthFormState {
   error?: string;
   message?: string;
   signInFailed?: boolean;
+  hint?: LoginHint;
+}
+
+async function loginHint(email: string): Promise<LoginHint> {
+  try {
+    const { data, error } = await createAdminClient().rpc("get_login_hint", { p_email: email });
+    if (error || typeof data !== "string") return "unknown";
+    return data as LoginHint;
+  } catch {
+    return "unknown"; // e.g. server key missing or database update not applied yet
+  }
 }
 
 const credentialsSchema = z.object({
@@ -28,10 +43,10 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    // Same message for unknown email, wrong password and banned (deactivated) accounts.
     return {
-      error: "Email or password is incorrect, or your team account is not active yet.",
+      error: "Could not sign in.",
       signInFailed: true,
+      hint: await loginHint(parsed.data.email),
     };
   }
   redirect(safeRedirectPath(formData.get("next")?.toString()));
@@ -42,15 +57,54 @@ export async function requestPasswordResetAction(_prev: AuthFormState, formData:
   const parsed = z.email().safeParse(formData.get("email"));
   if (!parsed.success) return { error: "Enter a valid email address." };
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: await authEmailRedirect(),
-  });
-  if (error && error.status !== 400) {
-    console.error("[password-reset] provider error", { status: error.status });
+  const email = parsed.data.toLowerCase();
+  const redirectTo = await authEmailRedirect();
+  if (recentlySent(email)) return { message: RESET_SENT };
+
+  // Approved people who never set a password (the invitation was lost or
+  // expired) get a fresh invitation; everyone else gets a normal reset link.
+  const invited = await resendInvitationIfNeeded(email, redirectTo);
+  if (!invited) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error && error.status !== 400) {
+      console.error("[password-reset] provider error", { status: error.status });
+    }
   }
   // Always the same response, so the form cannot be used to discover accounts.
-  return { message: "If an account exists for that email, a reset link is on its way. Check your inbox." };
+  return { message: RESET_SENT };
+}
+
+const RESET_SENT =
+  "If you are on the team, an email with a link is on its way. Check Inbox and Spam. Not received in 10 minutes? Ask the managing team. / अगर आप टीम में हैं, तो लिंक वाला ईमेल आ रहा है। Inbox और Spam देखें। 10 मिनट में न आए तो मैनेजिंग टीम से पूछें।";
+
+/** One email per address every 2 minutes per server (Supabase also limits). */
+const lastSent = ((globalThis as { __zepResetSent?: Map<string, number> }).__zepResetSent ??= new Map());
+function recentlySent(email: string) {
+  const now = Date.now();
+  if ((lastSent.get(email) ?? 0) > now - 2 * 60_000) return true;
+  lastSent.set(email, now);
+  if (lastSent.size > 5000) lastSent.clear();
+  return false;
+}
+
+/** Re-send the invitation to an active team member who has never confirmed their email. */
+async function resendInvitationIfNeeded(email: string, redirectTo: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { data: profile } = await admin.from("profiles").select("id, full_name, is_active").ilike("email", email.replace(/[\\%_]/g, "\\$&")).maybeSingle();
+    if (!profile?.is_active) return false;
+    const { data } = await admin.auth.admin.getUserById(profile.id);
+    if (!data.user || data.user.email_confirmed_at || data.user.last_sign_in_at) return false;
+    const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name: profile.full_name } });
+    if (error) {
+      console.error("[password-reset] invitation resend failed", { status: error.status });
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const passwordSchema = z

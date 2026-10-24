@@ -5,7 +5,7 @@ test.describe("smoke: routing and security (no Supabase required)", () => {
   test("login page renders an accessible form", async ({ page }) => {
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-    await expect(page.getByLabel("Work email")).toBeVisible();
+    await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
     // No public sign-up anywhere.

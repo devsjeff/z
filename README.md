@@ -121,7 +121,7 @@ cp .env.example .env.local
 | ----------------------------------------- | --------------- | ---------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`                | public          | Supabase Project URL                                                                     |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | public          | Publishable (anon) key. Safe in the browser because every table has RLS.                 |
-| `NEXT_PUBLIC_APP_URL`                     | public          | This app's URL, e.g. `http://localhost:3000`                                             |
+| `NEXT_PUBLIC_APP_URL`                     | public          | Canonical app origin. Use `http://localhost:3000` only with local Supabase; when local development uses the production Supabase project, set `https://z-sigma-three.vercel.app`. Vercel production should use the live URL. |
 | `SUPABASE_SECRET_KEY`                     | **server only** | Secret / service-role key                                                                |
 | `PAYMENTS_MODE`                           | server only     | `simulated` (default) or `razorpay`                                                      |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | **server only** | Razorpay API keys (use `rzp_test_…` first)                                               |

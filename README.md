@@ -64,13 +64,13 @@ Open http://localhost:3000. You will see the sign-in page with a "Setup required
    - Turn **OFF "Allow new users to sign up"**. Staff are added only by founder invitations.
    - Keep the **Email** provider enabled. Set the minimum password length to **10**.
 4. Open **Authentication → URL Configuration**:
-   - **Site URL:** `http://localhost:3000` for now. Change it to your real domain when you deploy.
-   - **Redirect URLs:** add `http://localhost:3000/auth/confirm`, and later `https://YOUR-DOMAIN/auth/confirm`.
+   - For local development, **Site URL:** `http://localhost:3000` and **Redirect URLs:** `http://localhost:3000/auth/confirm`.
+   - Before sending production invitations or password resets, change **Site URL** to `https://z-sigma-three.vercel.app` and add `https://z-sigma-three.vercel.app/auth/confirm` to **Redirect URLs**. If the requested redirect is not allow-listed, Supabase can fall back to its Site URL.
 5. Open **Authentication → Emails → Templates** and change two templates so their links point at this app's secure confirmation route:
    - **Invite user**: use the content of [`supabase/templates/invite.html`](supabase/templates/invite.html)
    - **Reset password**: use the content of [`supabase/templates/recovery.html`](supabase/templates/recovery.html)
 
-   Without this change, invitation and reset links will not sign people in.
+   Without these templates, invitation and reset links will not use this app's secure confirmation route. After changing the production settings, send a new email; previously sent links keep their original destination.
 
 6. **Email delivery:** Supabase's built-in email sender is only for testing and allows very few emails per hour. Before inviting real staff, set up a real email provider under **Authentication → Emails → SMTP Settings** (e.g. Resend, SendGrid, Amazon SES).
 

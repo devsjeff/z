@@ -108,6 +108,7 @@ Point an uptime monitor at the liveness URL.
 | Symptom | Likely cause / fix |
 |---|---|
 | Sign-in page says "Setup required" | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are missing. Restart after editing `.env.local`. |
+| Invitation or reset email opens `localhost:3000` (or shows `#access_token`) | The email was generated with a localhost Site URL, an unapproved callback, or an old/default email template. Set the production Site URL and allow-list to `https://z-sigma-three.vercel.app` and `/auth/confirm`, install the repo's invite/recovery templates, and resend the email. Old links keep their original destination. `type=invite` is an invitation link; `type=recovery` is a password reset. |
 | Invitation or reset link goes to the login page with "link expired" | Email templates not updated to the `/auth/confirm?token_hash=…` format (README §2.2.5), the link is older than 1 hour, or the Redirect URL is not allowed. |
 | "Your account is not set up" after sign-in | The auth user has no `profiles` row. Invite from the Team page, or use `bootstrap:founder --existing` for the first founder. |
 | Invitation fails with an email error | Configure custom SMTP. The built-in sender is heavily rate-limited. |

@@ -207,7 +207,7 @@ export function LeadActivityForm({ leadId, today, closed }: { leadId: string; to
   );
 }
 
-export function ConvertLeadButton({ leadId, templateId }: { leadId: string; templateId: string | null }) {
+export function ConvertLeadButton({ leadId, templateId, label = "Convert to project" }: { leadId: string; templateId: string | null; label?: string }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
@@ -223,7 +223,7 @@ export function ConvertLeadButton({ leadId, templateId }: { leadId: string; temp
         })
       }
     >
-      {pending ? <Loader2 className="animate-spin" /> : <Rocket />} Convert to project
+      {pending ? <Loader2 className="animate-spin" /> : <Rocket />} {label}
     </Button>
   );
 }

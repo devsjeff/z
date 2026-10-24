@@ -89,6 +89,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             <ToneBadge tone={LEAD_STATUS_TONE[lead.status] ?? "muted"}>{statusLabels[lead.status] ?? lead.status}</ToneBadge>
             {due === "overdue" && <ToneBadge tone="danger">Follow-up overdue</ToneBadge>}
             {due === "today" && <ToneBadge tone="warning">Follow up today</ToneBadge>}
+            {lead.request_type === "discussion" && <ToneBadge tone="warning">Call requested</ToneBadge>}
           </span>
         }
         description={`${lead.reference} · saved ${formatDateTime(lead.created_at)}`}
@@ -98,10 +99,30 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               <Link href={`/projects/${lead.project_id}`}>Open project</Link>
             </Button>
           ) : (
-            canWork && <ConvertLeadButton leadId={lead.id} templateId={template ? template.id : null} />
+            canWork && (lead.request_type !== "discussion" || manager) && (
+              <ConvertLeadButton
+                leadId={lead.id}
+                templateId={template ? template.id : null}
+                label={lead.request_type === "discussion" ? "Start project after call" : "Convert to project"}
+              />
+            )
           )
         }
       />
+
+      {lead.request_type === "discussion" && (
+        <Card className="border-2 border-amber-400/50 bg-amber-400/5">
+          <CardHeader>
+            <CardTitle>Client wants to discuss</CardTitle>
+            <CardDescription>This is a call request, not a project yet. Management handles the call; the Sales referral remains attached if it becomes a project.</CardDescription>
+          </CardHeader>
+          {manager && tel && (
+            <CardContent>
+              <Button asChild><a href={tel}><Phone /> Call {lead.phone}</a></Button>
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       <PipelineSteps status={lead.status} labels={statusLabels} />
       {linkedProject && (
@@ -205,7 +226,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 <DetailRow label="Business">{lead.business_name || "—"}</DetailRow>
                 <DetailRow label="Type of business">{lead.category ? CATEGORY_LABELS[lead.category] : "—"}</DetailRow>
                 <DetailRow label="City">{lead.city || "—"}</DetailRow>
-                <DetailRow label="Service needed">{SERVICE_LABELS[lead.service] ?? lead.service}</DetailRow>
+                <DetailRow label="Request type">{lead.request_type === "discussion" ? "Call requested" : "Website project"}</DetailRow>
+                {lead.request_type !== "discussion" && <DetailRow label="Service needed">{SERVICE_LABELS[lead.service] ?? lead.service}</DetailRow>}
                 <DetailRow label="Design they liked">
                   {template ? (
                     <a href={`/demo/${template.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">

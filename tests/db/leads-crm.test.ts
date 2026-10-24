@@ -33,7 +33,7 @@ async function leadId(reference: string) {
 
 async function lead(id: string) {
   const [row] = await t.admin<Record<string, unknown>>(
-    "select status, assigned_to, referred_by, created_by, source, follow_up_on::text, lost_reason, project_id from leads where id = $1",
+    "select status, assigned_to, referred_by, created_by, source, request_type, follow_up_on::text, lost_reason, project_id from leads where id = $1",
     [id],
   );
   return row;
@@ -204,6 +204,40 @@ describe("owner and attribution", () => {
 
     await expectDbError(t.rpc(developer, "create_lead", { p_lead: { name: "X", phone: "98111 22255", service: "website" } }), /permission/);
     await expectDbError(t.rpc(manager, "create_lead", { p_lead: { name: "X", phone: "98111 22255", service: "logo" } }), /service/);
+  });
+
+  it("routes call requests to management and preserves the sales referral on conversion", async () => {
+    const callback = await t.rpc<string>(sales, "create_lead", {
+      p_lead: {
+        name: "Asha Patel",
+        phone: "98111 22331",
+        service: "other",
+        request_type: "discussion",
+        message: "Please call after 4 PM",
+      },
+    });
+    expect(await lead(callback)).toMatchObject({ request_type: "discussion", referred_by: sales, created_by: sales, assigned_to: sales });
+    const managerNotice = await t.admin<{ title: string; link: string }>(
+      "select title, link from notifications where user_id = $1 and link = $2",
+      [manager, `/leads/${callback}`],
+    );
+    const founderNotice = await t.admin<{ title: string; link: string }>(
+      "select title, link from notifications where user_id = $1 and link = $2",
+      [founder, `/leads/${callback}`],
+    );
+    expect(managerNotice).toEqual([{ title: "Client wants to discuss", link: `/leads/${callback}` }]);
+    expect(founderNotice).toEqual([{ title: "Client wants to discuss", link: `/leads/${callback}` }]);
+
+    await expectDbError(t.rpc(sales, "convert_lead_to_project", { p_lead_id: callback }), /manager or founder must handle/);
+    await expectDbError(t.query("service", "update leads set request_type = 'project' where id = $1", [callback]), /request type cannot be changed/);
+
+    const projectId = await t.rpc<string>(manager, "convert_lead_to_project", { p_lead_id: callback });
+    const [project] = await t.admin<{ acquisition: string; referral_agent_id: string; sales_agent_id: string }>(
+      "select acquisition, referral_agent_id, sales_agent_id from projects where id = $1",
+      [projectId],
+    );
+    expect(project).toEqual({ acquisition: "agent", referral_agent_id: sales, sales_agent_id: sales });
+    expect(await lead(callback)).toMatchObject({ request_type: "discussion", status: "won", project_id: projectId, referred_by: sales });
   });
 });
 

@@ -31,6 +31,7 @@ const EMPTY: Required<NewLeadInput> = {
   followUpOn: "",
   templateId: "",
   status: "new",
+  requestType: "project",
 };
 
 function Field({ id, label, optional, error, children }: { id: string; label: string; optional?: boolean; error?: string; children: React.ReactNode }) {
@@ -46,7 +47,7 @@ function Field({ id, label, optional, error, children }: { id: string; label: st
   );
 }
 
-export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate, startProjectAfterCreate = false }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null; startProjectAfterCreate?: boolean }) {
+export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate, startProjectAfterCreate = false, discussionOnly = false }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null; startProjectAfterCreate?: boolean; discussionOnly?: boolean }) {
   const [v, setV] = useState(() => ({
     ...EMPTY,
     ...(initialTemplate ? { templateId: initialTemplate.id, category: initialTemplate.category } : {}),
@@ -71,7 +72,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await createLeadAction(v);
+          const r = await createLeadAction({ ...v, requestType: discussionOnly ? "discussion" : "project" });
           if (!r.ok) {
             setErrors(r.fieldErrors ?? {});
             toast.error(r.error);
@@ -88,6 +89,11 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
             router.push(`/projects/${converted.data.projectId}/edit${v.templateId ? `?template=${encodeURIComponent(v.templateId)}` : ""}`);
             return;
           }
+          if (discussionOnly) {
+            toast.success("Call request sent to management. Your referral is saved.");
+            router.push(`/leads/${r.data.id}`);
+            return;
+          }
           toast.success(isSales ? "Saved to your client book" : r.message ?? "Enquiry added");
           router.push(`/leads/${r.data.id}`);
         });
@@ -96,12 +102,12 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
       {startProjectAfterCreate ? (
         <div className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <p className="font-semibold">One guided flow: client → design → brief → files → manager review.</p>
-          <p className="text-muted-foreground">After this step, the project form opens with these client details already filled in. You remain the referring sales agent. The manager confirms the quote and payment request; the developer only gets access after the booking payment is confirmed.</p>
-          {!initialTemplate && (
-            <Button type="button" variant="outline" asChild className="w-fit">
-              <Link href="/templates?startProject=1">Browse designs</Link>
-            </Button>
-          )}
+          <p className="text-muted-foreground">After this step, the project form opens with these client details already filled in. Choose the design there, add the brief and optional media, then send it to management. You remain the referring sales agent; developer access stays locked until booking payment is verified.</p>
+        </div>
+      ) : discussionOnly ? (
+        <div className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
+          <p className="font-semibold">Quick callback request</p>
+          <p className="text-muted-foreground">Only the customer’s name and phone are required. The manager and founder will see the request and handle the call. Your referral remains linked if it turns into a paid project.</p>
         </div>
       ) : isSales && (
         <div className="grid gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
@@ -116,6 +122,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
         <Field id="phone" label="Phone / WhatsApp" error={errors.phone}>
           <Input id="phone" type="tel" inputMode="tel" value={v.phone} onChange={set("phone")} onBlur={checkDuplicates} placeholder="98765 43210" maxLength={25} required />
         </Field>
+        {!discussionOnly && <>
         <Field id="businessName" label="Business name" optional error={errors.businessName}>
           <Input id="businessName" value={v.businessName} onChange={set("businessName")} maxLength={160} />
         </Field>
@@ -162,8 +169,9 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
             </NativeSelect>
           </Field>
         )}
+        </>}
       </div>
-      {isSales && (
+      {isSales && !discussionOnly && (
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Where are they now?</legend>
           <p className="text-xs text-muted-foreground">Choose a simple status. The follow-up reminder below is optional.</p>
@@ -206,8 +214,8 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
           </div>
         </div>
       )}
-      <Field id="message" label={isSales ? "Notes for later" : "Notes"} optional error={errors.message}>
-        <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder={isSales ? "What they need, when to call, or anything to remember…" : "Pages, features, budget range, how they heard about us…"} />
+      <Field id="message" label={discussionOnly ? "Additional information" : isSales ? "Notes for later" : "Notes"} optional error={errors.message}>
+        <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder={discussionOnly ? "A good time to call or what they would like to discuss…" : isSales ? "What they need, when to call, or anything to remember…" : "Pages, features, budget range, how they heard about us…"} />
       </Field>
 
       {dups && dups.rows.length > 0 && (
@@ -238,7 +246,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {startProjectAfterCreate ? "Save client and continue" : isSales ? "Save contact" : "Add enquiry"}
+          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {startProjectAfterCreate ? "Save client and continue" : discussionOnly ? "Send call request" : isSales ? "Save contact" : "Add enquiry"}
         </Button>
         <Button type="button" variant="ghost" asChild>
           <Link href="/leads">Cancel</Link>

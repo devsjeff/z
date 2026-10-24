@@ -20,6 +20,8 @@ import { readParam } from "@/components/pagination";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import {
   LEAD_STATUSES,
+  LEAD_REQUEST_TYPE_LABELS,
+  LEAD_REQUEST_TYPES,
   LEAD_STATUS_LABELS,
   SALES_LEAD_STATUS_LABELS,
   LEAD_STATUS_TONE as STATUS_TONE,
@@ -40,6 +42,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 interface SummaryRow {
   status: string;
   source: string;
+  request_type: "project" | "discussion";
   phone_key: string;
   follow_up_on: string | null;
 }
@@ -52,6 +55,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const due = readParam(sp.due) ?? "";
   const owner = readParam(sp.owner) ?? "";
   const source = readParam(sp.source) ?? "";
+  const requestType = readParam(sp.request) ?? "";
   const q = sanitizeSearch(readParam(sp.q) ?? "");
   const manager = can(user.role, "leads.manage");
   // Open attribution conflicts (founder/manager only; 0 before the migration is applied).
@@ -74,6 +78,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   else if (owner === "unassigned" && manager) query = query.is("assigned_to", null);
   else if (UUID.test(owner) && manager) query = query.eq("assigned_to", owner);
   if (source in SOURCE_LABELS) query = query.eq("source", source);
+  if ((LEAD_REQUEST_TYPES as readonly string[]).includes(requestType)) query = query.eq("request_type", requestType);
   if (q) {
     const digits = q.replace(/\D/g, "");
     const terms = ["name", "business_name", "reference", "city", "email"].map((c) => `${c}.ilike.%${q}%`);
@@ -82,7 +87,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   }
 
   // RLS already limits sales agents to enquiries they referred, added or own.
-  const summaryQuery = supabase.from("leads").select("status, source, phone_key, follow_up_on").limit(5000);
+  const summaryQuery = supabase.from("leads").select("status, source, request_type, phone_key, follow_up_on").limit(5000);
   const [{ data, error }, summary, { data: staff }] = await Promise.all([
     query,
     summaryQuery,
@@ -103,10 +108,11 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const overdue = open.filter((l) => l.follow_up_on && l.follow_up_on < today).length;
   const dueToday = open.filter((l) => l.follow_up_on === today).length;
   const won = all.filter((l) => l.status === "won").length;
+  const callRequests = all.filter((l) => l.request_type === "discussion" && isOpenLead(l.status)).length;
   const notebook = salesNotebookCounts(all, today);
   const phoneCounts = new Map<string, number>();
   for (const l of all) phoneCounts.set(l.phone_key, (phoneCounts.get(l.phone_key) ?? 0) + 1);
-  const filtered = Boolean(q || due || owner || source || status !== "open");
+  const filtered = Boolean(q || due || owner || source || requestType || status !== "open");
 
   const stageHref = (s: string) => {
     const p = new URLSearchParams();
@@ -114,6 +120,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
     if (q) p.set("q", q);
     if (owner) p.set("owner", owner);
     if (source) p.set("source", source);
+    if (requestType) p.set("request", requestType);
     return `/leads?${p.toString()}`;
   };
 
@@ -163,6 +170,18 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             <StatCard label="Pending" value={notebook.pending} hint="Still needs a reply or next step" href="/leads?status=open" tone={notebook.pending ? "warning" : "default"} />
             <StatCard label="Contact later" value={notebook.contactLater} hint="Has a future follow-up date" href="/leads?due=upcoming" />
             <StatCard label="Completed" value={notebook.completed} hint="Customer agreed; project can move ahead" href="/leads?status=won" />
+          </CardContent>
+        </Card>
+      )}
+
+      {manager && callRequests > 0 && (
+        <Card className="border-2 border-amber-400/50 bg-amber-400/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-5">
+            <div>
+              <p className="font-bold">Customers waiting for a call</p>
+              <p className="text-sm text-muted-foreground">{callRequests} open {callRequests === 1 ? "request" : "requests"}. The Sales referral stays attached if a project starts.</p>
+            </div>
+            <Button asChild variant="outline"><Link href="/leads?request=discussion">View call requests</Link></Button>
           </CardContent>
         </Card>
       )}
@@ -243,6 +262,15 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             ))}
           </NativeSelect>
         </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="request">Request</Label>
+          <NativeSelect id="request" name="request" defaultValue={requestType} className="w-44">
+            <option value="">All requests</option>
+            {LEAD_REQUEST_TYPES.map((kind) => (
+              <option key={kind} value={kind}>{LEAD_REQUEST_TYPE_LABELS[kind]}</option>
+            ))}
+          </NativeSelect>
+        </div>
         <Button type="submit" variant="secondary">
           Apply
         </Button>
@@ -269,7 +297,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                 <TableHead>Next follow-up</TableHead>
                 <TableHead className="hidden lg:table-cell">Owner</TableHead>
                 <TableHead className="hidden md:table-cell">Source</TableHead>
-                <TableHead className="hidden xl:table-cell">Wants</TableHead>
+                <TableHead className="hidden xl:table-cell">Request</TableHead>
                 <TableHead className="hidden sm:table-cell">Last activity</TableHead>
               </TableRow>
             </TableHeader>
@@ -288,6 +316,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                           <Copy className="size-3" /> Same phone
                         </ToneBadge>
                       )}
+                      {l.request_type === "discussion" && <ToneBadge tone="warning" className="ml-2">Call requested</ToneBadge>}
                       <p className="text-xs text-muted-foreground">
                         {l.business_name || "—"} · {l.city || "—"}
                       </p>
@@ -316,7 +345,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                       )}
                     </TableCell>
                     <TableCell className="hidden text-sm xl:table-cell">
-                      {SERVICE_LABELS[l.service] ?? l.service}
+                      {l.request_type === "discussion" ? "Discuss by phone" : SERVICE_LABELS[l.service] ?? l.service}
                       {l.category && <span className="block text-xs text-muted-foreground">{CATEGORY_LABELS[l.category]}</span>}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{formatRelative(l.last_activity_at ?? l.created_at)}</TableCell>

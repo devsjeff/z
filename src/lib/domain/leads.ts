@@ -3,6 +3,13 @@ import type { BusinessCategory } from "@/lib/domain/page-templates";
 export const LEAD_SERVICES = ["website", "ecommerce", "custom_software", "redesign", "maintenance", "other"] as const;
 export type LeadService = (typeof LEAD_SERVICES)[number];
 
+export const LEAD_REQUEST_TYPES = ["project", "discussion"] as const;
+export type LeadRequestType = (typeof LEAD_REQUEST_TYPES)[number];
+export const LEAD_REQUEST_TYPE_LABELS: Record<LeadRequestType, string> = {
+  project: "Website project",
+  discussion: "Call requested",
+};
+
 export const SERVICE_LABELS: Record<LeadService, string> = {
   website: "Business website",
   ecommerce: "Online store (e-commerce)",
@@ -135,6 +142,7 @@ export interface LeadRow {
   city: string;
   service: LeadService;
   template_id: string | null;
+  request_type?: LeadRequestType;
   message: string;
   source: "direct" | "agent_link" | "staff_entry";
   referred_by: string | null;

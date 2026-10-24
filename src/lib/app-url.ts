@@ -18,6 +18,7 @@ import { headers } from "next/headers";
  */
 export interface OriginInputs {
   appUrl?: string;
+  production?: boolean;
   vercelEnv?: string;
   vercelProductionUrl?: string;
   vercelUrl?: string;
@@ -42,7 +43,10 @@ function normalize(candidate: string | null | undefined, deployed: boolean): str
 }
 
 export function resolveAppOrigin(inputs: OriginInputs): string {
-  const deployed = Boolean(inputs.vercelEnv);
+  // Protect production deployments on non-Vercel hosts too. NEXT_PUBLIC_APP_URL
+  // is often copied from .env.local; never let that make a production email
+  // link point back to a developer's localhost.
+  const deployed = inputs.production === true || Boolean(inputs.vercelEnv);
   const candidates = [
     inputs.appUrl,
     inputs.vercelEnv === "production" ? inputs.vercelProductionUrl : undefined,
@@ -72,6 +76,7 @@ async function requestOrigin(): Promise<string | null> {
 export async function getAppOrigin(): Promise<string> {
   return resolveAppOrigin({
     appUrl: process.env.NEXT_PUBLIC_APP_URL,
+    production: process.env.NODE_ENV === "production",
     vercelEnv: process.env.VERCEL_ENV,
     vercelProductionUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL,
     vercelUrl: process.env.VERCEL_URL,

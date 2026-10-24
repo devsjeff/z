@@ -1,15 +1,31 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Send } from "lucide-react";
+import { CheckCircle2, Code2, PhoneCall, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { applyForCareer, type CareerFormState } from "./actions";
 
 const input = "h-12 w-full rounded-xl border border-white/15 bg-[#120a22] px-4 text-base text-white outline-none focus:border-violet-400 focus:ring-3 focus:ring-violet-400/25";
 const roles = [
-  { id: "web_developer", title: "Web Developer", subtitle: "Build and maintain business websites with our team." },
-  { id: "business_development_associate", title: "Business Development Associate", subtitle: "Find and speak with businesses that may need a website." },
+  {
+    id: "web_developer",
+    title: "Tech",
+    jobTitle: "Web Developer",
+    subtitle: "Build and improve websites with our team.",
+    details:
+      "Work with HTML and CSS, JavaScript or TypeScript, React, Next.js, Node.js, and basic Supabase or Firebase. Standard working knowledge is welcome; advanced expertise is not required.",
+    icon: Code2,
+  },
+  {
+    id: "business_development_associate",
+    title: "Sales",
+    jobTitle: "Business Development Associate",
+    subtitle: "Find businesses that may need a website.",
+    details:
+      "Remote, part-time outreach with training provided. This is commission-only: 30% of confirmed client payments for referred projects, with no fixed monthly salary or guaranteed earnings. Written terms are confirmed before starting.",
+    icon: PhoneCall,
+  },
 ] as const;
 
 function Field({ label, name, error, children }: { label: string; name: string; error?: string; children: React.ReactNode }) {
@@ -18,10 +34,42 @@ function Field({ label, name, error, children }: { label: string; name: string; 
 
 export function CareerApplicationForm() {
   const [state, action, pending] = useActionState<CareerFormState, FormData>(applyForCareer, {});
+  const [selectedRole, setSelectedRole] = useState<(typeof roles)[number]["id"]>("web_developer");
   const errors = state.fieldErrors ?? {};
+  const selectedRoleInfo = roles.find((role) => role.id === selectedRole) ?? roles[0];
   if (state.ok) return <div role="status" className="grid justify-items-center gap-4 rounded-3xl border border-emerald-300/20 bg-emerald-400/10 p-10 text-center"><CheckCircle2 className="size-12 text-emerald-300"/><h3 className="text-2xl font-bold">Thank you for applying.</h3><p className="max-w-lg text-white/75">We’ve received your application. A manager or founder will review it and contact you. If approved, you’ll receive a team invitation at your email. You can sign in or set a password after your account is created.</p><Link href="/login" className="font-semibold text-violet-300 underline underline-offset-4">Go to team sign in</Link></div>;
   return <form action={action} className="grid gap-6 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl sm:p-8">
-    <div className="grid gap-3"><h3 className="text-xl font-bold">Choose a role</h3><div className="grid gap-3 sm:grid-cols-2">{roles.map((role) => <label key={role.id} className="flex cursor-pointer gap-3 rounded-2xl border border-white/15 bg-white/[.03] p-4 has-[:checked]:border-violet-400 has-[:checked]:bg-violet-400/10"><input type="radio" name="role" value={role.id} defaultChecked={role.id === "web_developer"} className="mt-1 accent-violet-400"/><span><strong className="block">{role.title}</strong><span className="mt-1 block text-sm text-white/60">{role.subtitle}</span></span></label>)}</div>{errors.role && <span className="text-sm text-red-300">{errors.role}</span>}</div>
+    <fieldset className="grid gap-3">
+      <legend className="text-xl font-bold">Choose Tech or Sales</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {roles.map((role) => {
+          const Icon = role.icon;
+          return (
+            <label key={role.id} className="flex cursor-pointer gap-3 rounded-2xl border border-white/15 bg-white/[.03] p-4 has-[:checked]:border-violet-400 has-[:checked]:bg-violet-400/10">
+              <input
+                type="radio"
+                name="role"
+                value={role.id}
+                checked={selectedRole === role.id}
+                onChange={() => setSelectedRole(role.id)}
+                className="mt-1 accent-violet-400"
+              />
+              <Icon className="mt-0.5 size-5 shrink-0 text-violet-300" aria-hidden="true" />
+              <span>
+                <strong className="block">{role.title}</strong>
+                <span className="mt-1 block text-sm font-medium text-white/80">{role.jobTitle}</span>
+                <span className="mt-1 block text-sm text-white/60">{role.subtitle}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <div className="rounded-xl border border-white/10 bg-[#120a22]/70 p-4" aria-live="polite">
+        <h4 className="font-semibold">About the {selectedRoleInfo.title} role</h4>
+        <p className="mt-1 text-sm leading-6 text-white/70">{selectedRoleInfo.details}</p>
+      </div>
+      {errors.role && <span className="text-sm text-red-300">{errors.role}</span>}
+    </fieldset>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Full name" name="fullName" error={errors.fullName}><input className={input} name="fullName" autoComplete="name" required maxLength={120} aria-describedby={errors.fullName ? "fullName-error" : undefined}/></Field>
       <Field label="Email address" name="email" error={errors.email}><input className={input} name="email" type="email" autoComplete="email" required maxLength={254} aria-describedby={errors.email ? "email-error" : undefined}/></Field>

@@ -52,15 +52,40 @@ describe("career application access and review", () => {
     expect(await t.rpc<{ outcome: string }>("service", "submit_career_application", sample("applicant@example.test", "+91 90000 11111"))).toMatchObject({ outcome: "created" });
   });
 
-  it("explains failed sign-ins to the server only", async () => {
+  it("reveals application status only after a one-time, service-only email verification", async () => {
     const pending = await t.rpc<{ reference: string }>("service", "submit_career_application", sample("waiting@example.test"));
     expect(pending.reference).toMatch(/^CAREER-/);
-    expect(await t.rpc("service", "get_login_hint", { p_email: "Waiting@example.test" })).toBe("pending_application");
-    expect(await t.rpc("service", "get_login_hint", { p_email: "nobody@example.test" })).toBe("none");
-    const [{ email }] = await t.admin<{ email: string }>("select email from profiles where id = $1", [sales]);
-    expect(await t.rpc("service", "get_login_hint", { p_email: email })).toBe("active_account");
-    await expectDbError(t.rpc("anon", "get_login_hint", { p_email: email }), /permission denied/i);
-    await expectDbError(t.rpc(sales, "get_login_hint", { p_email: email }), /permission denied/i);
+    const tokenHash = "a".repeat(64);
+    const args = { p_email: "Waiting@example.test", p_token_hash: tokenHash, p_ip_hash: "b".repeat(64) };
+
+    await expectDbError(t.rpc("anon", "issue_account_status_verification", args), /permission denied/i);
+    await expectDbError(t.rpc(sales, "issue_account_status_verification", args), /permission denied/i);
+    await t.rpc("service", "issue_account_status_verification", args);
+    await expectDbError(t.rpc("anon", "consume_account_status_verification", { p_token_hash: tokenHash }), /permission denied/i);
+    await expectDbError(t.rpc(sales, "consume_account_status_verification", { p_token_hash: tokenHash }), /permission denied/i);
+
+    expect(await t.rpc("service", "consume_account_status_verification", { p_token_hash: tokenHash })).toBe("pending_application");
+    expect(await t.rpc("service", "consume_account_status_verification", { p_token_hash: tokenHash })).toBeNull();
+    const [{ lookup }] = await t.admin<{ lookup: string | null }>("select to_regprocedure('public.get_login_hint(text)')::text as lookup");
+    expect(lookup).toBeNull();
+  });
+
+  it("rate-limits account status emails by address", async () => {
+    for (const tokenHash of ["1", "2", "3"].map((n) => n.repeat(64))) {
+      await t.rpc("service", "issue_account_status_verification", {
+        p_email: "many@example.test",
+        p_token_hash: tokenHash,
+        p_ip_hash: null,
+      });
+    }
+    await expectDbError(
+      t.rpc("service", "issue_account_status_verification", {
+        p_email: "many@example.test",
+        p_token_hash: "4".repeat(64),
+        p_ip_hash: null,
+      }),
+      /request limit reached/i,
+    );
   });
 
   it("collects dashboard feedback from staff, visible to managers and the founder", async () => {

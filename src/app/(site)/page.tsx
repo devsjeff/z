@@ -54,7 +54,7 @@ export default function HomePage() {
               A clear website for <Hl>your business.</Hl>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-white/70">
-              ZEP builds mobile-friendly business websites, with scoped full-stack options when you need a feature connected to business data. Browse sample designs and request a written quote; no online payment is collected from this website.
+              ZEP builds mobile-friendly business websites, with scoped full-stack options when you need a feature connected to business data. Browse sample designs, request a written quote or place an eligible package order online.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-13 rounded-full px-7 text-base tracking-wide uppercase">

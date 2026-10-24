@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowRight,
   BadgeIndianRupee,
@@ -76,9 +75,13 @@ export default async function CareersPage({ searchParams }: PageProps<"/careers"
           <span className="text-primary">{t.hero.highlight}</span>
         </h1>
         <p className="mt-5 max-w-3xl text-lg text-white/75">{t.hero.text}</p>
-        <p className="mt-5 flex max-w-3xl items-start gap-3 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-4 text-base font-semibold text-amber-100">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden /> {t.hero.noSalary}
-        </p>
+        <div className="mt-5 flex max-w-3xl items-start gap-3 rounded-2xl border border-primary/35 bg-primary/10 p-4 text-white">
+          <BadgeIndianRupee className="mt-0.5 size-6 shrink-0 text-primary" aria-hidden />
+          <div className="grid gap-1">
+            <p className="font-extrabold">{t.hero.earningTitle}</p>
+            <p className="text-sm leading-relaxed text-white/80">{t.hero.earningExample}</p>
+          </div>
+        </div>
       </section>
 
       {/* Two roles side by side: the pay difference is visible immediately */}
@@ -277,8 +280,8 @@ function RoleSection({
           </div>
         </div>
         <p className="max-w-3xl text-lg text-white/80">{copy.summary}</p>
-        <p className="flex max-w-3xl items-start gap-3 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-4 text-base font-semibold text-amber-100">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden /> {copy.disclosure}
+        <p className="flex max-w-3xl items-start gap-3 rounded-2xl border border-white/12 bg-white/[.04] p-4 text-base text-white/85">
+          <IndianRupee className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden /> {copy.disclosure}
         </p>
       </header>
 

@@ -30,7 +30,7 @@ export type PreviewResult = { ok: true; price: PriceBreakdown } | { ok: false; e
  */
 export async function previewCheckoutAction(input: unknown): Promise<PreviewResult> {
   if (!PUBLIC_ONLINE_CHECKOUT_ENABLED) {
-    return { ok: false, error: "Online checkout is temporarily unavailable. Please request a written quote instead." };
+    return { ok: false, error: "Online checkout is not enabled for this selection. Please request a written quote instead." };
   }
   const parsed = selectionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please check your choices." };
@@ -68,7 +68,7 @@ export type OrderResult = { ok: true; url: string } | { ok: false; error: string
  */
 export async function placeOrderAction(input: unknown): Promise<OrderResult> {
   if (!PUBLIC_ONLINE_CHECKOUT_ENABLED) {
-    return { ok: false, error: "Online ordering is temporarily unavailable. Please request a written quote instead." };
+    return { ok: false, error: "Online ordering is not enabled for this selection. Please request a written quote instead." };
   }
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) {

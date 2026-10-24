@@ -112,7 +112,7 @@ export default async function PricingPage() {
         <SectionHeading eyebrow="Good to know" title="What's included, what's extra" />
         <dl className="grid gap-4 sm:grid-cols-2">
           {[
-            ["How do I pay?", "Online orders and payment collection are temporarily unavailable. A quote request is free and does not create an order or require payment."],
+            ["How do I pay?", "Use the secure payment link attached to your order or written quote after any required review. Work starts after the booking payment is confirmed; final payment is due before handover."],
             ["Taxes", TERMS_TEXT.gst],
             ["Website handover", PUBLIC_HANDOVER_TEXT],
             ["Delivery time", TERMS_TEXT.delivery],

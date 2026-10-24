@@ -30,7 +30,7 @@ function PaymentPanel({ quote }: { quote: PublicQuote }) {
     return (
       <div className="flex gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-5 text-sm text-amber-50/90" role="status">
         <Hourglass className="size-5 shrink-0" />
-        <p>Online payment from this page is temporarily unavailable. Accepting a quote does not charge you. Please contact ZEP about your quote before making any payment.</p>
+        <p>Online payment is not enabled for this request yet. Accepting a quote does not charge you. Please contact ZEP for next steps.</p>
       </div>
     );
   }
@@ -200,7 +200,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
                 payment is confirmed.
               </p>
               {!PUBLIC_ONLINE_CHECKOUT_ENABLED && (
-                <p className="text-xs leading-5 text-amber-100/80">Online collection is paused. Accepting this quote does not charge you; contact ZEP about next steps before making a payment.</p>
+                <p className="text-xs leading-5 text-amber-100/80">A secure payment link will appear here after the request is approved. Accepting this quote does not charge you.</p>
               )}
             </div>
           )}
@@ -237,7 +237,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
             <ShieldCheck className="text-primary mt-0.5 size-4 shrink-0" />
             {PUBLIC_ONLINE_CHECKOUT_ENABLED
               ? "Use only the payment options shown on this quote page. Contact ZEP if anything looks different."
-              : "Online payment collection is currently unavailable from this page. Contact ZEP about your quote before making a payment."}
+              : "A secure payment link will appear here after approval. Contact ZEP if you need help with this quote."}
           </p>
         </aside>
       </div>

@@ -20,6 +20,16 @@ settings live in the Supabase and Vercel dashboards and **must be changed there*
    - `NEXT_PUBLIC_APP_URL = https://z-sigma-three.vercel.app`, then **redeploy**
      (`NEXT_PUBLIC_*` values are built into the app).
 
+4. **Email verification for account/application status**
+   - Set `RESEND_API_KEY` in Vercel. Create it in Resend and keep it server-only.
+   - Set `RESEND_FROM_EMAIL` to a sender address on a domain verified in Resend,
+     for example `ZEP Tech Solution <careers@your-domain>`.
+   - The one-time verification link is sent through Resend; Supabase remains the
+     source of truth for team and application status. The page gives the same
+     response for every email until the recipient opens the link.
+   - Run the latest Supabase migrations to create the private, rate-limited,
+     single-use verification challenge store.
+
 Also recommended: **custom SMTP** (Authentication → SMTP Settings). Supabase's
 built-in email sender is rate-limited to a few emails per hour and is meant for
 testing only.
@@ -27,6 +37,11 @@ testing only.
 How to check: open `/forgot-password` on the live site, request a reset for your
 own email, and confirm the link starts with `https://z-sigma-three.vercel.app/auth/confirm`.
 Expired or reused links show a clear message on the login page.
+
+Invitation links are one-time links and expire after one hour. If an email
+opens `localhost:3000` or reports `otp_expired`, first correct the Supabase
+Site URL, callback allowlist, production email templates and Vercel URL above;
+then send a fresh invitation. An already expired link cannot be restored.
 
 ## 0b. Apply the latest database migrations
 
@@ -39,6 +54,7 @@ Run `npx supabase db push` to apply, in order:
 | `20261019000100_team_assignment` | Second developer per project, developer capacity, workload |
 | `20261020000100_payment_integrity` | Delivery blocked until paid, founder override, payment-concern reports |
 | `20261021000100_staff_contact_and_founder_block` | Required phone (all) and city/district (developers, sales); founder blocks managers cannot undo |
+| `20261110000100_verified_account_status` | Private, rate-limited one-time email verification challenges for application/team status checks |
 
 Until they are applied, the related screens show a "needs the latest database update" note.
 

@@ -51,6 +51,8 @@ describe("migrations", () => {
       "flag_referral_conflict",
       "queue_provider_payout",
       "apply_payout_event",
+      "issue_account_status_verification",
+      "consume_account_status_verification",
     ];
     for (const fn of serviceOnly) {
       const [row] = await t.admin<{ allowed: boolean }>(
@@ -71,5 +73,20 @@ describe("migrations", () => {
          and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`,
     );
     expect(rows).toEqual([]);
+  });
+
+  it("keeps account status verification challenges private", async () => {
+    const [{ enabled }] = await t.admin<{ enabled: boolean }>(
+      `select c.relrowsecurity as enabled from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'private' and c.relname = 'account_status_verifications'`,
+    );
+    expect(enabled).toBe(true);
+    const grants = await t.admin<{ grantee: string; privilege_type: string }>(
+      `select grantee, privilege_type from information_schema.role_table_grants
+       where table_schema = 'private' and table_name = 'account_status_verifications'
+         and grantee in ('anon', 'authenticated')`,
+    );
+    expect(grants).toEqual([]);
   });
 });

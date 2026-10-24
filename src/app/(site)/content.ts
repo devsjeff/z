@@ -183,7 +183,7 @@ export const FAQS = [
   { q: "Can I see my website before it goes live?", a: "Yes. You get a private preview link and a client portal where you can follow progress, comment and raise changes." },
   { q: "Can I choose one of your designs?", a: "Yes — browse the sample designs and tell us which visual direction you like. Samples are previews; pages and functionality are agreed separately in writing." },
   { q: "Will my website work on mobile?", a: "Every site is designed mobile-first and tested on real phones, tablets and laptops." },
-  { q: "How do I pay?", a: "Online orders and payment collection are temporarily unavailable. Sending an enquiry is free and does not require payment. We will share next steps after reviewing your request." },
+  { q: "How do I pay?", a: "Pay through the secure link on your order or written quote after any required review. Work starts after the booking payment is confirmed, and final payment is due before handover." },
   { q: "Who arranges publication?", a: "We provide the agreed website files and handover notes. You arrange any third-party account or publication service directly with a provider you choose." },
   { q: "What if I need a change?", a: "Tell us what you need through the contact page. We will confirm whether it falls within your written project scope or needs a separate quote." },
   { q: "Are the designs on this site real customer websites?", a: "No. They are sample designs with fictional content so you can choose a style. Your website will use your own business details, photos and text." },

@@ -16,7 +16,7 @@ export default function TermsPage() {
       <h2>Sample designs</h2>
       <p>Designs shown on this website are visual samples and use fictional content. They do not promise working shop, booking, customer-account or payment features. The written quote defines the pages and functionality included in a project. You confirm that you have the right to use any business details, text and images you provide.</p>
       <h2>Payments</h2>
-      <p>Online ordering and payment collection through this public website are temporarily unavailable. Sending an enquiry does not create an order or require payment. If payment arrangements are agreed for a project, the method, milestones and due dates will be stated in writing before payment is due. Work may pause if an agreed payment is overdue.</p>
+      <p>For eligible projects, secure payment links are provided with the order or written quote after any required review. Work starts after the booking payment is confirmed. Final payment is due after preview approval and before handover. Payment status changes only after confirmation from the payment provider. Sending a free enquiry does not create an order or charge you. Work may pause if an agreed payment is overdue.</p>
       <h2>Ownership</h2>
       <p>Once paid in full, you own your website content and design. Third-party software, plugins, fonts and services remain subject to their own licences.</p>
       <h2>Client portal</h2>

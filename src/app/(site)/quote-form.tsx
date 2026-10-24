@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { submitEnquiryAction, type EnquiryState } from "./actions";
 import { getWebsitePackage } from "@/lib/domain/website-packages";
-import { PUBLIC_ENQUIRY_SERVICE_OPTIONS, PUBLIC_ENQUIRY_SERVICES, PUBLIC_PAYMENT_NOTICE } from "./public-offer";
+import { PUBLIC_ENQUIRY_SERVICE_OPTIONS, PUBLIC_ENQUIRY_SERVICES } from "./public-offer";
 
 const field =
   "h-12 w-full rounded-xl border border-white/12 bg-[#120a22] px-4 text-base text-white placeholder:text-white/35 outline-none transition focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30";
@@ -62,7 +62,7 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
 
   return (
     <form action={action} className="grid gap-5 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl shadow-black/40 sm:p-8" noValidate>
-      <p className="rounded-xl border border-amber-300/25 bg-amber-300/[.06] px-4 py-3 text-sm text-amber-50/90">{PUBLIC_PAYMENT_NOTICE}</p>
+      <p className="rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-white/75">This enquiry is free and does not charge you. We will confirm the project scope and price in writing before payment is due.</p>
       <input type="hidden" name="startedAt" value={startedAt} />
       <input type="hidden" name="packageSlug" value={params.get("package") ?? ""} />
       {chosenPackage && (

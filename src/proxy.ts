@@ -6,6 +6,7 @@ import { REFERRAL_CONFLICT_COOKIE, REFERRAL_COOKIE, REFERRAL_MAX_AGE_SECONDS, re
 const PUBLIC_PATHS = [
   "/login",
   "/forgot-password",
+  "/account-status",
   "/auth/",
   "/pay/",
   "/api/",

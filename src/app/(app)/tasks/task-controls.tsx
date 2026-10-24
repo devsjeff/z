@@ -26,13 +26,13 @@ export function WithdrawAnnouncementButton({ id }: { id: string }) {
   return (
     <ActionDialog
       trigger={
-        <Button size="sm" variant="outline">
-          <X /> Take down
+        <Button size="sm" variant="destructive" aria-label="Delete announcement">
+          <X /> Delete
         </Button>
       }
-      title="Take down this announcement?"
-      description="It stops showing on dashboards straight away."
-      confirmLabel="Take down"
+      title="Delete this announcement?"
+      description="It will disappear from dashboards immediately. The record stays in announcement history for accountability."
+      confirmLabel="Delete announcement"
       destructive
       onConfirm={() => withdrawAnnouncementAction(id)}
     />

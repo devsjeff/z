@@ -24,7 +24,7 @@ const STEPS = [
 const HELP = [
   { icon: KeyRound, q: "I forgot my password", a: "On the login page choose “Forgot password?” and we will email you a reset link. Your manager can also send you a new access link." },
   { icon: Timer, q: "How fast will you reply?", a: "We look at new requests on working days, most within one business day. Urgent website-down issues are handled first." },
-  { icon: CreditCard, q: "How do I pay for a project?", a: "Online payment collection is temporarily unavailable from this website. Contact ZEP about an existing written quote before making any payment." },
+  { icon: CreditCard, q: "How do I pay for a project?", a: "Use the secure payment link on your approved order or written quote. We update payment status only after the payment provider confirms it." },
   { icon: LifeBuoy, q: "I am not a client yet", a: "Fill the free quote form and our team will call you back." },
 ];
 

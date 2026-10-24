@@ -41,17 +41,21 @@ describe("careers page text", () => {
     expect(CAREERS_COPY.en.process.steps).toHaveLength(10);
   });
 
-  it("never promises income and keeps the two pay models apart", () => {
+  it("shows a clearly qualified sales commission example and keeps the two pay models apart", () => {
     const all = (c: CareersCopy) => JSON.stringify(c).toLowerCase();
     const en = all(CAREERS_COPY.en);
-    expect(en).toContain("no fixed monthly salary");
-    expect(en).toContain("no guaranteed");
-    expect(en).not.toMatch(/guaranteed (earnings|income) of|earn up to|₹\s?\d+ per month/);
+    expect(en).toContain("performance-based earning potential");
+    expect(en).toContain("₹60,000 or more in a month");
+    expect(en).toContain("two eligible ₹1,00,000 projects are fully paid in the same month");
+    expect(en).toContain("₹30,000 per project—₹60,000 combined");
+    expect(en).toContain("daily automatic payout is available only when the founder enables it");
+    expect(en).toContain("this is an illustration, not a typical or promised result");
     // Developers are paid a fixed amount per website, not a revenue share.
     expect(JSON.stringify(CAREERS_COPY.en.dev)).not.toContain("25%");
     expect(JSON.stringify(CAREERS_COPY.hi.dev)).not.toContain("25%");
-    expect(CAREERS_COPY.en.sales.pay[0]).toContain("Proposed commission share: 30%");
+    expect(CAREERS_COPY.en.sales.pay[0]).toContain("30% commission on eligible client payments");
     expect(CAREERS_COPY.en.sales.pay.join(" ")).toContain("Never collect a client's money");
+    expect(CAREERS_COPY.en.sales.pay.join(" ")).toContain("monthly");
     // Internal founder / manager allocations stay private.
     expect(en).not.toMatch(/manager share|15%|founder share|company share/);
   });
@@ -69,5 +73,8 @@ describe("sign-in help", () => {
     const none = renderToStaticMarkup(<SignInHint hint="none" />);
     expect(none).toContain('href="/careers#apply"');
     expect(renderToStaticMarkup(<SignInHint hint="inactive_account" />)).toContain("switched off");
+    const unverified = renderToStaticMarkup(<SignInHint hint="unknown" />);
+    expect(unverified).toContain('href="/account-status"');
+    expect(unverified).not.toContain("pending_application");
   });
 });

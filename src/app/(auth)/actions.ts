@@ -1,12 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/env";
-import { authEmailRedirect } from "@/lib/app-url";
+import { authEmailRedirect, getAppOrigin } from "@/lib/app-url";
 import { safeRedirectPath } from "@/lib/domain/urls";
+import { ACCOUNT_STATUS_COOKIE, signVerifiedAccountStatus, type VerifiedAccountStatus } from "@/lib/auth/verified-account-status";
 
 /** Why a sign-in failed, so the page can say what to do next. */
 export type LoginHint = "active_account" | "inactive_account" | "pending_application" | "declined_application" | "none" | "unknown";
@@ -16,16 +19,6 @@ export interface AuthFormState {
   message?: string;
   signInFailed?: boolean;
   hint?: LoginHint;
-}
-
-async function loginHint(email: string): Promise<LoginHint> {
-  try {
-    const { data, error } = await createAdminClient().rpc("get_login_hint", { p_email: email });
-    if (error || typeof data !== "string") return "unknown";
-    return data as LoginHint;
-  } catch {
-    return "unknown"; // e.g. server key missing or database update not applied yet
-  }
 }
 
 const credentialsSchema = z.object({
@@ -46,10 +39,101 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
     return {
       error: "Could not sign in.",
       signInFailed: true,
-      hint: await loginHint(parsed.data.email),
+      // Account and application status is only shown after email ownership is verified.
+      hint: "unknown",
     };
   }
   redirect(safeRedirectPath(formData.get("next")?.toString()));
+}
+
+const statusEmailSchema = z.email("Enter a valid email address.");
+const ACCOUNT_STATUS_SENT =
+  "If this email can be checked, we will send a one-time verification link. This message is the same for every address. Check Inbox and Spam. / अगर इस ईमेल की जाँच हो सकती है, तो एक बार इस्तेमाल होने वाला लिंक भेजा जाएगा। हर ईमेल के लिए यही संदेश दिखता है। Inbox और Spam देखें।";
+
+/** Send a one-time link without revealing whether an account or application exists. */
+export async function requestAccountStatusAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const parsed = statusEmailSchema.safeParse(formData.get("email"));
+  if (!parsed.success || !isSupabaseConfigured()) return { message: ACCOUNT_STATUS_SENT };
+
+  const email = parsed.data.trim().toLowerCase();
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  try {
+    const requestHeaders = await headers();
+    const rawIp = requestHeaders.get("x-real-ip") ?? requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+    const ipHash = rawIp && /^[0-9a-f:.]{3,64}$/i.test(rawIp) ? createHash("sha256").update(rawIp).digest("hex") : null;
+    const admin = createAdminClient();
+    const { error } = await admin.rpc("issue_account_status_verification", {
+      p_email: email,
+      p_token_hash: tokenHash,
+      p_ip_hash: ipHash,
+    });
+    if (error) {
+      console.error("[account-status] challenge request failed", { code: error.code });
+      return { message: ACCOUNT_STATUS_SENT };
+    }
+
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.RESEND_FROM_EMAIL;
+    if (!apiKey || !from) {
+      console.error("[account-status] email delivery is not configured");
+      return { message: ACCOUNT_STATUS_SENT };
+    }
+
+    const verifyUrl = `${await getAppOrigin()}/account-status/verify?token=${encodeURIComponent(token)}`;
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: [email],
+        subject: "Verify your email to check your ZEP access",
+        html: `<p>Use this one-time link to securely check your ZEP team or application status. It expires in 15 minutes.</p><p><a href="${verifyUrl}">Verify my email and continue</a></p><p>If you did not request this, you can ignore this message.</p>`,
+        text: `Use this one-time link to securely check your ZEP team or application status. It expires in 15 minutes.\n\n${verifyUrl}\n\nIf you did not request this, you can ignore this message.`,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) console.error("[account-status] email provider error", { status: response.status });
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    console.error("[account-status] request failed", { code });
+  }
+
+  return { message: ACCOUNT_STATUS_SENT };
+}
+
+/** Consume a challenge only after the applicant explicitly confirms on the page. */
+export async function verifyAccountStatusAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const token = formData.get("token");
+  if (!isSupabaseConfigured() || typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    return { error: "This verification link is invalid or expired. Request a new one." };
+  }
+
+  try {
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const { data, error } = await createAdminClient().rpc("consume_account_status_verification", { p_token_hash: tokenHash });
+    const allowed: VerifiedAccountStatus[] = ["active_account", "inactive_account", "pending_application", "declined_application", "none"];
+    if (error || typeof data !== "string" || !allowed.includes(data as VerifiedAccountStatus)) {
+      return { error: "This verification link is invalid or expired. Request a new one." };
+    }
+
+    const receipt = signVerifiedAccountStatus(data as VerifiedAccountStatus);
+    if (!receipt) return { error: "Secure email verification is not configured. Please contact the managing team." };
+
+    (await cookies()).set(ACCOUNT_STATUS_COOKIE, receipt, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 5 * 60,
+    });
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    console.error("[account-status] verification failed", { code });
+    return { error: "This verification link is invalid or expired. Request a new one." };
+  }
+
+  redirect("/account-status/result");
 }
 
 export async function requestPasswordResetAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
@@ -58,34 +142,56 @@ export async function requestPasswordResetAction(_prev: AuthFormState, formData:
   if (!parsed.success) return { error: "Enter a valid email address." };
 
   const email = parsed.data.toLowerCase();
-  const redirectTo = await authEmailRedirect();
   if (recentlySent(email)) return { message: RESET_SENT };
 
-  // Approved people who never set a password (the invitation was lost or
-  // expired) get a fresh invitation; everyone else gets a normal reset link.
-  const invited = await resendInvitationIfNeeded(email, redirectTo);
-  if (!invited) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-    if (error && error.status !== 400) {
-      console.error("[password-reset] provider error", { status: error.status });
+  let requestAccepted = false;
+  try {
+    const redirectTo = await authEmailRedirect();
+    // Approved people who never set a password (the invitation was lost or
+    // expired) get a fresh invitation; everyone else gets a normal reset link.
+    const invited = await resendInvitationIfNeeded(email, redirectTo);
+    if (invited) {
+      requestAccepted = true;
+    } else {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) {
+        console.error("[password-reset] provider error", { status: error.status, code: error.code });
+      } else {
+        requestAccepted = true;
+      }
     }
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    console.error("[password-reset] request failed", { code });
   }
-  // Always the same response, so the form cannot be used to discover accounts.
+
+  if (requestAccepted) markSent(email);
+  // Keep one response for all addresses so this form cannot expose account membership.
   return { message: RESET_SENT };
 }
 
 const RESET_SENT =
-  "If you are on the team, an email with a link is on its way. Check Inbox and Spam. Not received in 10 minutes? Ask the managing team. / अगर आप टीम में हैं, तो लिंक वाला ईमेल आ रहा है। Inbox और Spam देखें। 10 मिनट में न आए तो मैनेजिंग टीम से पूछें।";
+  "If this email belongs to an active team account, check Inbox and Spam for a password link. If it does not arrive within 10 minutes, contact the managing team. If you are waiting for approval, wait for the team; if you have not applied, apply for an open role. / अगर यह ईमेल सक्रिय टीम खाते से जुड़ा है, तो पासवर्ड लिंक के लिए Inbox और Spam देखें। 10 मिनट में न आए तो मैनेजिंग टीम से संपर्क करें। मंज़ूरी का इंतज़ार है तो टीम का इंतज़ार करें; आवेदन नहीं किया है तो खुले पद के लिए आवेदन करें।";
 
 /** One email per address every 2 minutes per server (Supabase also limits). */
 const lastSent = ((globalThis as { __zepResetSent?: Map<string, number> }).__zepResetSent ??= new Map());
 function recentlySent(email: string) {
+  return (lastSent.get(email) ?? 0) > Date.now() - 2 * 60_000;
+}
+
+function markSent(email: string) {
   const now = Date.now();
-  if ((lastSent.get(email) ?? 0) > now - 2 * 60_000) return true;
   lastSent.set(email, now);
-  if (lastSent.size > 5000) lastSent.clear();
-  return false;
+  if (lastSent.size > 5000) {
+    for (const [key, sentAt] of lastSent) {
+      if (sentAt <= now - 2 * 60_000) lastSent.delete(key);
+    }
+    if (lastSent.size > 5000) {
+      const oldest = lastSent.keys().next();
+      if (!oldest.done) lastSent.delete(oldest.value);
+    }
+  }
 }
 
 /** Re-send the invitation to an active team member who has never confirmed their email. */

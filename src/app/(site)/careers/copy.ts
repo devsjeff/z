@@ -37,7 +37,7 @@ interface RoleCopy {
 
 export interface CareersCopy {
   switchTo: string;
-  hero: { eyebrow: string; title: string; highlight: string; text: string; noSalary: string };
+  hero: { eyebrow: string; title: string; highlight: string; text: string; earningTitle: string; earningExample: string };
   compare: { title: string; salesPay: string; devPay: string; salesLine: string; devLine: string; read: string };
   sales: RoleCopy;
   dev: RoleCopy & { techTitle: string; tech: string[] };
@@ -96,13 +96,14 @@ const en: CareersCopy = {
     title: "Work from anywhere.",
     highlight: "Help local businesses go online.",
     text: "We make websites for gyms, spas, salons, restaurants, cafes and other local businesses. We are looking for Sales Executives and Web Developers who want to work remotely, project by project.",
-    noSalary: "Both roles are project-based. There is no fixed monthly salary and no guaranteed income.",
+    earningTitle: "Performance-based earning potential",
+    earningExample: "Commission can reach ₹60,000 or more in a month on higher-value sales. Example: if two eligible ₹1,00,000 projects are fully paid in the same month, your 30% share is ₹30,000 per project—₹60,000 combined, before taxes or adjustments. Illustration only; actual project values and confirmed payments vary.",
   },
   compare: {
     title: "Two roles, two ways of earning",
     salesPay: "Commission-based",
     devPay: "Fixed payment per website",
-    salesLine: "Proposed 30% commission share on client payments ZEP actually receives, as per the written commission terms.",
+    salesLine: "30% commission on eligible client payments. Example: two fully paid ₹1 lakh projects in the same month = ₹60,000 before taxes or adjustments; actual results vary.",
     devLine: "A fixed amount for each website, agreed with you before you accept the project.",
     read: "Read the full role",
   },
@@ -110,7 +111,7 @@ const en: CareersCopy = {
     title: "Sales Executive",
     model: "Remote · Project-based · Commission-based",
     badge: "Commission-based",
-    disclosure: "This role has no fixed monthly salary and no guaranteed income. You earn only from the written commission terms on client payments that ZEP actually receives.",
+    disclosure: "Performance-based commission: earn 30% of eligible client payments ZEP receives, under your written terms. Larger confirmed projects can mean higher commission.",
     summary: "Find local businesses that need a website, explain ZEP's services, and help interested owners become approved, paying clients.",
     responsibilitiesTitle: "What you will do",
     responsibilities: [
@@ -143,11 +144,11 @@ const en: CareersCopy = {
     workflowNote: "A project moves to the next step only after the required approval and payment verification.",
     payTitle: "How sales pay works",
     pay: [
-      "Proposed commission share: 30%, subject to ZEP's written commission terms.",
+      "30% commission on eligible client payments, subject to your written commission terms.",
+      "Example only: two eligible ₹1,00,000 projects fully paid in the same month = ₹30,000 per project, ₹60,000 combined before taxes or adjustments.",
       "The client always pays ZEP Tech Solution directly.",
       "Never collect a client's money into your personal account or UPI.",
-      "Commission depends on the client money ZEP actually receives and the written payout terms.",
-      "No guaranteed earnings, no guaranteed number of projects and no fixed monthly income.",
+      "Your commission is added to your earnings as soon as the client payment is confirmed. Transfers follow a 7-day refund hold and approval; the standard schedule is monthly. Daily automatic payout is available only when the founder enables it.",
     ],
     expectTitle: "Who should apply",
     expectations: [
@@ -309,9 +310,10 @@ const en: CareersCopy = {
   faq: {
     title: "Common questions",
     items: [
-      { q: "Is there a fixed monthly salary?", a: "No. Sales is commission-based and developers get a fixed payment per website. Neither role has a fixed salary or guaranteed income." },
+      { q: "How are the roles paid?", a: "Sales earns a written commission share on eligible client payments ZEP receives. Developers agree a fixed amount for each website before accepting the project. Earnings and project availability depend on completed work and the written terms." },
       { q: "Who receives the client's money?", a: "Always ZEP Tech Solution, directly. Sales Executives must never collect client payments into a personal account." },
-      { q: "How much is the sales commission?", a: "The proposed share is 30%, subject to the written commission terms. It depends on client payments ZEP actually receives. We do not promise payment dates here — they are in the written payout terms." },
+      { q: "How much can Sales earn?", a: "The written commission share is 30% of eligible client payments. Example: if two eligible ₹1,00,000 projects are fully paid in the same month, your share is ₹30,000 per project, ₹60,000 combined before taxes or adjustments. This is an illustration, not a typical or promised result; actual project values and collected payments vary." },
+      { q: "When do I receive my commission?", a: "Your commission is added to earnings as soon as a client payment is confirmed. A transfer follows the 7-day refund hold and approval; the standard payout schedule is monthly. Daily automatic payouts are optional, require founder setup and minimum eligible balance, and still follow the refund hold." },
       { q: "How much does a developer get for a website?", a: "A fixed amount agreed with you for that website before you accept it. The amount and payment milestones are written down for each project." },
       { q: "How many changes does a client get?", a: "Up to three rounds of changes within the agreed scope. Extra work outside the scope needs approval first." },
       { q: "Can beginners apply?", a: "Yes. Developers with practical projects can apply; projects are assigned based on the skills each one needs. Sales training is covered in the follow-up meeting." },
@@ -333,7 +335,7 @@ const en: CareersCopy = {
     devRole: "Web Developer",
     devRoleHint: "Build websites. Fixed payment per website.",
     aboutRole: "About this job",
-    salesAbout: "Remote, project-based, commission-based. Proposed 30% commission share as per written terms. No fixed salary or guaranteed income. Clients pay ZEP directly.",
+    salesAbout: "Remote, project-based Sales. Earn a written 30% share of eligible client payments ZEP receives. Example: two eligible ₹1 lakh projects fully paid in the same month = ₹30,000 per project, ₹60,000 combined before taxes or adjustments. Actual sales and project values vary. Clients pay ZEP directly.",
     devAbout: "Remote, project-based. A fixed payment per website, agreed before you accept each project. No fixed salary or guaranteed number of projects.",
     fullName: "Full name",
     email: "Email address",
@@ -378,13 +380,14 @@ const hi: CareersCopy = {
     title: "कहीं से भी काम करें।",
     highlight: "लोकल बिज़नेस को ऑनलाइन लाने में मदद करें।",
     text: "हम जिम, स्पा, सैलून, रेस्टोरेंट, कैफ़े और दूसरे लोकल बिज़नेस के लिए वेबसाइट बनाते हैं। हमें ऐसे Sales Executive और Web Developer चाहिए जो घर से, प्रोजेक्ट के हिसाब से काम करना चाहते हैं।",
-    noSalary: "दोनों काम प्रोजेक्ट पर आधारित हैं। कोई फ़िक्स महीने की सैलरी नहीं है और कमाई की कोई गारंटी नहीं है।",
+    earningTitle: "परफ़ॉर्मेंस के आधार पर कमाई",
+    earningExample: "बड़ी सेल पर एक महीने में कमीशन ₹60,000 या उससे ज़्यादा हो सकता है। उदाहरण: एक ही महीने में ₹1,00,000 के दो योग्य प्रोजेक्ट की पूरी पेमेंट मिलने पर 30% हिस्सा हर प्रोजेक्ट का ₹30,000, यानी कुल ₹60,000 होगा—टैक्स या अन्य बदलावों से पहले। यह सिर्फ़ उदाहरण है; असली प्रोजेक्ट और कन्फ़र्म पेमेंट अलग हो सकते हैं।",
   },
   compare: {
     title: "दो काम, कमाई के दो तरीके",
     salesPay: "कमीशन पर",
     devPay: "हर वेबसाइट का फ़िक्स पेमेंट",
-    salesLine: "ZEP को क्लाइंट से जो पैसा सच में मिलता है, उस पर लिखित कमीशन शर्तों के अनुसार प्रस्तावित 30% हिस्सा।",
+    salesLine: "योग्य क्लाइंट पेमेंट पर 30% कमीशन। उदाहरण: एक ही महीने में ₹1 लाख के दो पूरे पेमेंट वाले प्रोजेक्ट = टैक्स या बदलावों से पहले ₹60,000; असली रकम अलग हो सकती है।",
     devLine: "हर वेबसाइट के लिए एक फ़िक्स रकम, जो प्रोजेक्ट लेने से पहले आपसे तय होती है।",
     read: "पूरी जानकारी पढ़ें",
   },
@@ -392,7 +395,7 @@ const hi: CareersCopy = {
     title: "Sales Executive (सेल्स एग्ज़ीक्यूटिव)",
     model: "घर से काम · प्रोजेक्ट पर आधारित · कमीशन पर",
     badge: "कमीशन पर",
-    disclosure: "इस काम में कोई फ़िक्स महीने की सैलरी नहीं है और कमाई की कोई गारंटी नहीं है। आपकी कमाई सिर्फ़ उस पैसे पर लिखित कमीशन शर्तों से होगी जो ZEP को क्लाइंट से सच में मिलता है।",
+    disclosure: "परफ़ॉर्मेंस के आधार पर कमीशन: ZEP को मिली योग्य क्लाइंट पेमेंट पर लिखित शर्तों के अनुसार 30% हिस्सा। बड़े कन्फ़र्म प्रोजेक्ट से कमीशन बढ़ सकता है।",
     summary: "ऐसे लोकल बिज़नेस ढूँढें जिन्हें वेबसाइट चाहिए, उन्हें ZEP की सर्विस समझाएँ, और रुचि रखने वाले मालिकों को पक्का, पेमेंट करने वाला क्लाइंट बनाने में मदद करें।",
     responsibilitiesTitle: "आपका काम",
     responsibilities: [
@@ -425,11 +428,11 @@ const hi: CareersCopy = {
     workflowNote: "प्रोजेक्ट अगले स्टेप पर तभी जाता है जब ज़रूरी मंज़ूरी और पेमेंट की जाँच पूरी हो जाए।",
     payTitle: "सेल्स की कमाई कैसे होती है",
     pay: [
-      "प्रस्तावित कमीशन: 30%, ZEP की लिखित कमीशन शर्तों के अनुसार।",
+      "योग्य क्लाइंट पेमेंट पर 30% कमीशन, आपकी लिखित शर्तों के अनुसार।",
+      "सिर्फ़ उदाहरण: एक ही महीने में ₹1,00,000 के दो योग्य प्रोजेक्ट की पूरी पेमेंट = हर प्रोजेक्ट का ₹30,000, कुल ₹60,000—टैक्स या बदलावों से पहले।",
       "क्लाइंट हमेशा सीधे ZEP Tech Solution को पेमेंट करता है।",
       "क्लाइंट का पैसा कभी अपने निजी खाते या UPI में न लें।",
-      "कमीशन इस पर निर्भर है कि ZEP को क्लाइंट से कितना पैसा सच में मिला, और लिखित पेआउट शर्तों पर।",
-      "कमाई की कोई गारंटी नहीं, प्रोजेक्ट की संख्या की कोई गारंटी नहीं, और कोई फ़िक्स महीने की आमदनी नहीं।",
+      "क्लाइंट पेमेंट कन्फ़र्म होते ही कमीशन आपकी कमाई में जुड़ता है। ट्रांसफ़र 7 दिन की रिफ़ंड अवधि और मंज़ूरी के बाद होता है; आम शेड्यूल मासिक है। रोज़ का ऑटो पेआउट तभी मिलेगा जब फ़ाउंडर इसे चालू करें।",
     ],
     expectTitle: "कौन अप्लाई करे",
     expectations: [
@@ -591,9 +594,10 @@ const hi: CareersCopy = {
   faq: {
     title: "आम सवाल",
     items: [
-      { q: "क्या फ़िक्स महीने की सैलरी है?", a: "नहीं। सेल्स कमीशन पर है और डेवलपर को हर वेबसाइट का फ़िक्स पेमेंट मिलता है। किसी भी काम में फ़िक्स सैलरी या कमाई की गारंटी नहीं है।" },
+      { q: "दोनों कामों का पेमेंट कैसे होता है?", a: "सेल्स को ZEP को मिली योग्य क्लाइंट पेमेंट पर लिखित कमीशन मिलता है। डेवलपर के साथ प्रोजेक्ट लेने से पहले हर वेबसाइट की फ़िक्स रकम तय होती है। कमाई और प्रोजेक्ट उपलब्धता पूरे किए गए काम और लिखित शर्तों पर निर्भर है।" },
       { q: "क्लाइंट का पैसा किसे मिलता है?", a: "हमेशा सीधे ZEP Tech Solution को। सेल्स एग्ज़ीक्यूटिव कभी भी क्लाइंट का पैसा अपने निजी खाते में न लें।" },
-      { q: "सेल्स का कमीशन कितना है?", a: "प्रस्तावित हिस्सा 30% है, लिखित कमीशन शर्तों के अनुसार। यह ZEP को सच में मिले क्लाइंट पेमेंट पर निर्भर है। पेमेंट की तारीख़ यहाँ नहीं बताई जाती — वह लिखित पेआउट शर्तों में होती है।" },
+      { q: "सेल्स में कितनी कमाई हो सकती है?", a: "लिखित कमीशन योग्य क्लाइंट पेमेंट का 30% है। उदाहरण: एक ही महीने में ₹1,00,000 के दो पूरे पेमेंट वाले योग्य प्रोजेक्ट पर हर प्रोजेक्ट से ₹30,000, कुल ₹60,000 कमीशन होगा—टैक्स या बदलावों से पहले। यह सिर्फ़ उदाहरण है, आमदनी का वादा नहीं; प्रोजेक्ट की रकम और मिली हुई पेमेंट अलग हो सकती है।" },
+      { q: "कमीशन कब मिलता है?", a: "क्लाइंट पेमेंट कन्फ़र्म होते ही कमीशन कमाई में जुड़ता है। ट्रांसफ़र 7 दिन की रिफ़ंड अवधि और मंज़ूरी के बाद होता है; आम शेड्यूल मासिक है। रोज़ का ऑटो पेआउट फ़ाउंडर की सेटिंग, न्यूनतम योग्य बैलेंस और रिफ़ंड अवधि पर निर्भर है।" },
       { q: "डेवलपर को एक वेबसाइट के कितने पैसे मिलते हैं?", a: "उस वेबसाइट के लिए आपसे तय की गई फ़िक्स रकम, जो प्रोजेक्ट लेने से पहले तय होती है। रकम और पेमेंट के हिस्से हर प्रोजेक्ट के लिए लिखित में होते हैं।" },
       { q: "क्लाइंट कितनी बार बदलाव करवा सकता है?", a: "तय दायरे में अधिकतम तीन बार। दायरे से बाहर का काम पहले मंज़ूरी के बाद ही होगा।" },
       { q: "क्या नए लोग अप्लाई कर सकते हैं?", a: "हाँ। प्रैक्टिकल प्रोजेक्ट वाले डेवलपर अप्लाई कर सकते हैं; प्रोजेक्ट ज़रूरी स्किल के हिसाब से दिए जाते हैं। सेल्स की ट्रेनिंग अगली मीटिंग में होगी।" },
@@ -615,7 +619,7 @@ const hi: CareersCopy = {
     devRole: "Web Developer",
     devRoleHint: "वेबसाइट बनाएँ। हर वेबसाइट का फ़िक्स पेमेंट।",
     aboutRole: "इस काम के बारे में",
-    salesAbout: "घर से, प्रोजेक्ट पर आधारित, कमीशन पर। लिखित शर्तों के अनुसार प्रस्तावित 30% कमीशन। कोई फ़िक्स सैलरी या कमाई की गारंटी नहीं। क्लाइंट सीधे ZEP को पेमेंट करता है।",
+    salesAbout: "घर से Sales का काम, प्रोजेक्ट के हिसाब से। ZEP को मिली योग्य क्लाइंट पेमेंट पर लिखित शर्तों के अनुसार 30% कमीशन। उदाहरण: एक ही महीने में ₹1 लाख के दो पूरे पेमेंट वाले प्रोजेक्ट = हर प्रोजेक्ट से ₹30,000, कुल ₹60,000—टैक्स या बदलावों से पहले। असली प्रोजेक्ट और सेल्स अलग हो सकते हैं। क्लाइंट सीधे ZEP को पेमेंट करता है।",
     devAbout: "घर से, प्रोजेक्ट पर आधारित। हर वेबसाइट का फ़िक्स पेमेंट, जो हर प्रोजेक्ट लेने से पहले तय होता है। कोई फ़िक्स सैलरी या प्रोजेक्ट की गारंटी नहीं।",
     fullName: "पूरा नाम",
     email: "ईमेल",

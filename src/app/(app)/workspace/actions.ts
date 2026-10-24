@@ -132,7 +132,7 @@ export async function withdrawAnnouncementAction(id: string): Promise<ActionResu
   const supabase = await createClient();
   const { error } = await supabase.rpc("withdraw_announcement", { p_announcement_id: id });
   if (error) return fail(dbErrorMessage(error, "withdraw_announcement"));
-  return ok(undefined, "Announcement taken down");
+  return ok(undefined, "Announcement removed from dashboards");
 }
 
 /** Everyone, clients included: "Got it" on an announcement. */

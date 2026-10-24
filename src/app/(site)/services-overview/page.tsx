@@ -85,7 +85,7 @@ export default async function ServicesOverviewPage() {
           </section>
           <section className="rounded-2xl bg-[#150b26] p-6 text-white">
             <p className="text-lg font-bold">
-              {SITE_TEMPLATES.length}+ visual sample designs across {TEMPLATE_CATEGORIES.length} industries · Written quotes · No online payments
+              {SITE_TEMPLATES.length}+ visual sample designs across {TEMPLATE_CATEGORIES.length} industries · Written quotes · Secure payment links
             </p>
             <p className="text-sm text-white/75">{PUBLIC_PAYMENT_NOTICE}</p>
             <div className="mt-3 grid gap-1 text-sm text-white/80">

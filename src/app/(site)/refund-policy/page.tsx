@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Refund & cancellation policy", descr
 export default function RefundPolicyPage() {
   return (
     <LegalPage title="Refund & cancellation policy" updated="16 October 2026">
-      <p>We want you to be happy with your project. This policy explains how cancellations and refunds work. Your written quote may add project-specific terms. Online payment collection through this public website is temporarily unavailable; requesting a quote does not require payment.</p>
+      <p>We want you to be happy with your project. This policy explains how cancellations and refunds work. Your written quote may add project-specific terms. Pay only through the secure payment link attached to your approved order or payment request. Requesting a quote does not require payment.</p>
       <h2>Cancelling a project</h2>
       <ul>
         <li>You can cancel at any time by raising a request in your client portal or contacting us.</li>

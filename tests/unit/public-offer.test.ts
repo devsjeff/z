@@ -4,18 +4,18 @@ import { placeOrderAction, previewCheckoutAction } from "@/app/(site)/checkout/a
 import { PUBLIC_ENQUIRY_SERVICES, PUBLIC_ONLINE_CHECKOUT_ENABLED } from "@/app/(site)/public-offer";
 
 describe("public offer restrictions", () => {
-  it("keeps online checkout disabled while payment review is pending", () => {
-    expect(PUBLIC_ONLINE_CHECKOUT_ENABLED).toBe(false);
+  it("enables online checkout after the merchant approval was confirmed", () => {
+    expect(PUBLIC_ONLINE_CHECKOUT_ENABLED).toBe(true);
   });
 
-  it("rejects attempts to price or place an order while checkout is paused", async () => {
+  it("rejects malformed inputs before a quote or order can be created", async () => {
     await expect(previewCheckoutAction({})).resolves.toEqual({
       ok: false,
-      error: "Online checkout is temporarily unavailable. Please request a written quote instead.",
+      error: "Please check your choices.",
     });
-    await expect(placeOrderAction({})).resolves.toEqual({
+    await expect(placeOrderAction({})).resolves.toMatchObject({
       ok: false,
-      error: "Online ordering is temporarily unavailable. Please request a written quote instead.",
+      error: "Please check the highlighted fields.",
     });
   });
 

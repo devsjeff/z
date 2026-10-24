@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { AlertCircle, BriefcaseBusiness, CheckCircle2, KeyRound, MessageCircle } from "lucide-react";
+import { AlertCircle, BriefcaseBusiness, CheckCircle2, KeyRound, MessageCircle, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +23,7 @@ function managerWhatsApp(): string | null {
 }
 
 /** "Still stuck?" — WhatsApp the managing team if configured, otherwise plain words. */
-function LoginHelp() {
+export function LoginHelp() {
   const href = managerWhatsApp();
   return (
     <div className="grid gap-1 rounded-xl border bg-muted/30 p-3 text-center text-sm">
@@ -39,7 +39,7 @@ function LoginHelp() {
   );
 }
 
-const HINTS: Record<LoginHint, { title: string; hi: string; text: string; actions: ("reset" | "apply" | "wait")[] }> = {
+const HINTS: Record<LoginHint, { title: string; hi: string; text: string; actions: ("reset" | "apply" | "wait" | "verify")[] }> = {
   active_account: {
     title: "Wrong password, or you have not set a password yet",
     hi: "पासवर्ड ग़लत है, या आपने अभी पासवर्ड नहीं बनाया।",
@@ -67,14 +67,14 @@ const HINTS: Record<LoginHint, { title: string; hi: string; text: string; action
   none: {
     title: "No team account for this email",
     hi: "इस ईमेल से कोई टीम अकाउंट नहीं है।",
-    text: "New here? Apply for a job first. Once you are approved, you can sign in. Check the email address for typing mistakes too.",
-    actions: ["apply", "reset"],
+    text: "Check the email address for typing mistakes. If you have not applied for a role, apply first. You can sign in after approval.",
+    actions: ["apply"],
   },
   unknown: {
-    title: "Email or password is not correct",
-    hi: "ईमेल या पासवर्ड सही नहीं है।",
-    text: "If you are approved, reset your password. If you are new, apply for a job first.",
-    actions: ["reset", "apply"],
+    title: "We could not sign you in",
+    hi: "हम आपको लॉग-इन नहीं कर पाए।",
+    text: "Check your email and password. To see whether you are on the team or your application is waiting, verify your email first.",
+    actions: ["reset", "apply", "verify"],
   },
 };
 
@@ -98,6 +98,11 @@ export function SignInHint({ hint }: { hint: LoginHint }) {
         {h.actions.includes("apply") && (
           <Link href="/careers#apply" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-4 text-base font-bold">
             <BriefcaseBusiness className="size-5" /> Apply for a job · अप्लाई करें
+          </Link>
+        )}
+        {h.actions.includes("verify") && (
+          <Link href="/account-status" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-4 text-base font-bold">
+            <ShieldCheck className="size-5" /> Verify email to check status
           </Link>
         )}
       </div>

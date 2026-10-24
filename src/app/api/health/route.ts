@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
     razorpay_keys: env.razorpayKeyId && env.razorpayKeySecret ? "ok" : "missing",
     razorpay_webhook_secret: env.razorpayWebhookSecret ? "ok" : "missing",
     cleanup_destructive: env.cleanupAllowDestructive ? "enabled" : "dry-run",
+    account_status_email: process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL ? "ok" : "missing",
   };
   let healthy = checks.supabase_config === "ok";
   if (healthy) {

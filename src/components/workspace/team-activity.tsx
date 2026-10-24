@@ -3,7 +3,9 @@ import { CheckCircle2, MessageCircle, Phone, UserX } from "lucide-react";
 import { cn } from "cn";
 import { ROLE_LABELS, isRole } from "@/lib/domain/roles";
 import { idleLevel } from "@/lib/domain/workspace";
+import { canRevokeAccess, type Role } from "@/lib/domain/roles";
 import type { TeamMemberActivity } from "@/lib/queries/workspace";
+import { QuietStaffAccessButton } from "./quiet-staff-access-button";
 
 export function lastSeenText(person: Pick<TeamMemberActivity, "last_seen_at" | "last_action_at" | "idle_days">) {
   const last = [person.last_seen_at, person.last_action_at].filter(Boolean).sort().at(-1);
@@ -19,7 +21,7 @@ function wa(phone: string) {
 }
 
 /** People who have not used the app for 2+ days, with one-tap call / WhatsApp. */
-export function QuietStaffList({ people, limit, showActive = false }: { people: TeamMemberActivity[]; limit?: number; showActive?: boolean }) {
+export function QuietStaffList({ people, limit, showActive = false, actorRole }: { people: TeamMemberActivity[]; limit?: number; showActive?: boolean; actorRole?: Role }) {
   const quiet = people.filter((p) => showActive || p.idle_days >= 2).sort((a, b) => b.idle_days - a.idle_days);
   const list = limit ? quiet.slice(0, limit) : quiet;
   if (list.length === 0) {
@@ -46,6 +48,7 @@ export function QuietStaffList({ people, limit, showActive = false }: { people: 
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-extrabold">{p.full_name}</p>
+              <a href={`mailto:${p.email}`} className="block truncate text-sm text-primary underline-offset-2 hover:underline">{p.email}</a>
               <p className="text-sm text-muted-foreground">
                 {isRole(p.role) ? ROLE_LABELS[p.role] : p.role} · <span className={cn("font-bold", level !== "ok" && "text-foreground")}>{lastSeenText(p)}</span>
                 {p.role === "sales" ? ` · ${p.calls_today} calls today` : ""}
@@ -61,6 +64,16 @@ export function QuietStaffList({ people, limit, showActive = false }: { people: 
                   <MessageCircle className="size-5" />
                 </a>
               </div>
+            )}
+            {actorRole && isRole(p.role) && canRevokeAccess(actorRole, p.role) && p.idle_days >= 2 && (
+              <QuietStaffAccessButton
+                userId={p.id}
+                name={p.full_name}
+                role={p.role}
+                phone={p.phone ?? ""}
+                city={p.city ?? ""}
+                district={p.district ?? ""}
+              />
             )}
           </li>
         );

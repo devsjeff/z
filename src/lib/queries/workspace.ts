@@ -96,8 +96,11 @@ export const getMyNotes = cache(async (userId: string): Promise<MyNote[] | null>
 export interface TeamMemberActivity {
   id: string;
   full_name: string;
+  email: string;
   role: string;
   phone: string | null;
+  city: string | null;
+  district: string | null;
   last_seen_at: string | null;
   last_action_at: string | null;
   idle_days: number;
@@ -107,7 +110,7 @@ export interface TeamMemberActivity {
 
 export const getTeamActivity = cache(async (): Promise<TeamMemberActivity[]> => {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_team_activity");
+  const { data, error } = await supabase.rpc("get_team_activity_with_email");
   return error ? [] : ((data ?? []) as TeamMemberActivity[]);
 });
 

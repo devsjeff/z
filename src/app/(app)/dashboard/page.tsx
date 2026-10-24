@@ -494,7 +494,7 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
       <div className="grid gap-8 lg:grid-cols-2">
         <section className="grid content-start gap-4">
           <Suspense fallback={<SectionSkeleton rows={3} />}>
-            <QuietStaffSection />
+            <QuietStaffSection actorRole={user.role} />
           </Suspense>
         </section>
         <section className="grid content-start gap-4">
@@ -626,13 +626,13 @@ async function ManagerTodo({ user }: { user: CurrentUser }) {
   return <ActionList items={items} emptyText="All clear — no approvals, reviews or stuck projects right now." />;
 }
 
-async function QuietStaffSection() {
+async function QuietStaffSection({ actorRole }: { actorRole: Role }) {
   const people = await getTeamActivity();
   const quiet = people.filter((p) => p.idle_days >= 2).length;
   return (
     <>
       <SectionTitle icon={UserX} title="Not active for 2+ days" count={quiet} href="/team/activity" hrefLabel="Whole team" hint="Call or WhatsApp them to check in." />
-      <QuietStaffList people={people} limit={5} />
+      <QuietStaffList people={people} limit={5} actorRole={actorRole} />
     </>
   );
 }

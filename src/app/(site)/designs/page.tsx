@@ -6,12 +6,13 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { TemplateThumbnail } from "@/components/site-templates/template-thumbnail";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, isCategory } from "@/lib/domain/page-templates";
-import { DESIGN_TIER_LABELS, DESIGN_TIERS, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
+import { DESIGN_TIER_LABELS, DESIGN_TIERS, formatPackagePrice, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
 import { searchTemplates, SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { latestTemplates, STYLE_LABELS, STYLE_TAGS, templateStyles, templateTier, type StyleTag } from "@/lib/site-templates/tiers";
 import type { SiteTemplate } from "@/lib/site-templates/types";
 import { getAppOrigin } from "@/lib/app-url";
 import { TemplateShareButtons } from "@/components/site-templates/template-share-buttons";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 import { OrderSteps } from "../order-steps";
 import { categoryIcon } from "../site-data";
 
@@ -36,6 +37,7 @@ function packageFor(t: SiteTemplate) {
 export default async function DesignsPage({ searchParams }: PageProps<"/designs">) {
   const sp = await searchParams;
   const appOrigin = await getAppOrigin();
+  const livePackages = await getDisplayPackages();
   const q = one(sp.q).trim();
   const rawCategory = one(sp.category);
   const category = rawCategory && isCategory(rawCategory) && rawCategory !== "other" ? rawCategory : "";
@@ -82,7 +84,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">{pkg ? "Step 2 · Choose a design" : "Website designs"}</p>
         <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
         <p className="mx-auto max-w-2xl text-white/65">
-          {SITE_TEMPLATES.length} visual sample designs for {TEMPLATE_CATEGORIES.length} types of business. Every demo uses fictional content and shows a design direction only; the written quote confirms the pages and features included in your website.
+          {SITE_TEMPLATES.length} visual sample designs for {TEMPLATE_CATEGORIES.length} types of business. Each design shows the current price of a compatible website package. Scope-based packages are clearly marked for a written quote.
         </p>
         {pkg && (
           <p className="mx-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm">
@@ -209,6 +211,8 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((t) => {
             const tier = templateTier(t);
+            const suggestedPackage = pkg?.designTiers.includes(tier) ? pkg : packageFor(t);
+            const livePrice = livePackages.find((item) => item.slug === suggestedPackage.slug);
             return (
               <li key={t.id} className="min-w-0">
                 <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#1c1331] transition hover:border-[#8b5cf6]/60 hover:shadow-2xl hover:shadow-[#7c3aed]/20">
@@ -235,6 +239,19 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                     <p className="text-xs text-white/55">
                       <strong className="text-white/70">Pages:</strong> {t.pages.join(" · ")}
                     </p>
+                    <div className="rounded-xl border border-[#c6f432]/35 bg-[#c6f432]/[.08] px-4 py-3">
+                      <p className="text-xs font-semibold tracking-wide text-white/65 uppercase">
+                        {livePrice?.mode === "quote" ? "Custom package starting price" : "Fixed website package price"}
+                      </p>
+                      <p className="mt-1 text-lg font-extrabold text-[#d8ff69]">
+                        {livePrice?.displayPrice !== null && livePrice?.displayPrice !== undefined
+                          ? `${livePrice.mode === "quote" ? "From " : ""}${formatPackagePrice(livePrice.displayPrice)}`
+                          : "Ask for the current price"}
+                      </p>
+                      <p className="text-xs text-white/65">
+                        {suggestedPackage.name} · {livePrice?.mode === "quote" ? "Written scope and total approved before payment" : "30% booking payment, balance after approved preview"}
+                      </p>
+                    </div>
                     <ul className="flex flex-wrap gap-1.5">
                       {templateStyles(t).map((s) => (
                         <li key={s} className="rounded-full bg-white/8 px-2.5 py-1 text-xs text-white/70">
@@ -255,11 +272,9 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                       </Button>
                     </div>
                     <TemplateShareButtons url={`${appOrigin}/demo/${t.slug}`} title={t.name} />
-                    {!pkg && (
-                      <p className="text-[11px] text-white/45">
-                        Suggested package: {packageFor(t).name}. We confirm your scope and total in writing.
-                      </p>
-                    )}
+                    <p className="text-[11px] text-white/45">
+                      Prices shown inside the sample are fictional business prices. Your website package price above is calculated and checked by our server before payment.
+                    </p>
                   </div>
                 </article>
               </li>

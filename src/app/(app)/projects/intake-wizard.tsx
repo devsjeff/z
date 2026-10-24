@@ -179,6 +179,7 @@ export function IntakeWizard({
   initialValues = EMPTY_INTAKE,
   existingAssets = [],
   savedTemplateId = null,
+  packagePrices = {},
 }: {
   mode: Mode;
   projectId?: string | null;
@@ -186,6 +187,8 @@ export function IntakeWizard({
   existingAssets?: ExistingAsset[];
   /** Template id currently stored on the project (its snapshot is preserved when unchanged). */
   savedTemplateId?: string | null;
+  /** Current package prices loaded server-side from the database. */
+  packagePrices?: Record<string, number | null>;
 }) {
   const router = useRouter();
   const steps = mode === "correct" ? STEPS.filter((s) => s.title !== "Files") : STEPS;
@@ -665,6 +668,7 @@ export function IntakeWizard({
                   onSelectTier={selectPackageTier}
                   onSelectTemplate={selectTemplate}
                   onSelectCustom={selectCustomDesign}
+                  packagePrices={packagePrices}
                 />
               )}
             </div>

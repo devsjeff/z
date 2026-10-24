@@ -7,6 +7,7 @@ import { EMPTY_INTAKE } from "@/lib/validation/intake-form";
 import { PRIORITIES, type Priority } from "@/lib/validation/intake";
 import { isoDateFromToday } from "@/lib/format";
 import { applyTemplateChoice } from "@/lib/site-templates/apply";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 
 export const metadata: Metadata = { title: "New client request" };
 
@@ -22,6 +23,8 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/proje
   const days = typeof map.default_deadline_days === "number" ? map.default_deadline_days : 21;
   const priority = (PRIORITIES as readonly string[]).includes(map.default_priority) ? (map.default_priority as Priority) : "normal";
   const deadline = isoDateFromToday(days);
+  const livePackages = await getDisplayPackages();
+  const packagePrices = Object.fromEntries(livePackages.map((item) => [item.slug, item.displayPrice]));
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6">
@@ -30,7 +33,7 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/proje
         description="Fill in what the client told you. You can save a draft at any time and finish later."
         back={{ href: "/projects", label: "Projects" }}
       />
-      <IntakeWizard mode="create" initialValues={applyTemplateChoice({ ...EMPTY_INTAKE, deadline, priority }, template)} />
+      <IntakeWizard mode="create" initialValues={applyTemplateChoice({ ...EMPTY_INTAKE, deadline, priority }, template)} packagePrices={packagePrices} />
     </div>
   );
 }

@@ -13,7 +13,8 @@ import { quoteLinkPath, QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
 import { buildTemplateSnapshot, getTemplate, isTemplateAllowedFor } from "@/lib/site-templates/catalog";
 import { enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
 import { createLinkForPayment } from "@/lib/payments/service";
-import { CUSTOM_DESIGN_ID, CUSTOM_DESIGN_PACKAGES } from "@/lib/domain/website-packages";
+import { CUSTOM_DESIGN_ID, CUSTOM_DESIGN_PACKAGES, getWebsitePackage } from "@/lib/domain/website-packages";
+import { templateTier } from "@/lib/site-templates/tiers";
 import { PUBLIC_ONLINE_CHECKOUT_ENABLED } from "../public-offer";
 
 const selectionSchema = z.object({
@@ -82,11 +83,20 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
 
   // "custom" = a design made only for this customer; offered only with the custom package.
   const custom = v.templateId === CUSTOM_DESIGN_ID;
+  const selectedPackage = getWebsitePackage(v.slug);
+  if (!selectedPackage) return { ok: false, error: "That website package is not available. Please choose a current package." };
   if (custom && !CUSTOM_DESIGN_PACKAGES.includes(v.slug)) {
     return { ok: false, error: "Please check the highlighted fields.", fieldErrors: { templateId: "Choose one of our designs for this package." } };
   }
   const template = custom ? null : getTemplate(v.templateId);
   if (!custom && !template) return { ok: false, error: "Please check the highlighted fields.", fieldErrors: { templateId: "Choose a design from the list." } };
+  if (template && !selectedPackage.designTiers.includes(templateTier(template))) {
+    return {
+      ok: false,
+      error: "That design does not match the selected website package.",
+      fieldErrors: { templateId: `Choose a ${selectedPackage.designTiers.map((tier) => `${tier} tier`).join(" or ")} design, or select a package that includes this design.` },
+    };
+  }
   if (template && !isTemplateAllowedFor(template, v.category)) {
     return {
       ok: false,

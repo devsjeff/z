@@ -57,7 +57,7 @@ export default async function TeamActivityPage() {
 
       <section className="grid gap-4">
         <SectionTitle icon={UserX} title="Not active for 2+ days" count={quiet.length} hint="Call or WhatsApp them. Activity = opening the app or doing any work in it." />
-        <QuietStaffList people={quiet} />
+        <QuietStaffList people={quiet} actorRole={user.role} />
       </section>
 
       <section className="grid gap-4">
@@ -65,7 +65,7 @@ export default async function TeamActivityPage() {
         {active.length === 0 ? (
           <p className="rounded-2xl border-2 border-dashed p-5 text-base text-muted-foreground">Nobody yet.</p>
         ) : (
-          <QuietStaffList people={active} showActive />
+          <QuietStaffList people={active} showActive actorRole={user.role} />
         )}
       </section>
 

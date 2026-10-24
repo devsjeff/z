@@ -6,6 +6,7 @@ import { getProject, getProjectRelations, toFormValues } from "@/lib/queries/pro
 import { PageHeader } from "@/components/page-header";
 import { IntakeWizard } from "../../intake-wizard";
 import { applyTemplateChoice } from "@/lib/site-templates/apply";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 
 export const metadata: Metadata = { title: "Edit request" };
 
@@ -23,6 +24,8 @@ export default async function EditProjectPage({ params, searchParams }: PageProp
   if (!canEditDraft && !canCorrect) redirect(`/projects/${id}`);
 
   const { pages, assets } = await getProjectRelations(id, user.role);
+  const livePackages = await getDisplayPackages();
+  const packagePrices = Object.fromEntries(livePackages.map((item) => [item.slug, item.displayPrice]));
   return (
     <div className="mx-auto grid max-w-4xl gap-6">
       <PageHeader
@@ -39,6 +42,7 @@ export default async function EditProjectPage({ params, searchParams }: PageProp
         projectId={id}
         initialValues={applyTemplateChoice(toFormValues(project, pages), template)}
         savedTemplateId={project.design_mode === "template" ? project.template_id : null}
+        packagePrices={packagePrices}
         existingAssets={assets.map((a) => ({ id: a.id, kind: a.kind, originalName: a.original_name, sizeBytes: a.size_bytes }))}
       />
     </div>

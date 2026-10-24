@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, type BusinessCategory } from "@/lib/domain/page-templates";
 import { demoPath, searchTemplates, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { templateTier } from "@/lib/site-templates/tiers";
-import type { DesignTier } from "@/lib/domain/website-packages";
+import { formatPackagePrice, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
 import { VISUAL_LOOKS, VISUAL_LOOK_LABELS, type SiteTemplate, type VisualLook } from "@/lib/site-templates/types";
 
 type WebsiteTier = DesignTier | "custom";
@@ -54,6 +54,8 @@ type BrowseProps = {
   initialTier?: WebsiteTier | "";
   /** The signed-in agent's referral code: copied links credit enquiries to them. */
   shareCode?: string | null;
+  /** Current package prices loaded server-side from the package database. */
+  packagePrices?: Record<string, number | null>;
 };
 
 type PickProps = {
@@ -65,6 +67,8 @@ type PickProps = {
   onSelectTier: (tier: WebsiteTier | "") => void;
   onSelectTemplate: (template: SiteTemplate) => void;
   onSelectCustom: () => void;
+  /** Current package prices loaded server-side from the package database. */
+  packagePrices?: Record<string, number | null>;
 };
 
 export function TemplateGallery(props: BrowseProps | PickProps) {
@@ -111,13 +115,13 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
               </>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">The final project price is quoted in writing before work begins. Sample prices inside designs are for the fictional business.</p>
+          <p className="text-xs text-muted-foreground">Each design card shows its recommended package price. The server checks the package and template match before creating any order or payment.</p>
         </div>
         {activeTier && (
           <div className={cn("rounded-xl border p-4", activeTier === "premium" ? "border-amber-500/40 bg-amber-500/5" : "bg-muted/35")}>
             <p className="font-semibold">{WEBSITE_TIER_LABELS[activeTier]} website package</p>
             <p className="mt-1 text-sm text-muted-foreground">{WEBSITE_TIER_DETAILS[activeTier]}</p>
-            <p className="mt-2 text-sm font-bold">Project price: confirmed in writing before payment</p>
+            <p className="mt-2 text-sm font-bold">Packages: ₹4,000 Basic · ₹5,000 Standard · ₹9,000 Next.js · ₹16,000 custom</p>
           </div>
         )}
         {props.mode === "browse" && (
@@ -155,6 +159,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         {results.map((t) => {
           const selected = props.mode === "pick" && props.designMode === "template" && props.selectedId === t.id;
           const tier = templateTier(t);
+          const suggestedPackage = WEBSITE_PACKAGES.find((item) => item.mode !== "quote" && item.designTiers.includes(tier));
           return (
             <article
               key={t.id}
@@ -195,8 +200,14 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                   ) : <span className="font-medium text-foreground">Single-page preview · Starter-friendly</span>}
                 </p>
                 <div className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
-                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">About prices in the preview</p>
-                  <p className="mt-1 text-sm text-muted-foreground">Any prices shown inside this sample design are examples for a fictional business. Your business prices and website project quote are confirmed with you separately.</p>
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Website package price</p>
+                  <p className="mt-1 text-lg font-extrabold">
+                    {suggestedPackage && props.packagePrices?.[suggestedPackage.slug] != null
+                      ? formatPackagePrice(props.packagePrices[suggestedPackage.slug]!)
+                      : "Ask for the current price"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{suggestedPackage?.name ?? "Custom website"} · booking payment is 30%; remaining balance is due after preview approval.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Prices inside the design are fictional sample business prices, separate from this website package.</p>
                 </div>
                 <ul className="flex flex-wrap gap-1.5 pt-1">
                   {t.features.slice(0, 4).map((f) => (

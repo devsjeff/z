@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { readParam } from "@/components/pagination";
 import { TemplateGallery } from "@/components/site-templates/template-gallery";
 import { createClient } from "@/lib/supabase/server";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 
 export const metadata: Metadata = { title: "Website templates" };
 
@@ -21,6 +22,8 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
   const startProject = readParam(sp.startProject) === "1";
   const project = await returnableProject(readParam(sp.project), user);
   const canSelect = can(user.role, "project.create");
+  const livePackages = await getDisplayPackages();
+  const packagePrices = Object.fromEntries(livePackages.map((item) => [item.slug, item.displayPrice]));
   const canDownloadAll = user.role === "founder";
   let downloadableTemplateIds: string[] = [];
   if (user.role === "developer") {
@@ -62,6 +65,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
         returnProjectId={project?.id ?? null}
         canDownloadAll={canDownloadAll}
         downloadableTemplateIds={downloadableTemplateIds}
+        packagePrices={packagePrices}
         shareCode={user.role === "sales" ? await getMyReferralCode(user.id) : null}
       />
     </div>

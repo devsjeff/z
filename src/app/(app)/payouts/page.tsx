@@ -148,7 +148,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           <h2 className="text-muted-foreground text-sm font-semibold">Where the money went (confirmed customer payments)</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Confirmed client payments" value={formatMoney(sum.collected)} hint={sum.collected_simulated ? `+ ${formatMoney(sum.collected_simulated)} simulated` : "Net of refunds"} />
-            <StatCard label="Sales commissions (30%)" value={formatMoney(sum.allocated.sales ?? 0)} hint={sum.unclaimed.sales ? `${formatMoney(sum.unclaimed.sales)} kept by company (no agent)` : undefined} />
+            <StatCard label="Sales commissions (30%)" value={formatMoney(sum.allocated.sales ?? 0)} hint="Agent clients only — direct clients' share goes to the founder" />
             <StatCard
               label="Developer shares (25%)"
               value={formatMoney(sum.allocated.developer ?? 0)}
@@ -160,9 +160,9 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
               hint={sum.pending_completion.manager ? `${formatMoney(sum.pending_completion.manager)} waiting for project completion` : undefined}
             />
             <StatCard
-              label="Company allocation (30%)"
+              label="Founder / company share"
               value={formatMoney((sum.allocated.company ?? 0) + sum.unclaimed.sales + sum.unclaimed.developer + sum.unclaimed.manager)}
-              hint="Includes shares nobody was entitled to. Never includes held staff money."
+              hint="30% of every payment, 60% for direct clients (no agent). Never includes held staff money."
             />
             <StatCard label="GST collected (not income)" value={formatMoney(sum.allocated.tax ?? 0)} />
             <StatCard label="Held — no verified UPI" value={formatMoney(heldTotal)} tone={heldTotal ? "warning" : "default"} hint="Owed to staff, kept in the company account" />

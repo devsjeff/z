@@ -113,14 +113,58 @@ describe("commission split 30 / 25 / 15 / 30", () => {
     expect(await t.query(otherSales, "select * from get_my_pending_shares()")).toEqual([]);
   });
 
-  it("keeps the agent share with the company for direct customers and never pays it to anyone", async () => {
+  it("gives the 30% sales share of direct clients to the founder / company and never to a sales person", async () => {
     const id = await newProject(500000);
     await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "direct", p_agent_id: null, p_reason: "Walk-in customer at the office" });
     await completeProject(id);
-    expect(await allocations(id)).toMatchObject({ sales: 150000, company: 150000 });
+    expect(await allocations(id)).toEqual({ developer: 125000, manager: 75000, company: 300000 });
     expect((await credited(id)).commission_earned).toBeUndefined();
-    const summary = await t.rpc<{ unclaimed: { sales: number } }>(founder, "get_commission_summary");
-    expect(summary.unclaimed.sales).toBeGreaterThanOrEqual(150000);
+  });
+
+  it("decides the agent per payment, so a later attribution change never adds commission to money already split", async () => {
+    const id = await newProject(1600000);
+    await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "direct", p_agent_id: null, p_reason: "Ordered directly on the website" });
+    const booking = await payProject(t, id, manager, founder); // INR 4,800, direct
+    await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "agent", p_agent_id: otherSales, p_reason: "Agent proved they brought this client" });
+    // A refund on the direct booking must not create a commission now that an agent is set.
+    await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: await linkOf(booking), p_refund_id: "rfnd_direct1", p_refund_amount: 100000 }));
+    const rows = await t.admin<{ role: string; amount: number }>("select role, sum(amount)::int as amount from payment_allocations where payment_id = $1 group by role", [booking]);
+    expect(rows.find((r) => r.role === "sales")).toBeUndefined();
+    expect(await t.admin("select id from earnings_ledger where payment_id = $1", [booking])).toEqual([]);
+  });
+
+  it("routes a client who orders and pays on the website straight to the founder / managers, never to sales", async () => {
+    const slug = `direct-${Math.random().toString(36).slice(2, 8)}`;
+    await t.rpc(founder, "save_service_package", {
+      p_package_id: null,
+      p_package: {
+        slug, name: "Starter Website", description: "A simple website.", mode: "instant", base_price: 400000, included_pages: 3,
+        features: ["Mobile friendly"], addons: [], extra_page_price: 0, max_extra_pages: 0, gst_mode: "none", gst_rate_bp: 0,
+        delivery_days: 7, terms: "Booking payment first.", is_active: true, checkout_preapproved: true, sort_order: 1,
+      },
+    });
+    const order = await t.rpc<{ project_id: string; payment_id: string }>("service", "create_instant_order", {
+      p_package_slug: slug, p_extra_pages: 0, p_addons: "{}", p_expected_total: 400000,
+      p_customer: { name: "Direct Client", phone: "+91 81234 56789", email: "", business_name: "Direct Gym", category: "gym_fitness", city: "Pune", message: "" },
+      p_template: {}, p_referral_code: null, p_ip_hash: null,
+    });
+    const [p] = await t.admin<{ acquisition: string; referral_agent_id: string | null; owner_role: string }>(
+      "select p.acquisition, p.referral_agent_id, pr.role::text as owner_role from projects p join profiles pr on pr.id = p.sales_agent_id where p.id = $1",
+      [order.project_id],
+    );
+    expect(p).toEqual({ acquisition: "direct", referral_agent_id: null, owner_role: "founder" });
+    // No sales person sees the client or the project.
+    expect(await t.query(sales, "select id from projects where id = $1", [order.project_id])).toEqual([]);
+    expect(await t.query(otherSales, "select id from leads where project_id = $1", [order.project_id])).toEqual([]);
+
+    // Booking paid through the provider: the 30% sales share goes to the founder / company.
+    const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
+    await t.rpc("service", "attach_payment_link", { p_payment_id: order.payment_id, p_mode: "test", p_link_id: linkId, p_link_url: "https://rzp.io/i/d", p_expires_at: null, p_actor: founder });
+    await t.rpc("service", "apply_payment_event", event({ p_link_id: linkId, p_amount: 120000 }));
+    expect(await allocations(order.project_id)).toEqual({ developer: 30000, manager: 18000, company: 72000 });
+    // The founder / managers assign the developer.
+    await expectDbError(t.rpc(sales, "assign_project_team", { p_project_id: order.project_id, p_developer_ids: `{${dev}}`, p_note: null }), /permission|not found/);
+    await t.rpc(manager, "assign_project_team", { p_project_id: order.project_id, p_developer_ids: `{${dev}}`, p_note: null });
   });
 
   it("never re-allocates a replayed or duplicate provider event", async () => {

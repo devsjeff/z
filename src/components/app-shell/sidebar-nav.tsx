@@ -27,9 +27,13 @@ import {
   Users,
   Wallet,
   HandCoins,
+  PhoneCall,
+  ListChecks,
+  Megaphone,
+  Activity,
 } from "lucide-react";
 import { cn } from "cn";
-import type { NavIcon, NavItem } from "./nav-items";
+import { badgeFor, type NavIcon, type NavItem } from "./nav-items";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -53,7 +57,25 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   applications: BriefcaseBusiness,
   earnings: Wallet,
   payouts: HandCoins,
+  calls: PhoneCall,
+  tasks: ListChecks,
+  announcements: Megaphone,
+  activity: Activity,
 };
+
+export function navIcon(icon: NavIcon): LucideIcon {
+  return ICONS[icon];
+}
+
+/** Red count bubble (99+ max). */
+export function CountBubble({ count, className }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span className={cn("min-w-6 rounded-full bg-red-500 px-1.5 py-0.5 text-center text-xs leading-none font-black text-white tabular-nums", className)}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
 
 const SECTION_ORDER: NavItem["section"][] = ["Projects", "Clients", "Payments", "Templates", "Reports", "Team", "More"];
 const SECTION_ICONS: Partial<Record<NavItem["section"], LucideIcon>> = {
@@ -70,18 +92,28 @@ function sectionId(section: string) {
   return `nav-section-${section.toLowerCase()}`;
 }
 
-export function SidebarNav(props: { items: NavItem[]; onNavigate?: () => void }) {
+export function SidebarNav(props: { items: NavItem[]; onNavigate?: () => void; badges?: Record<string, number> }) {
   const pathname = usePathname();
   return <SidebarNavContent key={pathname} {...props} pathname={pathname} />;
 }
 
-function SidebarNavContent({ items, onNavigate, pathname }: { items: NavItem[]; onNavigate?: () => void; pathname: string }) {
+function SidebarNavContent({
+  items,
+  onNavigate,
+  pathname,
+  badges,
+}: {
+  items: NavItem[];
+  onNavigate?: () => void;
+  pathname: string;
+  badges?: Record<string, number>;
+}) {
   // Pick the most specific matching item so /projects/new does not also highlight /projects.
   const active = items
     .filter((i) => i.href !== "/" && (pathname === i.href || pathname.startsWith(`${i.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
-  const dashboard = items.find((item) => item.section === "Overview");
+  const top = items.filter((item) => item.section === "Overview");
   const sections = SECTION_ORDER.filter((section) => items.some((item) => item.section === section));
   const currentSection = sections.find((section) =>
     items.some((item) => item.section === section && item.href !== "/" && (pathname === item.href || pathname.startsWith(`${item.href}/`))),
@@ -90,11 +122,14 @@ function SidebarNavContent({ items, onNavigate, pathname }: { items: NavItem[]; 
 
   return (
     <nav aria-label="Main" className="grid content-start gap-2">
-      {dashboard && <NavLink item={dashboard} active={dashboard.href === active} onNavigate={onNavigate} />}
+      {top.map((item) => (
+        <NavLink key={item.href} item={item} active={item.href === active} onNavigate={onNavigate} count={badgeFor(item, badges)} big />
+      ))}
       {sections.map((section) => {
         const SectionIcon = SECTION_ICONS[section] ?? LayoutDashboard;
         const expanded = openSection === section;
         const sectionItems = items.filter((item) => item.section === section);
+        const sectionCount = sectionItems.reduce((sum, item) => sum + badgeFor(item, badges), 0);
         return (
           <section key={section} className="min-w-0">
             <button
@@ -109,13 +144,13 @@ function SidebarNavContent({ items, onNavigate, pathname }: { items: NavItem[]; 
             >
               <SectionIcon className="size-4 shrink-0 text-primary/90" />
               <span className="min-w-0 flex-1">{section}</span>
-              <span className="text-xs font-normal text-muted-foreground">{sectionItems.length}</span>
+              {sectionCount > 0 ? <CountBubble count={sectionCount} /> : <span className="text-xs font-normal text-muted-foreground">{sectionItems.length}</span>}
               <ChevronDown className={cn("size-4 shrink-0 transition-transform", expanded && "rotate-180")} aria-hidden="true" />
             </button>
             {expanded && (
               <div id={sectionId(section)} className="mt-1 grid gap-1 border-l border-sidebar-border py-1 pl-2 ml-5">
                 {sectionItems.map((item) => (
-                  <NavLink key={`${item.href}-${item.label}`} item={item} active={item.href === active} onNavigate={onNavigate} />
+                  <NavLink key={`${item.href}-${item.label}`} item={item} active={item.href === active} onNavigate={onNavigate} count={badgeFor(item, badges)} />
                 ))}
               </div>
             )}
@@ -126,7 +161,7 @@ function SidebarNavContent({ items, onNavigate, pathname }: { items: NavItem[]; 
   );
 }
 
-function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
+function NavLink({ item, active, onNavigate, count = 0, big = false }: { item: NavItem; active: boolean; onNavigate?: () => void; count?: number; big?: boolean }) {
   const Icon = ICONS[item.icon];
   return (
     <Link
@@ -139,8 +174,9 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
         active ? "border-primary/10 bg-primary/10 text-primary shadow-xs" : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
       )}
     >
-      <Icon className={cn("size-4 shrink-0 transition-transform", active ? "text-primary" : "group-hover:scale-105")} />
-      <span className="min-w-0 break-words">{item.label}</span>
+      <Icon className={cn("shrink-0 transition-transform", big ? "size-5" : "size-4", active ? "text-primary" : "group-hover:scale-105")} />
+      <span className={cn("min-w-0 flex-1 break-words", big && "text-[0.95rem] font-bold")}>{item.label}</span>
+      <CountBubble count={count} />
     </Link>
   );
 }

@@ -17,8 +17,12 @@ const PAGES: { path: string; priority: number; changeFrequency: "weekly" | "mont
   { path: "/refund-policy", priority: 0.2, changeFrequency: "yearly" },
 ];
 
+// Built per request so URLs use the real public host.
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const origin = await getAppOrigin();
+  const origin = await getAppOrigin().catch(() => null);
+  if (!origin) return [];
   return [
     ...PAGES.map((p) => ({ url: `${origin}${p.path}`, changeFrequency: p.changeFrequency, priority: p.priority })),
     ...TEMPLATE_CATEGORIES.map((c) => ({ url: `${origin}/designs?category=${c}`, changeFrequency: "monthly" as const, priority: 0.6 })),

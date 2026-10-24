@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
+import { personMatches } from "@/lib/domain/workspace";
 import { Ban, MapPin, MessageCircle, Phone, Search, ShieldCheck } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -117,10 +118,8 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
     if (roleFilter && (ROLES as readonly string[]).includes(roleFilter) && p.role !== roleFilter) return false;
     if (cityFilter && norm(p.city) !== norm(cityFilter)) return false;
     if (districtFilter && norm(p.district) !== norm(districtFilter)) return false;
-    if (q) {
-      const hay = `${p.full_name} ${p.email} ${p.phone ?? ""} ${p.id} ${p.city ?? ""} ${p.district ?? ""}`.toLowerCase();
-      if (!hay.includes(q.toLowerCase())) return false;
-    }
+    // Phone matches on digits only (spaces and +91 do not matter); words can be in any order.
+    if (q && !personMatches(p, q)) return false;
     return true;
   });
   const base = { role: roleFilter, city: cityFilter, district: districtFilter, q: q || undefined };
@@ -181,7 +180,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
             Search
             <span className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />
-              <input name="q" defaultValue={q} placeholder="Name, phone, email…" className="h-10 w-56 rounded-lg border bg-background pr-3 pl-8 text-sm text-foreground" />
+              <input name="q" defaultValue={q} placeholder="Name, phone or email" className="h-10 w-56 rounded-lg border bg-background pr-3 pl-8 text-sm text-foreground" />
             </span>
           </label>
           <label className="grid gap-1 text-xs text-muted-foreground">

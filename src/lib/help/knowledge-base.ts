@@ -552,6 +552,52 @@ export const HELP_ENTRIES: HelpEntry[] = [
     link: { href: "/earnings", label: "My earnings" },
   },
   {
+    id: "sales-calls",
+    question: "How do I use Today's calls?",
+    answer:
+      "Open Today's calls (or the dashboard). Each client card has a green Call button and a WhatsApp button. After the call, tap what happened: Interested, Call back, No answer, Busy, Not interested or Wrong number. Call back asks for a time and the client comes back on your list then. No answer and Busy come back tomorrow. Not interested closes the client. You can add a short note before tapping. The bar at the top shows how many calls you made today.",
+    keywords: ["call", "calls", "call list", "today", "call back", "callback", "interested", "no answer", "busy", "not interested", "wrong number", "tick", "follow up"],
+    roles: ["sales"],
+    related: ["my-todo"],
+    link: { href: "/calls", label: "Today's calls" },
+  },
+  {
+    id: "my-todo",
+    question: "Where do I write my own notes or to-do list?",
+    answer:
+      "On your dashboard, under My to-do list. Type a line and press Add, or tap a ready button like “Gym calls today”. Tap the box to tick it done, or the bin to delete it. Only you can see your list. To keep it clean you can have up to 50 open items, 300 letters each, and add up to 40 a day. Notes about a client go on that client (Add a note on the call card); notes about a project go on the project.",
+    keywords: ["note", "notes", "to-do", "todo", "checklist", "tick", "my list", "reminder", "private note", "write a note", "personal list"],
+    roles: ["founder", "manager", "sales", "developer"],
+    related: ["sales-calls", "tasks-how"],
+  },
+  {
+    id: "tasks-how",
+    question: "How do tasks work?",
+    answer:
+      "The founder and managers can give a task to one person or a whole group (all sales, all developers, everyone). It appears at the top of that person's dashboard and under My tasks, with a red number in the menu. Tap it when it is done — the person who gave it is told. Managers cannot give tasks to the founder.",
+    keywords: ["task", "tasks", "assign task", "give task", "work for me", "to do from manager"],
+    roles: ["founder", "manager", "sales", "developer"],
+    link: { href: "/tasks", label: "Tasks" },
+  },
+  {
+    id: "announcements-how",
+    question: "How do announcements work?",
+    answer:
+      "The founder can send an announcement to everyone (including other founders and clients), to one group, or to one person. Managers can announce to everyone except the founder. It shows at the top of the dashboard until each person taps “Got it”. Mark it Important to show it in red.",
+    keywords: ["announcement", "announce", "notice", "news", "broadcast", "message everyone"],
+    roles: ["founder", "manager", "sales", "developer"],
+    link: { href: "/announcements", label: "Announcements" },
+  },
+  {
+    id: "team-active",
+    question: "How do I see who has not been working?",
+    answer:
+      "Open Who is active (Team section) or look at “Not active for 2+ days” on your dashboard. It lists people who have not opened the app or done any work for 2 days (yellow) or 3+ days (red), with Call and WhatsApp buttons. Managers see sales, developers and other managers; the founder sees everyone.",
+    keywords: ["inactive", "not working", "absent", "activity", "who is active", "last seen", "quiet", "idle"],
+    roles: ["founder", "manager"],
+    link: { href: "/team/activity", label: "Who is active" },
+  },
+  {
     id: "upi-add",
     question: "How do I add or change my UPI ID for payouts?",
     answer:
@@ -640,9 +686,9 @@ export const HELP_ENTRIES: HelpEntry[] = [
 ];
 
 export const DEFAULT_SUGGESTIONS: Record<Role, string[]> = {
-  sales: ["new-request", "templates-show-client", "sales-referral", "track-status", "live-link"],
+  sales: ["sales-calls", "my-todo", "new-request", "sales-referral", "earnings-how"],
   developer: ["dev-my-work", "templates-developer", "dev-share-link", "dev-progress", "dev-review"],
-  manager: ["mgr-review", "mgr-assign", "accounts-create", "support-desk", "leads-enquiries"],
-  founder: ["accounts-create", "founder-view-as", "leads-enquiries", "refund-how", "founder-audit"],
+  manager: ["mgr-review", "mgr-assign", "tasks-how", "team-active", "leads-enquiries"],
+  founder: ["accounts-create", "announcements-how", "team-active", "refund-how", "founder-view-as"],
   client: ["client-track", "client-support", "client-remote", "client-pay"],
 };

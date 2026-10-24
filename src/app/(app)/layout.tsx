@@ -1,5 +1,6 @@
 import { cache, Suspense } from "react";
 import Link from "next/link";
+import { after } from "next/server";
 import { ZepLogo } from "@/components/brand/zep-logo";
 import { requireRealUser, requireUser } from "@/lib/auth/session";
 import { ViewAsBanner, ViewAsSwitcher, type ViewAsOption } from "@/components/app-shell/view-as";
@@ -7,7 +8,9 @@ import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/domain/roles";
 import { getServerEnv } from "@/lib/env";
 import { initials } from "@/lib/format";
-import { navFor } from "@/components/app-shell/nav-items";
+import { MOBILE_TABS, navFor, type NavItem } from "@/components/app-shell/nav-items";
+import { MobileTabBar } from "@/components/app-shell/mobile-tab-bar";
+import { getMyBadges } from "@/lib/queries/workspace";
 import { SidebarNav } from "@/components/app-shell/sidebar-nav";
 import { MobileNav } from "@/components/app-shell/mobile-nav";
 import { UserMenu } from "@/components/app-shell/user-menu";
@@ -22,6 +25,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const realUser = await requireRealUser();
   const items = navFor(user.role);
   const simulated = getServerEnv().paymentsMode === "simulated" && (user.role === "founder" || user.role === "manager");
+  const tabs = user.role === "client" ? null : MOBILE_TABS[user.role];
+  await recordPresence(realUser.id, Boolean(user.viewedBy));
 
   return (
     <div className="flex min-h-svh">
@@ -30,7 +35,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <ZepLogo />
         </Link>
         <div className="flex-1 overflow-y-auto p-3">
-          <SidebarNav items={items} />
+          <Suspense fallback={<SidebarNav items={items} />}>
+            <SidebarWithBadges items={items} />
+          </Suspense>
         </div>
         <p className="shrink-0 border-t px-5 py-3 text-xs text-muted-foreground">
           Signed in as {ROLE_LABELS[user.role].toLowerCase()}
@@ -40,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center gap-1 border-b bg-background/80 px-2.5 backdrop-blur sm:gap-2 sm:px-4 md:px-6">
           <Suspense fallback={<MobileNav items={items} agencyName={DEFAULT_AGENCY} />}>
-            <AgencyAware render={(name) => <MobileNav items={items} agencyName={name} />} />
+            <MobileNavWithData items={items} />
           </Suspense>
           <Link href="/dashboard" className="lg:hidden" aria-label="ZEP home">
             <ZepLogo subtitle={null} />
@@ -73,6 +80,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 md:px-6">{children}</main>
       </div>
+      {tabs && (
+        <Suspense fallback={<MobileTabBar tabs={tabs} />}>
+          <TabsWithBadges tabs={tabs} />
+        </Suspense>
+      )}
       <HelpAssistant role={user.role} name={user.fullName} />
     </div>
   );
@@ -88,6 +100,37 @@ const getAgencyName = cache(async () => {
 
 async function AgencyAware({ render }: { render: (name: string) => React.ReactNode }) {
   return render(await getAgencyName());
+}
+
+async function SidebarWithBadges({ items }: { items: NavItem[] }) {
+  return <SidebarNav items={items} badges={await getMyBadges()} />;
+}
+
+async function MobileNavWithData({ items }: { items: NavItem[] }) {
+  const [name, badges] = await Promise.all([getAgencyName(), getMyBadges()]);
+  return <MobileNav items={items} agencyName={name} badges={badges} />;
+}
+
+async function TabsWithBadges({ tabs }: { tabs: (typeof MOBILE_TABS)["sales"] }) {
+  return <MobileTabBar tabs={tabs} badges={await getMyBadges()} />;
+}
+
+/**
+ * "Last seen" for the team activity view. Written after the response is sent
+ * (never slows a page) and at most every few minutes per person per server.
+ */
+const lastPresence = ((globalThis as { __zepPresence?: Map<string, number> }).__zepPresence ??= new Map());
+async function recordPresence(userId: string, viewingAs: boolean) {
+  if (viewingAs) return;
+  const now = Date.now();
+  if ((lastPresence.get(userId) ?? 0) > now - 3 * 60_000) return;
+  lastPresence.set(userId, now);
+  if (lastPresence.size > 2000) lastPresence.clear();
+  // Request APIs cannot be used inside after() in a layout: create the client first.
+  const supabase = await createClient();
+  after(async () => {
+    await supabase.rpc("touch_last_seen");
+  });
 }
 
 async function FounderViewAs({ currentId }: { currentId: string | null }) {

@@ -15,12 +15,14 @@ import { CLIENT_PAYMENT_KIND_LABELS, CLIENT_PAYMENT_STATUS_LABELS } from "@/lib/
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import { CLIENT_STEPS, clientStepIndex } from "@/lib/domain/project-flow";
 import type { ProjectStatus } from "@/lib/domain/project-status";
+import { getMyAnnouncements } from "@/lib/queries/workspace";
+import { AnnouncementStrip } from "@/components/workspace/announcements";
 
 export const metadata: Metadata = { title: "My projects" };
 
 export default async function PortalHome() {
   const user = await requireClient();
-  const { projects, error } = await getClientProjects();
+  const [{ projects, error }, announcements] = await Promise.all([getClientProjects(), getMyAnnouncements()]);
   const firstName = user.fullName.split(" ")[0];
 
   return (
@@ -45,6 +47,8 @@ export default async function PortalHome() {
         </div>
       </section>
 
+      <AnnouncementStrip items={announcements} allHref={null} />
+
       {projects
         .filter((p) => p.payment_summary?.next_payment?.pay_url)
         .map((p) => (
@@ -63,9 +67,9 @@ export default async function PortalHome() {
                 secure link — ZEP never asks for payment to a personal UPI ID or bank account.
               </p>
             </div>
-            <Button asChild>
+            <Button asChild size="lg" className="h-14 rounded-2xl px-8 text-lg font-extrabold">
               <a href={p.payment_summary!.next_payment!.pay_url!} target="_blank" rel="noopener noreferrer">
-                Pay now
+                <CreditCard /> Pay now
               </a>
             </Button>
           </section>

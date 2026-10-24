@@ -60,6 +60,11 @@ describe("question matching", () => {
     ["sales", "when do I earn commission", "earnings-how"],
     ["founder", "how do I approve a payout for an agent", "payouts-how"],
     ["developer", "how do I change my upi id", "upi-add"],
+    ["sales", "what do I tap after a call, interested or call back", "sales-calls"],
+    ["developer", "where can I write a private note or checklist", "my-todo"],
+    ["manager", "how to give a task to all sales", "tasks-how"],
+    ["founder", "send an announcement to everyone", "announcements-how"],
+    ["manager", "who is not working since 3 days", "team-active"],
   ] as const)("%s: %s → %s", (role, question, expected) => {
     const [best] = findAnswers(question, role);
     expect(best?.entry.id).toBe(expected);

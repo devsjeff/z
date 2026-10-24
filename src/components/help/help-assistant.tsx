@@ -90,7 +90,7 @@ export function HelpAssistant({ role, name }: { role: Role; name: string }) {
       <Button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed right-4 bottom-4 z-40 h-11 rounded-full px-4 shadow-lg"
+        className="fixed right-4 bottom-20 z-40 h-11 rounded-full px-4 shadow-lg lg:bottom-4"
         aria-expanded={open}
         aria-controls="help-assistant"
       >
@@ -103,7 +103,7 @@ export function HelpAssistant({ role, name }: { role: Role; name: string }) {
           id="help-assistant"
           role="dialog"
           aria-label="Help assistant"
-          className="fixed right-4 bottom-18 z-40 flex h-[min(560px,calc(100svh-6rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl"
+          className="fixed right-4 bottom-34 z-40 flex h-[min(560px,calc(100svh-10rem))] lg:bottom-18 lg:h-[min(560px,calc(100svh-6rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl"
         >
           <header className="flex items-center justify-between border-b bg-muted/40 px-4 py-3">
             <div className="flex items-center gap-2">

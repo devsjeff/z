@@ -18,11 +18,14 @@
 -- * Every change is an append-only row in payment_allocations (deltas), so
 --   refunds and disputes are visible as reversals, never as edits.
 -- * The sales share is credited to the referring agent as soon as the payment
---   is confirmed (as before). Developer and manager shares are pooled per
---   project and credited when the project is COMPLETED (existing policy for
---   delivery pay); later refunds adjust them. Without an agent, or when the
---   project's manager is not a manager account, that share stays with the
---   company and is shown as such.
+--   is confirmed (as before). Direct clients (no agent — e.g. a customer who
+--   ordered and paid on the website): the 30% sales share goes to the founder /
+--   company share (60% in total); such projects are assigned to a developer by
+--   the founder or a manager, never routed to sales.
+-- * Developer and manager shares are pooled per project and credited when the
+--   project is COMPLETED (existing policy for delivery pay); later refunds
+--   adjust them. When the project's manager is not a manager account (e.g. the
+--   founder assigned it) that share stays with the founder / company.
 -- * Payouts go only to a VERIFIED UPI destination after the cooling-off
 --   period. Missing, unverified, rejected or recently changed destinations
 --   keep the money HELD (still owed, never re-assigned, never marked paid).
@@ -371,6 +374,7 @@ declare
   v_split jsonb;
   v_targets jsonb;
   v_reason text;
+  v_has_agent boolean;
 begin
   select * into v_payment from public.payments where id = p_payment_id;
   if v_payment.id is null then return; end if;
@@ -386,8 +390,15 @@ begin
       return;
     end if;
     v_base := private.commission_base(v_project.id, v_net);
+    -- Was this payment brought in by an agent? Decided once, at the first
+    -- allocation, so a later attribution change never adds a commission to
+    -- money that was already split. Direct clients (no agent): the 30% sales
+    -- share goes to the founder / company share instead.
+    v_has_agent := case when exists (select 1 from public.payment_allocations where payment_id = p_payment_id)
+                        then exists (select 1 from public.payment_allocations where payment_id = p_payment_id and role = 'sales')
+                        else v_project.referral_agent_id is not null end;
     v_targets := jsonb_build_object(
-      'sales', round(v_base * (v_split ->> 'sales')::numeric / 100.0)::bigint,
+      'sales', case when v_has_agent then round(v_base * (v_split ->> 'sales')::numeric / 100.0)::bigint else 0 end,
       'developer', round(v_base * (v_split ->> 'developer')::numeric / 100.0)::bigint,
       'manager', round(v_base * (v_split ->> 'manager')::numeric / 100.0)::bigint,
       'tax', v_net - v_base);
@@ -412,7 +423,7 @@ begin
     select * into v_earned from public.earnings_ledger
     where payment_id = p_payment_id and kind = 'commission_earned' order by created_at limit 1;
     if v_earned.id is null then
-      if v_project.referral_agent_id is not null and v_target > 0 then
+      if v_has_agent and v_project.referral_agent_id is not null and v_target > 0 then
         insert into public.earnings_ledger (beneficiary_id, beneficiary_role, kind, project_id, payment_id, stage,
                                             base_amount, rate_percent, amount, currency, payment_mode, note)
         select v_project.referral_agent_id, coalesce(p.role::text, 'sales'), 'commission_earned', v_project.id, v_payment.id,

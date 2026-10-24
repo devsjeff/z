@@ -103,7 +103,8 @@ Every project created after migration `20261104000100` has `commission_split` fr
 - **Payment gateway fees** are not deducted from staff shares; the company absorbs them from its share.
 - **Rounding:** each staff share is rounded to the nearest paisa; the company share is the remainder, so the parts always add up to the payment exactly.
 - **When each share is credited:** the agent's 30% as soon as the payment is confirmed. Developer (25%) and manager (15%) shares collect per project and are credited when the project is **completed** (the existing policy for delivery pay; the booking is paid before anyone is assigned). A refund after completion adjusts them. Two developers share equally. The manager is the project's `manager_id` if that account is a manager.
-- **Nobody in a role** (direct customer without an agent, or a project managed by the founder): that share stays with the company and is shown as such. It is never given to another staff member.
+- **Direct clients** (no agent link — e.g. a customer who orders and pays on the website, or a walk-in): the 30% sales share goes to the **founder / company** (60% in total). These projects are owned by the founder, never routed to a sales person, and the founder or a manager assigns the developer once the booking is paid. Whether a payment had an agent is fixed when it is first split, so changing the agent later never adds commission to money already split.
+- **Nobody in a role** (e.g. a project the founder managed): that share also stays with the founder / company. It is never given to another staff member.
 
 ## Commission ledger
 

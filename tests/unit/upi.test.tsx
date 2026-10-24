@@ -20,6 +20,10 @@ describe("commission split", () => {
     expect(splitPayment(amount)).toEqual(expected);
   });
 
+  it("gives a direct client's sales share to the founder / company", () => {
+    expect(splitPayment(400000, COMMISSION_SPLIT, false)).toEqual({ sales: 0, developer: 100000, manager: 60000, company: 240000 });
+  });
+
   it("always adds up exactly; the company keeps the rounding remainder", () => {
     for (const amount of [1, 3, 99, 12345, 480001, 999999]) {
       const s = splitPayment(amount);

@@ -1,89 +1,83 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache, Suspense } from "react";
-import { BarChart3, CheckCircle2, Link2, Plus, UsersRound } from "lucide-react";
+import {
+  BadgeIndianRupee,
+  BellRing,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  FilePen,
+  FolderKanban,
+  Hammer,
+  HandCoins,
+  Headset,
+  Inbox,
+  LayoutTemplate,
+  Link2,
+  ListChecks,
+  MessageCircle,
+  NotebookPen,
+  PhoneCall,
+  Plus,
+  Rocket,
+  ShieldCheck,
+  Undo2,
+  UserPlus,
+  UserX,
+  UsersRound,
+  Wrench,
+} from "lucide-react";
 import { requireUser, type CurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { can, type Role } from "@/lib/domain/roles";
+import type { Role } from "@/lib/domain/roles";
 import { STATUS_LABELS } from "@/lib/domain/project-status";
 import { isMyTurn, journeyStageOf, nextStep, type PaymentStage } from "@/lib/domain/project-flow";
 import { isOverdue } from "@/lib/format";
+import { DAILY_CALL_GOAL, DEVELOPER_QUICK_TODOS, SALES_QUICK_TODOS, TASK_AUDIENCE_LABELS, type TaskAudience } from "@/lib/domain/workspace";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PageHeader } from "@/components/page-header";
 import { getAppOrigin } from "@/lib/app-url";
 import { getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
 import { getJourneyCounts, getOpenProjects, type DashboardProject, type DashboardScope } from "@/lib/queries/dashboard";
+import { getCallList, getMyAnnouncements, getMyBadges, getMyNotes, getMyTasks, getTeamActivity, getTeamTasks, todayInIndia } from "@/lib/queries/workspace";
 import { CopyTextButton } from "@/components/copy-text-button";
-import { FollowUpsCard, loadDueFollowUps } from "@/components/leads/follow-ups-card";
+import { loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
-import {
-  ActionList,
-  DashboardHero,
-  FlowProjectList,
-  HeroSkeleton,
-  JourneyStrip,
-  PaymentMix,
-  SectionSkeleton,
-  type ActionItem,
-  type HeroStat,
-} from "@/components/dashboard/flow";
+import { ActionList, FlowProjectList, JourneyStrip, PaymentMix, SectionSkeleton, type ActionItem } from "@/components/dashboard/flow";
 import type { QuickViewEntry } from "@/components/dashboard/quick-view";
+import { BigTiles, Greeting, PeopleSearch, QuickActions, SectionTitle, type QuickAction, type Tile } from "@/components/workspace/blocks";
+import { AnnouncementStrip } from "@/components/workspace/announcements";
+import { TaskList } from "@/components/workspace/task-list";
+import { MyNotes } from "@/components/workspace/notes";
+import { CallList } from "@/components/workspace/call-list";
+import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
+import { QuietStaffList } from "@/components/workspace/team-activity";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
-
-const ROLE_INTRO: Record<Exclude<Role, "client">, string> = {
-  sales: "Your clients, where each project is, and whether the customer has paid.",
-  developer: "Your assigned work by deadline, and which projects are cleared to start.",
-  manager: "What needs you today, where every project is, and who has room for work.",
-  founder: "Your approvals first, then where every project is and what is stuck.",
-};
 
 async function count(q: PromiseLike<{ count: number | null }>) {
   return (await q).count ?? 0;
 }
 
 /**
- * The page shell (greeting and buttons) renders immediately; every section
- * below streams in on its own behind a skeleton, most important first.
+ * Every dashboard follows the same order: greeting → announcements → big
+ * numbers → big buttons → the main work list. Less urgent detail (charts,
+ * full project lists) sits at the bottom. Sections stream in separately.
  */
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser();
   const { welcome } = await searchParams;
-  const firstName = user.fullName.split(" ")[0];
-  const role = user.role as Exclude<Role, "client">;
 
   return (
-    <div className="grid gap-6">
-      <PageHeader
-        title={`Hello, ${firstName}`}
-        description={ROLE_INTRO[role]}
-        actions={
-          <>
-            {can(user.role, "reports.view") && (
-              <Button variant="outline" asChild>
-                <Link href="/reports">
-                  <BarChart3 /> Reports
-                </Link>
-              </Button>
-            )}
-            {can(user.role, "project.create") && (
-              <Button asChild>
-                <Link href="/projects/new">
-                  <Plus /> New request
-                </Link>
-              </Button>
-            )}
-          </>
-        }
-      />
+    <div className="grid gap-8">
       {welcome && (
         <Alert>
           <CheckCircle2 />
-          <AlertDescription>Your password is set. Welcome to the portal! Use the Help button (bottom right) whenever you are unsure.</AlertDescription>
+          <AlertDescription>Your password is set. Welcome! Tap the Help button whenever you are unsure.</AlertDescription>
         </Alert>
       )}
       {user.role === "sales" && <SalesDashboard user={user} />}
@@ -93,7 +87,34 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   );
 }
 
-/* ------------------------------------------------------------------ helpers */
+/* ------------------------------------------------------------------ shared */
+
+const firstName = (user: CurrentUser) => user.fullName.split(" ")[0];
+
+function TilesSkeleton({ n = 4 }: { n?: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="h-32 animate-pulse rounded-2xl border-2 bg-muted/40" />
+      ))}
+    </div>
+  );
+}
+
+async function Announcements() {
+  return <AnnouncementStrip items={await getMyAnnouncements()} />;
+}
+
+async function MyTasksSection({ emptyText }: { emptyText?: string }) {
+  const tasks = await getMyTasks();
+  return <TaskList tasks={tasks} today={todayInIndia()} emptyText={emptyText} />;
+}
+
+async function MyNotesSection({ user, quick }: { user: CurrentUser; quick?: readonly string[] }) {
+  const notes = await getMyNotes(user.id);
+  if (notes === null) return <p className="text-sm text-muted-foreground">Notes need the latest database update.</p>;
+  return <MyNotes notes={notes} quick={quick} />;
+}
 
 /** Your-turn projects first, then the rest in their original order. */
 function myTurnFirst(rows: DashboardProject[], payments: Record<string, PaymentStage>, role: Role) {
@@ -109,15 +130,6 @@ function previewOf(projects: DashboardProject[], payments: Record<string, Paymen
     sub: `${p.reference} · ${STATUS_LABELS[p.status]} · Next: ${nextStep(p.status, payments[p.id] ?? null).text}`,
     href: `/projects/${p.id}`,
   }));
-}
-
-function TodoSkeleton() {
-  return (
-    <>
-      <HeroSkeleton />
-      <SectionSkeleton rows={2} />
-    </>
-  );
 }
 
 async function JourneySection({ scope, title, description }: { scope: DashboardScope; title: string; description?: string }) {
@@ -139,84 +151,149 @@ const salesLeadCounts = cache(async (userId: string) => {
   return { newEnquiries, contacted, qualified, quotesSent, won };
 });
 
-const myFollowUps = cache(async (userId: string) => loadDueFollowUps(await createClient(), userId));
+const myReferralLink = cache(async (userId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+  const code = (data as { referral_code?: string | null } | null)?.referral_code ?? null;
+  return code ? `${await getAppOrigin()}/?ref=${code}` : null;
+});
 
 function SalesDashboard({ user }: { user: CurrentUser }) {
   const scope: DashboardScope = `sales:${user.id}`;
   return (
     <>
-      <Suspense fallback={<TodoSkeleton />}>
-        <SalesTodo user={user} scope={scope} />
+      <Greeting name={firstName(user)} line="Call your clients, tap what happened, and add new ones.">
+        <Button asChild size="lg" className="h-14 rounded-2xl px-6 text-lg font-extrabold">
+          <Link href="/leads/new">
+            <UserPlus className="size-6" /> Add new client
+          </Link>
+        </Button>
+      </Greeting>
+      <Suspense fallback={null}>
+        <Announcements />
+      </Suspense>
+      <Suspense fallback={<TilesSkeleton n={5} />}>
+        <SalesTiles scope={scope} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SalesQuick user={user} />
+      </Suspense>
+      <section className="grid gap-4">
+        <Suspense fallback={<SectionSkeleton rows={3} tall />}>
+          <SalesCalls user={user} />
+        </Suspense>
+      </section>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="grid content-start gap-4">
+          <SectionTitle icon={ListChecks} title="Tasks from your manager" href="/tasks" />
+          <Suspense fallback={<SectionSkeleton rows={2} />}>
+            <MyTasksSection emptyText="No tasks from your manager right now." />
+          </Suspense>
+        </section>
+        <section className="grid content-start gap-4">
+          <SectionTitle icon={NotebookPen} title="My to-do list" hint="Tap a button to add, tick when done. Only you see this." />
+          <Suspense fallback={<SectionSkeleton rows={2} />}>
+            <MyNotesSection user={user} quick={SALES_QUICK_TODOS} />
+          </Suspense>
+        </section>
+      </div>
+      <Suspense fallback={null}>
+        <SalesMoney user={user} />
       </Suspense>
       <div className="grid gap-6 xl:grid-cols-2">
         <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <SalesPayments scope={scope} />
-        </Suspense>
-        <Suspense fallback={<SectionSkeleton rows={2} />}>
           <SalesPipeline user={user} />
         </Suspense>
+        <Suspense fallback={<SectionSkeleton rows={2} />}>
+          <SalesPayments scope={scope} />
+        </Suspense>
       </div>
-      <Suspense fallback={<SectionSkeleton rows={2} tall />}>
-        <JourneySection scope={scope} title="Where your projects are" />
-      </Suspense>
       <Suspense fallback={<SectionSkeleton rows={4} />}>
         <SalesProjects scope={scope} />
       </Suspense>
-      <Suspense fallback={null}>
-        <SalesExtras user={user} />
-      </Suspense>
     </>
   );
 }
 
-async function SalesTodo({ user, scope }: { user: CurrentUser; scope: DashboardScope }) {
-  const [{ rows, payments }, leads, followUps] = await Promise.all([getOpenProjects(scope, "updated"), salesLeadCounts(user.id), myFollowUps(user.id)]);
-  const drafts = rows.filter((p) => p.status === "draft");
-  const unpaid = rows.filter((p) => payments[p.id] === "link_sent");
-  const withFounder = rows.filter((p) => payments[p.id] === "awaiting_approval");
-  const paid = rows.filter((p) => payments[p.id] === "fully_paid" || payments[p.id] === "paid");
-  const late = rows.filter((p) => isOverdue(p.deadline, p.status));
-  const actions: ActionItem[] = [
-    { count: drafts.length, kind: "build", title: `${plural(drafts.length, "request")} to finish and submit`, detail: "Managers cannot start until you submit.", href: "/projects?status=draft", preview: previewOf(drafts, payments) },
-    {
-      count: unpaid.length,
-      kind: "payment",
-      title: `${plural(unpaid.length, "customer has", "customers have")} a payment link but ${unpaid.length === 1 ? "hasn't" : "haven't"} paid`,
-      detail: "Remind them — work waits until the payment is confirmed. Only pay through the official link.",
-      href: "/projects?status=active",
-      preview: previewOf(unpaid, payments),
-    },
-    { count: leads.newEnquiries, kind: "lead", title: `new ${plural(leads.newEnquiries, "enquiry", "enquiries")} to call`, detail: "Call or WhatsApp, then update the status.", href: "/leads?status=new&owner=me" },
-    { count: followUps.length, kind: "deadline", title: `${plural(followUps.length, "follow-up")} due today or overdue`, detail: "Open the enquiry and record the next contact.", href: "/leads?due=overdue&owner=me" },
-    { count: leads.quotesSent, kind: "info", title: `${plural(leads.quotesSent, "quote")} waiting for the customer's answer`, detail: "Check in if they have questions.", href: "/leads?status=quote_sent&owner=me", tone: "info" },
-    {
-      count: withFounder.length,
-      kind: "info",
-      title: `${plural(withFounder.length, "payment request")} waiting for founder approval`,
-      detail: "No action for you — the customer gets the link once approved.",
-      href: "/projects?status=active",
-      tone: "info",
-      preview: previewOf(withFounder, payments),
-    },
+async function SalesTiles({ scope }: { scope: DashboardScope }) {
+  const [badges, { rows, payments }] = await Promise.all([getMyBadges(), getOpenProjects(scope, "updated")]);
+  const unpaid = rows.filter((p) => payments[p.id] === "link_sent").length;
+  const tiles: Tile[] = [
+    { label: "Calls to make", count: badges.calls_due ?? 0, href: "/calls", icon: PhoneCall, tone: "red", hint: "Due today or late" },
+    { label: "New clients", count: badges.leads_new ?? 0, href: "/leads?status=new&owner=me", icon: Inbox, tone: "amber", hint: "Not called yet" },
+    { label: "My tasks", count: badges.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet", hint: "From your manager" },
+    { label: "Not paid yet", count: unpaid, href: "/projects?status=active", icon: BadgeIndianRupee, tone: "blue", hint: "Remind the customer" },
+    { label: "Drafts to finish", count: badges.drafts ?? 0, href: "/projects?status=draft", icon: FilePen, tone: "slate", hint: "Submit to start work" },
   ];
-  const stats: HeroStat[] = [
-    { label: "Open clients", value: rows.filter((p) => p.status !== "draft").length, href: "/projects?status=active" },
-    { label: "Not paid yet", value: unpaid.length, href: "/projects?status=active", tone: "warning" },
-    { label: "Paid in full", value: paid.length, href: "/projects?status=active", tone: "success" },
-    { label: "Overdue", value: late.length, href: "/projects?overdue=1", tone: "danger" },
+  return <BigTiles tiles={tiles} className="xl:grid-cols-5" />;
+}
+
+async function SalesQuick({ user }: { user: CurrentUser }) {
+  const link = await myReferralLink(user.id);
+  const actions: QuickAction[] = [
+    { label: "Add client", href: "/leads/new", icon: UserPlus, primary: true },
+    { label: "Today's calls", href: "/calls", icon: PhoneCall },
+    link
+      ? { label: "Share my link", href: `https://wa.me/?text=${encodeURIComponent(`Get a website for your business: ${link}`)}`, icon: MessageCircle, external: true }
+      : { label: "My clients", href: "/leads", icon: Inbox },
+    { label: "New project", href: "/projects/new", icon: Plus },
   ];
+  return <QuickActions actions={actions} />;
+}
+
+async function SalesCalls({ user }: { user: CurrentUser }) {
+  const data = await getCallList(user.id);
   return (
     <>
-      <DashboardHero todo={actions.filter((a) => a.count > 0 && a.tone !== "info").length} stats={stats} />
-      <ActionList items={actions} emptyText="Nothing needs you right now. New enquiries and payment updates will appear here." />
+      <SectionTitle icon={PhoneCall} title="Today's calls" count={data?.due.length ?? 0} href="/calls" hint="Call, then tap what happened. The client moves on automatically." />
+      {data === null ? (
+        <p className="text-sm text-muted-foreground">The call list needs the latest database update.</p>
+      ) : (
+        <CallList leads={data.due} callsToday={data.callsToday} goal={DAILY_CALL_GOAL} later={data.later} limit={6} />
+      )}
     </>
   );
 }
 
-async function SalesPayments({ scope }: { scope: DashboardScope }) {
-  const { rows, payments } = await getOpenProjects(scope, "updated");
-  const stages = rows.filter((p) => p.status !== "draft" && payments[p.id]).map((p) => payments[p.id]);
-  return <PaymentMix payments={stages} title="Have your clients paid?" description="Payment state of your open projects. Hover a colour for the number." />;
+async function SalesMoney({ user }: { user: CurrentUser }) {
+  const supabase = await createClient();
+  const [balance, link, referred] = await Promise.all([
+    loadMyBalance(supabase, user.id),
+    myReferralLink(user.id),
+    count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
+  ]);
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      {balance && <EarningsSummaryCard balance={balance} />}
+      {link && (
+        <Card className="border-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-xl font-black">
+              <Link2 className="size-5 text-primary" /> My client link
+            </CardTitle>
+            <CardDescription>Send it to customers. Enquiries from it are yours. Customers never see anything about commission.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <code className="truncate rounded-xl border-2 bg-muted/40 px-3 py-3 text-sm">{link}</code>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Get a website for your business: ${link}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25d366] font-extrabold text-[#062b14]"
+              >
+                <MessageCircle className="size-5" /> Send on WhatsApp
+              </a>
+              <CopyTextButton text={link} label="Copy link" successMessage="Link copied" />
+            </div>
+            <p className="text-sm">
+              Enquiries from your link: <strong className="text-lg">{referred}</strong>
+            </p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
 }
 
 async function SalesPipeline({ user }: { user: CurrentUser }) {
@@ -224,27 +301,27 @@ async function SalesPipeline({ user }: { user: CurrentUser }) {
   const steps = [
     { label: "New", value: leads.newEnquiries, status: "new", color: "bg-slate-400" },
     { label: "Contacted", value: leads.contacted, status: "contacted", color: "bg-sky-400" },
-    { label: "Qualified", value: leads.qualified, status: "qualified", color: "bg-violet-400" },
-    { label: "Quote sent", value: leads.quotesSent, status: "quote_sent", color: "bg-amber-400" },
-    { label: "Won", value: leads.won, status: "won", color: "bg-emerald-400" },
+    { label: "Interested", value: leads.qualified, status: "qualified", color: "bg-violet-400" },
+    { label: "Price sent", value: leads.quotesSent, status: "quote_sent", color: "bg-amber-400" },
+    { label: "Said yes", value: leads.won, status: "won", color: "bg-emerald-400" },
   ];
   const max = Math.max(1, ...steps.map((s) => s.value));
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your enquiries</CardTitle>
-        <CardDescription>From first call to a won project. Tap a step to open the list.</CardDescription>
+        <CardTitle className="text-xl font-black">My clients, step by step</CardTitle>
+        <CardDescription>From first call to “yes”. Tap a step to see those clients.</CardDescription>
       </CardHeader>
       <CardContent>
         <ol className="grid gap-2">
           {steps.map((s) => (
             <li key={s.status}>
-              <Link href={`/leads?status=${s.status}&owner=me`} className="group grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-3 rounded-lg px-1 py-1 hover:bg-muted/40">
-                <span className="text-sm text-muted-foreground group-hover:text-foreground">{s.label}</span>
-                <span className="h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <Link href={`/leads?status=${s.status}&owner=me`} className="group grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-muted/40">
+                <span className="text-sm font-bold">{s.label}</span>
+                <span className="h-4 overflow-hidden rounded-full bg-muted" aria-hidden>
                   <span className={`block h-full rounded-full ${s.color}`} style={{ width: `${(s.value / max) * 100}%` }} />
                 </span>
-                <span className="text-right text-sm font-semibold tabular-nums">{s.value}</span>
+                <span className="text-right text-lg font-black tabular-nums">{s.value}</span>
               </Link>
             </li>
           ))}
@@ -254,56 +331,23 @@ async function SalesPipeline({ user }: { user: CurrentUser }) {
   );
 }
 
+async function SalesPayments({ scope }: { scope: DashboardScope }) {
+  const { rows, payments } = await getOpenProjects(scope, "updated");
+  const stages = rows.filter((p) => p.status !== "draft" && payments[p.id]).map((p) => payments[p.id]);
+  return <PaymentMix payments={stages} title="Have my clients paid?" description="Payment state of your open projects." />;
+}
+
 async function SalesProjects({ scope }: { scope: DashboardScope }) {
   const { rows, payments } = await getOpenProjects(scope, "updated");
   return (
     <FlowProjectList
-      title="Your clients"
-      description="Payment shows whether the customer has paid. “Next” says who has to act."
+      title="My projects"
+      description="“Next” says who has to act."
       projects={myTurnFirst(rows, payments, "sales").slice(0, 12)}
       payments={payments}
       role="sales"
-      emptyText="You haven't created any requests yet."
+      emptyText="You haven't created any project requests yet."
     />
-  );
-}
-
-async function SalesExtras({ user }: { user: CurrentUser }) {
-  const supabase = await createClient();
-  const [profile, referred, followUps, balance] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
-    myFollowUps(user.id),
-    loadMyBalance(supabase, user.id),
-  ]);
-  const code = (profile.data as { referral_code?: string | null } | null)?.referral_code ?? null;
-  const referralLink = code ? `${await getAppOrigin()}/?ref=${code}` : null;
-  return (
-    <>
-      {followUps.length > 0 && <FollowUpsCard leads={followUps} showOwner={false} href="/leads?due=overdue&owner=me" />}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {balance && <EarningsSummaryCard balance={balance} />}
-        {referralLink && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Link2 className="size-4" /> Your referral link
-              </CardTitle>
-              <CardDescription>Quote requests sent through it are credited to you. Customers see nothing about commission.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg border bg-muted/40 px-3 py-2 text-sm">{referralLink}</code>
-                <CopyTextButton text={referralLink} label="Copy link" successMessage="Referral link copied" />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Enquiries from your link so far: <strong className="text-foreground">{referred}</strong>
-              </p>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </>
   );
 }
 
@@ -313,12 +357,44 @@ function DeveloperDashboard({ user }: { user: CurrentUser }) {
   const scope: DashboardScope = `dev:${user.id}`;
   return (
     <>
-      <Suspense fallback={<TodoSkeleton />}>
-        <DeveloperTodo scope={scope} />
+      <Greeting name={firstName(user)} line="Your projects, the changes to make, and quick notes." />
+      <Suspense fallback={null}>
+        <Announcements />
       </Suspense>
+      <Suspense fallback={<TilesSkeleton n={5} />}>
+        <DeveloperTiles scope={scope} />
+      </Suspense>
+      <QuickActions
+        actions={[
+          { label: "My work", href: "/projects?status=active", icon: Hammer, primary: true },
+          { label: "My tasks", href: "/tasks", icon: ListChecks },
+          { label: "Designs", href: "/templates", icon: LayoutTemplate },
+          { label: "Help", href: "/help", icon: Headset },
+        ]}
+      />
       <Suspense fallback={<SectionSkeleton rows={4} />}>
         <DeveloperProjects scope={scope} />
       </Suspense>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="grid content-start gap-4">
+          <SectionTitle icon={ListChecks} title="Tasks for me" href="/tasks" />
+          <Suspense fallback={<SectionSkeleton rows={2} />}>
+            <MyTasksSection emptyText="No tasks from your manager right now." />
+          </Suspense>
+        </section>
+        <section className="grid content-start gap-4">
+          <SectionTitle icon={NotebookPen} title="Note on a project" hint="Progress or a problem. Your manager sees it on the project." />
+          <Suspense fallback={<SectionSkeleton rows={2} />}>
+            <DeveloperProjectNote scope={scope} />
+          </Suspense>
+        </section>
+      </div>
+      <section className="grid gap-4">
+        <SectionTitle icon={NotebookPen} title="My to-do list" hint="Only you see this. Up to 50 open items." />
+        <Suspense fallback={<SectionSkeleton rows={2} />}>
+          <MyNotesSection user={user} quick={DEVELOPER_QUICK_TODOS} />
+        </Suspense>
+      </section>
       <Suspense fallback={<SectionSkeleton rows={2} tall />}>
         <JourneySection scope={scope} title="Where your projects are" description="You build in step 3. Step 4 is the manager's review; changes come back to you." />
       </Suspense>
@@ -329,45 +405,18 @@ function DeveloperDashboard({ user }: { user: CurrentUser }) {
   );
 }
 
-async function DeveloperTodo({ scope }: { scope: DashboardScope }) {
-  const supabase = await createClient();
-  const [{ rows, payments }, issues] = await Promise.all([
-    getOpenProjects(scope, "deadline"),
-    count(supabase.from("payment_issues").select("id", { count: "exact", head: true }).not("status", "in", "(resolved,closed)")),
-  ]);
+async function DeveloperTiles({ scope }: { scope: DashboardScope }) {
+  const [{ rows, payments }, badges] = await Promise.all([getOpenProjects(scope, "deadline"), getMyBadges()]);
   const work = rows.filter((p) => p.status !== "delivered" && p.status !== "draft");
   const step = (p: DashboardProject) => nextStep(p.status, payments[p.id] ?? null).key;
-  const changes = work.filter((p) => step(p) === "make_changes");
-  const ready = work.filter((p) => step(p) === "start_building");
-  const late = work.filter((p) => isOverdue(p.deadline, p.status));
-  const waiting = work.filter((p) => p.status === "assigned" && step(p) !== "start_building");
-  const actions: ActionItem[] = [
-    { count: late.length, kind: "deadline", title: `${plural(late.length, "project")} past the deadline`, detail: "Share progress or tell your manager what is blocking you.", href: "/projects?overdue=1", tone: "danger", preview: previewOf(late, payments) },
-    { count: changes.length, kind: "build", title: `${plural(changes.length, "project needs", "projects need")} changes`, detail: "Read the revision note, update, and send for review.", href: "/projects?status=revision_requested", preview: previewOf(changes, payments) },
-    { count: ready.length, kind: "handover", title: `${plural(ready.length, "project")} ready to start`, detail: "The booking payment is confirmed — press “Start work”.", href: "/projects?status=assigned", preview: previewOf(ready, payments) },
-    { count: issues, kind: "issue", title: `open payment ${plural(issues, "issue")}`, detail: "Check the technical side of a failed payment.", href: "/issues" },
-    {
-      count: waiting.length,
-      kind: "info",
-      title: `${plural(waiting.length, "project")} waiting for the customer's booking payment`,
-      detail: "No action yet — you'll be notified when you can start.",
-      href: "/projects?status=assigned",
-      tone: "info",
-      preview: previewOf(waiting, payments),
-    },
+  const tiles: Tile[] = [
+    { label: "Changes asked", count: work.filter((p) => step(p) === "make_changes").length, href: "/projects?status=revision_requested", icon: Wrench, tone: "red", hint: "Fix and send back" },
+    { label: "Late", count: work.filter((p) => isOverdue(p.deadline, p.status)).length, href: "/projects?overdue=1", icon: CalendarClock, tone: "red", hint: "Past the deadline" },
+    { label: "Ready to start", count: work.filter((p) => step(p) === "start_building").length, href: "/projects?status=assigned", icon: Rocket, tone: "green", hint: "Booking is paid" },
+    { label: "My tasks", count: badges.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet" },
+    { label: "Active work", count: work.length, href: "/projects?status=active", icon: Hammer, tone: "blue" },
   ];
-  const stats: HeroStat[] = [
-    { label: "Active tasks", value: work.length, href: "/projects?status=active" },
-    { label: "Ready to start", value: ready.length, href: "/projects?status=assigned", tone: "success" },
-    { label: "Changes asked", value: changes.length, href: "/projects?status=revision_requested", tone: "warning" },
-    { label: "Overdue", value: late.length, href: "/projects?overdue=1", tone: "danger" },
-  ];
-  return (
-    <>
-      <DashboardHero todo={actions.filter((a) => a.count > 0 && a.tone !== "info").length} stats={stats} />
-      <ActionList items={actions} emptyText="Nothing urgent. Keep building and update progress on each project." />
-    </>
-  );
+  return <BigTiles tiles={tiles} className="xl:grid-cols-5" />;
 }
 
 async function DeveloperProjects({ scope }: { scope: DashboardScope }) {
@@ -375,15 +424,23 @@ async function DeveloperProjects({ scope }: { scope: DashboardScope }) {
   const work = rows.filter((p) => p.status !== "delivered" && p.status !== "draft");
   return (
     <FlowProjectList
-      title="Your work, by deadline"
+      title="My work, by deadline"
       description="Open a project for the brief, files, and where to share preview links."
       projects={myTurnFirst(work, payments, "developer").slice(0, 15)}
       payments={payments}
       role="developer"
-      emptyText="Nothing assigned right now. New assignments appear here and in your notifications."
+      emptyText="Nothing assigned right now. New work appears here and in your notifications."
       showPeople="none"
     />
   );
+}
+
+async function DeveloperProjectNote({ scope }: { scope: DashboardScope }) {
+  const { rows } = await getOpenProjects(scope, "deadline");
+  const projects = rows
+    .filter((p) => ["assigned", "in_progress", "revision_requested", "internal_review", "ready_for_delivery"].includes(p.status))
+    .map((p) => ({ id: p.id, label: `${p.client?.business_name ?? p.reference} · ${p.reference}` }));
+  return <ProjectNoteComposer projects={projects} />;
 }
 
 async function DeveloperEarnings({ user }: { user: CurrentUser }) {
@@ -432,12 +489,57 @@ const managerQueues = cache(async () => {
   return { paymentsToApprove, refundsToApprove, payoutsToApprove, openIssues, failedEvents, attributionReviews, newLeads, openTickets, followUps, newCareerApplications };
 });
 
+const teamPeople = cache(async (): Promise<PersonOption[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("role", "client").order("full_name");
+  return (data ?? []) as PersonOption[];
+});
+
 function ManagerDashboard({ user }: { user: CurrentUser }) {
+  const founder = user.role === "founder";
   return (
     <>
-      <Suspense fallback={<TodoSkeleton />}>
+      <Greeting name={firstName(user)} line={founder ? "Your approvals first, then the team and every project." : "What needs you today, the team, and every project."}>
+        <PeopleSearch />
+        <Suspense fallback={null}>
+          <ManagerComposers founder={founder} />
+        </Suspense>
+      </Greeting>
+      <Suspense fallback={null}>
+        <Announcements />
+      </Suspense>
+      <Suspense fallback={<TilesSkeleton n={8} />}>
+        <ManagerTiles founder={founder} />
+      </Suspense>
+      <Suspense fallback={<SectionSkeleton rows={4} />}>
         <ManagerTodo user={user} />
       </Suspense>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="grid content-start gap-4">
+          <Suspense fallback={<SectionSkeleton rows={3} />}>
+            <QuietStaffSection />
+          </Suspense>
+        </section>
+        <section className="grid content-start gap-4">
+          <Suspense fallback={<SectionSkeleton rows={3} />}>
+            <TeamTasksSection />
+          </Suspense>
+        </section>
+      </div>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="grid content-start gap-4">
+          <SectionTitle icon={ListChecks} title="Tasks for me" href="/tasks" />
+          <Suspense fallback={<SectionSkeleton rows={2} />}>
+            <MyTasksSection emptyText={founder ? "Nothing assigned to you." : "No tasks from the founder right now."} />
+          </Suspense>
+        </section>
+        <section className="grid content-start gap-4">
+          <SectionTitle icon={NotebookPen} title="My notes" hint="Only you see these." />
+          <Suspense fallback={<SectionSkeleton rows={2} />}>
+            <MyNotesSection user={user} />
+          </Suspense>
+        </section>
+      </div>
       <Suspense fallback={<SectionSkeleton rows={2} tall />}>
         <JourneySection scope="all" title="Where every project is" />
       </Suspense>
@@ -454,6 +556,39 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
       </Suspense>
     </>
   );
+}
+
+async function ManagerComposers({ founder }: { founder: boolean }) {
+  const people = await teamPeople();
+  return (
+    <>
+      <TaskComposer people={people} />
+      <AnnouncementComposer people={people} isFounder={founder} />
+    </>
+  );
+}
+
+async function ManagerTiles({ founder }: { founder: boolean }) {
+  const [b, { rows }] = await Promise.all([getMyBadges(), getOpenProjects("all", "activity")]);
+  const late = rows.filter((p) => p.status !== "draft" && isOverdue(p.deadline, p.status)).length;
+  const tiles: Tile[] = [
+    ...(founder
+      ? ([
+          { label: "Payments to approve", count: b.payments_approve ?? 0, href: "/payments?status=awaiting_approval", icon: ShieldCheck, tone: "red", hint: "Only you can approve" },
+          { label: "Staff payouts", count: b.payouts ?? 0, href: "/payouts?status=pending_review", icon: HandCoins, tone: "amber", hint: "To approve" },
+          { label: "Refunds", count: b.refunds ?? 0, href: "/refunds", icon: Undo2, tone: "amber", hint: "To decide" },
+          { label: "UPI IDs to check", count: b.upi_verify ?? 0, href: "/payouts#destinations", icon: BadgeIndianRupee, tone: "violet", hint: "Before payouts" },
+        ] satisfies Tile[])
+      : []),
+    { label: "To check", count: b.reviews ?? 0, href: "/projects?stage=request", icon: ClipboardCheck, tone: "amber", hint: "Requests and previews" },
+    { label: "Need a developer", count: b.to_assign ?? 0, href: "/projects?status=awaiting_assignment", icon: UsersRound, tone: "blue", hint: "Booking paid" },
+    { label: "Late projects", count: late, href: "/projects?overdue=1", icon: CalendarClock, tone: "red", hint: "Past the deadline" },
+    { label: "New enquiries", count: b.leads_new ?? 0, href: "/leads?status=new", icon: Inbox, tone: "green", hint: "Give each an owner" },
+    { label: "Not active 2+ days", count: b.quiet_staff ?? 0, href: "/team/activity", icon: UserX, tone: "pink", hint: "Call them" },
+    { label: "Support", count: b.support ?? 0, href: "/support", icon: Headset, tone: "slate", hint: "Client questions" },
+    ...(!founder ? ([{ label: "My tasks", count: b.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet" }] satisfies Tile[]) : []),
+  ];
+  return <BigTiles tiles={tiles} />;
 }
 
 async function ManagerTodo({ user }: { user: CurrentUser }) {
@@ -508,21 +643,56 @@ async function ManagerTodo({ user }: { user: CurrentUser }) {
       : []),
     { count: q.openIssues, kind: "issue", title: `payment ${plural(q.openIssues, "issue")} open`, detail: "A failed, partial or disputed payment needs a look.", href: "/issues" },
     { count: q.attributionReviews, kind: "people", title: `${plural(q.attributionReviews, "commission question")} to settle`, detail: "A customer came through more than one agent.", href: "/leads/attribution" },
-    { count: q.newLeads, kind: "lead", title: `new ${plural(q.newLeads, "enquiry", "enquiries")}`, detail: "Make sure each one has an owner.", href: "/leads?status=new" },
     { count: q.followUps.length, kind: "deadline", title: `sales ${plural(q.followUps.length, "follow-up")} due`, detail: "Check the team is calling back.", href: "/leads?due=overdue" },
-    { count: q.openTickets, kind: "support", title: `open support ${plural(q.openTickets, "request")}`, detail: "Reply to client questions and issues.", href: "/support" },
     { count: q.newCareerApplications, kind: "people", title: `new job ${plural(q.newCareerApplications, "applicant")}`, detail: "Review career applications.", href: "/careers/applications", tone: "info" },
   ];
-  const stats: HeroStat[] = [
-    { label: "Active projects", value: active.length, href: "/projects?status=active" },
-    { label: "Customers to pay", value: unpaidList.length, href: "/payments?status=created", tone: "warning" },
-    { label: "Ready to hand over", value: byStep.get("hand_over")?.length ?? 0, href: "/projects?status=ready_for_delivery", tone: "success" },
-    { label: "Overdue", value: late.length, href: "/projects?overdue=1", tone: "danger" },
-  ];
+  return <ActionList items={items} emptyText="All clear — no approvals, reviews or stuck projects right now." />;
+}
+
+async function QuietStaffSection() {
+  const people = await getTeamActivity();
+  const quiet = people.filter((p) => p.idle_days >= 2).length;
   return (
     <>
-      <DashboardHero todo={items.filter((a) => a.count > 0 && a.tone !== "info").length} stats={stats} />
-      <ActionList items={items} emptyText="All clear — no approvals, reviews or stuck projects right now." />
+      <SectionTitle icon={UserX} title="Not active for 2+ days" count={quiet} href="/team/activity" hrefLabel="Whole team" hint="Call or WhatsApp them to check in." />
+      <QuietStaffList people={people} limit={5} />
+    </>
+  );
+}
+
+async function TeamTasksSection() {
+  const tasks = (await getTeamTasks()).slice(0, 5);
+  return (
+    <>
+      <SectionTitle icon={BellRing} title="Tasks I gave" href="/tasks" hrefLabel="All tasks" hint="Who has finished." />
+      {tasks.length === 0 ? (
+        <p className="rounded-2xl border-2 border-dashed p-4 text-sm text-muted-foreground">No open tasks. Use “New task” at the top.</p>
+      ) : (
+        <ul className="grid gap-2">
+          {tasks.map((t) => {
+            const pct = t.targets ? Math.round((t.done / t.targets) * 100) : 0;
+            return (
+              <li key={t.id} className="rounded-2xl border-2 bg-card p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-base font-bold">
+                    {t.priority === "high" && <span className="mr-2 rounded bg-red-500 px-1.5 py-0.5 text-xs font-black text-white uppercase">Urgent</span>}
+                    {t.title}
+                  </p>
+                  <span className="shrink-0 text-lg font-black tabular-nums">
+                    {t.done}/{t.targets}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t.audience === "person" ? t.assignee_name : TASK_AUDIENCE_LABELS[t.audience as TaskAudience]} · by {t.created_by_name}
+                </p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }
@@ -530,7 +700,7 @@ async function ManagerTodo({ user }: { user: CurrentUser }) {
 async function ManagerPayments() {
   const { rows, payments } = await getOpenProjects("all", "activity");
   const stages = rows.filter((p) => p.status !== "draft" && payments[p.id]).map((p) => payments[p.id]);
-  return <PaymentMix payments={stages} title="Payments across open projects" description="Where the money stands. Hover a colour for the number." />;
+  return <PaymentMix payments={stages} title="Payments across open projects" description="Where the money stands." />;
 }
 
 async function ManagerProjects({ user }: { user: CurrentUser }) {
@@ -555,8 +725,8 @@ async function DeveloperWorkloadCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <UsersRound className="size-4" /> Developer workload
+        <CardTitle className="flex items-center gap-2 text-xl font-black">
+          <FolderKanban className="size-5 text-primary" /> Developer workload
         </CardTitle>
         <CardDescription>Who has room for the next project.</CardDescription>
       </CardHeader>
@@ -572,13 +742,13 @@ async function DeveloperWorkloadCard() {
               return (
                 <li key={d.id} className="grid gap-1.5 text-sm">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="truncate font-medium">{d.full_name}</span>
-                    <span className={d.active === null ? "text-xs text-muted-foreground" : d.available ? "text-xs font-medium text-emerald-300" : "text-xs font-medium text-amber-300"}>
+                    <span className="truncate font-bold">{d.full_name}</span>
+                    <span className={d.active === null ? "text-xs text-muted-foreground" : d.available ? "text-xs font-bold text-emerald-300" : "text-xs font-bold text-amber-300"}>
                       {d.active === null ? "—" : d.available ? "Has room" : "Full"}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+                    <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
                       <span className={`block h-full rounded-full ${d.available ? "bg-emerald-400" : "bg-amber-400"}`} style={{ width: `${pct}%` }} />
                     </span>
                     <span className="w-28 text-right text-xs text-muted-foreground tabular-nums">

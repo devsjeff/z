@@ -54,10 +54,11 @@ export type SplitRole = keyof typeof COMMISSION_SPLIT;
 /**
  * Split a confirmed, tax-exclusive amount (paise) the way the database does:
  * each staff share is rounded to the paisa, the company keeps the remainder.
+ * Direct clients (no agent): the sales share goes to the founder / company.
  */
-export function splitPayment(base: number, split: Record<SplitRole, number> = COMMISSION_SPLIT): Record<SplitRole, number> {
+export function splitPayment(base: number, split: Record<SplitRole, number> = COMMISSION_SPLIT, hasAgent = true): Record<SplitRole, number> {
   const share = (pct: number) => Math.round((base * pct) / 100);
-  const sales = share(split.sales);
+  const sales = hasAgent ? share(split.sales) : 0;
   const developer = share(split.developer);
   const manager = share(split.manager);
   return { sales, developer, manager, company: base - sales - developer - manager };

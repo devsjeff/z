@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { SidebarNav } from "./sidebar-nav";
 import type { NavItem } from "./nav-items";
 
-export function MobileNav({ items, agencyName }: { items: NavItem[]; agencyName: string }) {
+export function MobileNav({ items, agencyName, badges }: { items: NavItem[]; agencyName: string; badges?: Record<string, number> }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -21,7 +21,7 @@ export function MobileNav({ items, agencyName }: { items: NavItem[]; agencyName:
           <SheetTitle className="break-words pr-10">{agencyName}</SheetTitle>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <SidebarNav items={items} onNavigate={() => setOpen(false)} />
+          <SidebarNav items={items} badges={badges} onNavigate={() => setOpen(false)} />
         </div>
       </SheetContent>
     </Sheet>

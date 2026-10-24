@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { formatMoney } from "@/lib/domain/money";
 import { formatGstRate } from "@/lib/domain/pricing";
-import { getPublicPackage } from "@/lib/queries/public-packages";
+import { getPublicPackages } from "@/lib/queries/public-packages";
 import { SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import { CheckoutForm } from "../checkout-form";
 import { OrderSteps } from "../../order-steps";
-import { CUSTOM_DESIGN_PACKAGES, formatPackagePrice, getWebsitePackage, TERMS_TEXT, WEBSITE_PACKAGES } from "@/lib/domain/website-packages";
+import { CUSTOM_DESIGN_PACKAGES, getWebsitePackage, TERMS_TEXT } from "@/lib/domain/website-packages";
 import { PUBLIC_ONLINE_CHECKOUT_ENABLED, PUBLIC_PAYMENT_NOTICE } from "../../public-offer";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false, follow: false } };
@@ -36,7 +36,8 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
     );
   }
 
-  const pkg = await getPublicPackage(slug);
+  const publicPackages = await getPublicPackages();
+  const pkg = publicPackages?.find((p) => p.slug === slug) ?? null;
   const standard = getWebsitePackage(slug);
 
   if (!pkg || pkg.mode !== "instant") {
@@ -68,7 +69,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
       <aside className="grid content-start gap-5">
         <nav aria-label="Change package" className="flex flex-wrap gap-2">
-          {WEBSITE_PACKAGES.map((p) => (
+          {(publicPackages ?? []).filter((p) => p.mode === "instant").map((p) => (
             <Link
               key={p.slug}
               href={`/checkout/${p.slug}${design && (design !== "custom" || CUSTOM_DESIGN_PACKAGES.includes(p.slug)) ? `?design=${design}` : ""}`}
@@ -78,7 +79,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
                 (p.slug === pkg.slug ? "border-primary bg-primary text-primary-foreground" : "border-white/15 text-white/70 hover:text-white")
               }
             >
-              {p.name} · {formatPackagePrice(p.price)}
+              {p.name} · {formatMoney(p.starting_total, p.currency)}
             </Link>
           ))}
         </nav>

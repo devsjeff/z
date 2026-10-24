@@ -18,6 +18,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 const paymentsModeSchema = z.enum(["simulated", "razorpay"]).default("simulated");
+const paymentSimulationSchema = z.enum(["demo", "real"]);
 
 export type PaymentsMode = z.infer<typeof paymentsModeSchema>;
 
@@ -27,12 +28,20 @@ export type PayoutsMode = z.infer<typeof payoutsModeSchema>;
 
 /** Server-only configuration. Never import the return value into client code. */
 export function getServerEnv() {
-  const mode = paymentsModeSchema.safeParse(process.env.PAYMENTS_MODE || undefined);
+  const simulationRaw = process.env.PAYMENT_SIMULATION;
+  const simulation = paymentSimulationSchema.safeParse(simulationRaw || undefined);
+  const legacyMode = paymentsModeSchema.safeParse(process.env.PAYMENTS_MODE || undefined);
+  const paymentsMode = simulationRaw
+    ? simulation.success
+      ? simulation.data === "demo" ? "simulated" : "razorpay"
+      : "simulated"
+    : legacyMode.success ? legacyMode.data : "simulated";
   const keyId = process.env.RAZORPAY_KEY_ID ?? "";
   const payouts = payoutsModeSchema.safeParse(process.env.PAYOUTS_MODE || undefined);
   return {
     supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? "",
-    paymentsMode: (mode.success ? mode.data : "simulated") as PaymentsMode,
+    paymentsMode: paymentsMode as PaymentsMode,
+    paymentSimulation: paymentsMode === "simulated" ? "demo" as const : "real" as const,
     razorpayKeyId: keyId,
     razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",

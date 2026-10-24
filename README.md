@@ -123,7 +123,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | public          | Publishable (anon) key. Safe in the browser because every table has RLS.                 |
 | `NEXT_PUBLIC_APP_URL`                     | public          | Canonical app origin. Use `http://localhost:3000` only with local Supabase; when local development uses the production Supabase project, set `https://z-sigma-three.vercel.app`. Vercel production should use the live URL. |
 | `SUPABASE_SECRET_KEY`                     | **server only** | Secret / service-role key                                                                |
-| `PAYMENTS_MODE`                           | server only     | `simulated` (default) or `razorpay`                                                      |
+| `PAYMENT_SIMULATION`                      | **server only** | `demo` (fake in-app payments, no money) or `real` (Razorpay API). Use `rzp_test_…` keys on preview; live keys only for approved production payments. This switch never changes prices. `PAYMENTS_MODE` remains a legacy fallback. |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | **server only** | Razorpay API keys (use `rzp_test_…` first)                                               |
 | `RAZORPAY_WEBHOOK_SECRET`                 | **server only** | The secret you type when creating the Razorpay webhook                                   |
 | `REFERRAL_SIGNING_SECRET`                 | **server only** | Signs the sales referral cookie. 32+ random characters (falls back to a key derived from `SUPABASE_SECRET_KEY`) |
@@ -226,7 +226,9 @@ To add or change designs, see [docs/TEMPLATE_SOURCES.md](docs/TEMPLATE_SOURCES.m
 
 ## 5. Payments (Razorpay)
 
-The app starts in **simulated mode**. Payment links are fake, pages carry a "SIMULATED — no real money" label, and staff can press "Simulate: customer pays". Simulation is switched off automatically in production builds.
+Set `PAYMENT_SIMULATION=demo` for the fake in-app flow. It moves no money and is blocked from creating demo payment links in production. Set `PAYMENT_SIMULATION=real` to use Razorpay; `rzp_test_…` keys test the provider without charging real money, while `rzp_live_…` keys make live transactions.
+
+Prices are never reduced to ₹1 for testing. Public package totals are read and recalculated by database functions from the approved package records; project and quote payments are requested against the confirmed server-side totals. Browser-sent totals are checked against the database result and are never used as the charge amount.
 
 To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test mode first, then live mode. Key rules the code enforces:
 
@@ -258,7 +260,7 @@ To collect real payments, follow **[docs/PAYMENTS.md](docs/PAYMENTS.md)**: test 
 
 `e2e/checkout.spec.ts` checks the public pricing, checkout and quote pages without Supabase. Its full purchase test (package → design → server price → payment page, never marked paid) also runs when `E2E_CHECKOUT=1` is set against a seeded, simulated-mode test project (`npm run seed:demo` creates the pre-approved "Starter Website" package).
 
-To run the workflow tests: complete setup steps 2.2–2.7 against a **test** Supabase project with `PAYMENTS_MODE=simulated`. Then set in `.env.local`, or export in your shell:
+To run the workflow tests: complete setup steps 2.2–2.7 against a **test** Supabase project with `PAYMENT_SIMULATION=demo`. Then set in `.env.local`, or export in your shell:
 
 ```
 E2E_FOUNDER_EMAIL=demo.founder@example.test

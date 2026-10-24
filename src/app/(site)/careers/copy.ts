@@ -41,7 +41,7 @@ export interface CareersCopy {
   compare: { title: string; salesPay: string; devPay: string; salesLine: string; devLine: string; read: string };
   sales: RoleCopy;
   dev: RoleCopy & { techTitle: string; tech: string[] };
-  packages: { title: string; intro: string; items: { slug: string; label: string; upTo?: boolean }[]; note: string; upTo: string; startingAt: string };
+  packages: { title: string; intro: string; note: string };
   process: { title: string; intro: string; steps: string[]; separate: string; teams: { sales: string; dev: string; payments: string } };
   next: { title: string; items: string[] };
   feedback: { title: string; intro: string; items: string[]; note: string };
@@ -165,7 +165,7 @@ const en: CareersCopy = {
       { title: "Lead generation", text: "Company leads + your own leads." },
       { title: "Cold calling", text: "Contact business owners." },
       { title: "Client requirements", text: "Understand their website needs." },
-      { title: "Website packages", text: "₹4k, ₹5k, ₹9k, up to ₹16k." },
+      { title: "Website packages", text: "Current prices are shown on the website." },
       { title: "Sample designs", text: "Show our website portfolio." },
       { title: "Client follow-up", text: "Track interested customers." },
       { title: "Deal closing", text: "Get the client's approval." },
@@ -255,15 +255,7 @@ const en: CareersCopy = {
   packages: {
     title: "Website packages you will talk about",
     intro: "Current starting prices for clients:",
-    items: [
-      { slug: "basic-html", label: "Basic Website" },
-      { slug: "website-hosting", label: "Hosting-Included Package" },
-      { slug: "nextjs-seo", label: "Mid-Level Website" },
-      { slug: "premium-custom", label: "Premium Custom Website", upTo: true },
-    ],
-    note: "The exact pages, features, hosting conditions, domain charges and delivery time are confirmed in each client's written quotation.",
-    upTo: "Up to",
-    startingAt: "Starting at",
+    note: "The exact pages, features, third-party service terms, domain charges and delivery time are confirmed in each client's written quotation.",
   },
   process: {
     title: "How ZEP Tech Solution works",
@@ -449,7 +441,7 @@ const hi: CareersCopy = {
       { title: "लीड ढूँढना", text: "कंपनी की लीड + आपकी अपनी लीड।" },
       { title: "कॉल करना", text: "बिज़नेस मालिकों से संपर्क।" },
       { title: "क्लाइंट की ज़रूरत", text: "वेबसाइट की ज़रूरत समझना।" },
-      { title: "वेबसाइट पैकेज", text: "₹4k, ₹5k, ₹9k, ₹16k तक।" },
+      { title: "वेबसाइट पैकेज", text: "वेबसाइट पर मौजूदा कीमतें देखें।" },
       { title: "सैंपल डिज़ाइन", text: "हमारा वेबसाइट पोर्टफ़ोलियो दिखाना।" },
       { title: "फ़ॉलो-अप", text: "रुचि रखने वाले ग्राहकों पर नज़र।" },
       { title: "डील पक्की करना", text: "क्लाइंट की मंज़ूरी लेना।" },
@@ -539,15 +531,7 @@ const hi: CareersCopy = {
   packages: {
     title: "वेबसाइट पैकेज, जिनके बारे में आप बताएँगे",
     intro: "क्लाइंट के लिए अभी की शुरुआती क़ीमतें:",
-    items: [
-      { slug: "basic-html", label: "बेसिक वेबसाइट" },
-      { slug: "website-hosting", label: "होस्टिंग वाला पैकेज" },
-      { slug: "nextjs-seo", label: "मिड-लेवल वेबसाइट" },
-      { slug: "premium-custom", label: "प्रीमियम कस्टम वेबसाइट", upTo: true },
-    ],
-    note: "कितने पेज, कौन-से फ़ीचर, होस्टिंग की शर्तें, डोमेन का ख़र्च और डिलीवरी का समय — यह सब हर क्लाइंट के लिखित कोटेशन में पक्का होता है।",
-    upTo: "तक",
-    startingAt: "शुरुआत",
+    note: "कितने पेज, कौन-से फ़ीचर, तीसरे पक्ष की सेवाओं की शर्तें, डोमेन का ख़र्च और डिलीवरी का समय — यह सब हर क्लाइंट के लिखित कोटेशन में पक्का होता है।",
   },
   process: {
     title: "ZEP Tech Solution कैसे काम करता है",

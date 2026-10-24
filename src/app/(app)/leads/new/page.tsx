@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { NewLeadForm } from "./new-lead-form";
 import { getTemplate } from "@/lib/site-templates/catalog";
 
-export const metadata: Metadata = { title: "Add enquiry" };
+export const metadata: Metadata = { title: "Add client" };
 
 export default async function NewLeadPage({ searchParams }: PageProps<"/leads/new">) {
   const params = await searchParams;
@@ -24,17 +24,17 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
   return (
     <div className="grid max-w-3xl gap-6">
       <PageHeader
-        back={{ href: "/leads", label: "Enquiries" }}
-        title="Add enquiry"
+        back={{ href: "/leads", label: user.role === "sales" ? "Client book" : "Enquiries" }}
+        title={user.role === "sales" ? "Add a contact" : "Add enquiry"}
         description={
           user.role === "sales"
-            ? "For customers who called, messaged or walked in. Enquiries you add are credited to you and stay credited even if a manager reassigns them."
+            ? "Save someone you are speaking with. Only their name and phone are needed; add the rest later. People you add are credited to you."
             : "For customers who called, messaged or walked in. You are recorded as the person who added it; choose who should follow it up."
         }
       />
       <Card>
         <CardContent className="pt-6">
-          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} initialTemplate={selectedTemplate ?? null} />
+          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} isSales={user.role === "sales"} initialTemplate={selectedTemplate ?? null} />
         </CardContent>
       </Card>
     </div>

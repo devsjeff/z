@@ -6,15 +6,13 @@ import { WEBSITE_PACKAGES, type WebsitePackage } from "@/lib/domain/website-pack
 /**
  * Configured packages as shown on the public website.
  *
- * Wording comes from src/lib/domain/website-packages.ts. The PRICE and whether
- * the package can be ordered online come from the database when it is
- * reachable, so the card always shows what checkout will actually charge
- * (the database re-prices every order). Without the database the cards still
- * show the standard prices, and ordering falls back to the enquiry form.
+ * Wording comes from src/lib/domain/website-packages.ts. Prices and availability
+ * come only from the database. If it cannot be reached, the public site asks
+ * visitors to request a current quote instead of showing a stale local price.
  */
 export interface DisplayPackage extends WebsitePackage {
-  /** Price shown (paise) — database value when available. */
-  displayPrice: number;
+  /** Price shown (paise); null when the database price could not be loaded. */
+  displayPrice: number | null;
   /** True when the package is active for online ordering in the database. */
   orderable: boolean;
   mode: PackageMode;
@@ -53,7 +51,7 @@ export async function getDisplayPackages(): Promise<DisplayPackage[]> {
       ...p,
       ...PUBLIC_PACKAGE_COPY[p.slug],
       mode: db?.mode ?? p.mode ?? "instant",
-      displayPrice: db?.starting_total ?? p.price,
+      displayPrice: db?.starting_total ?? null,
       includedPages: db?.included_pages ?? p.includedPages,
       deliveryDays: db?.delivery_days ?? p.deliveryDays,
       orderable: Boolean(db && db.mode === "instant"),

@@ -29,7 +29,7 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
             </div>
             <div>
               <p className="text-xs tracking-wider text-white/50 uppercase">Starting at</p>
-              <p className="text-4xl font-black text-primary tabular-nums">{formatPackagePrice(p.displayPrice)}</p>
+              <p className="text-2xl font-black text-primary tabular-nums">{p.displayPrice === null ? "Ask for current price" : formatPackagePrice(p.displayPrice)}</p>
             </div>
             <p className="text-xs text-white/55">
               <strong className="text-white/75">Best for:</strong> {p.idealFor}

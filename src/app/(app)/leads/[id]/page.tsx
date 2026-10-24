@@ -21,6 +21,7 @@ import {
   ACTIVITY_LABELS,
   LEAD_STATUS_LABELS,
   LEAD_STATUS_TONE,
+  SALES_LEAD_STATUS_LABELS,
   SERVICE_LABELS,
   SOURCE_LABELS,
   followUpState,
@@ -30,7 +31,7 @@ import {
   type LeadRow,
 } from "@/lib/domain/leads";
 
-export const metadata: Metadata = { title: "Enquiry" };
+export const metadata: Metadata = { title: "Client record" };
 
 const LEAD_SELECT =
   "*, agent:profiles!leads_referred_by_fkey(full_name), assignee:profiles!leads_assigned_to_fkey(full_name), creator:profiles!leads_created_by_fkey(full_name)";
@@ -41,6 +42,7 @@ const PIPELINE = ["new", "contacted", "qualified", "quote_sent", "won"] as const
 export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const { id } = await params;
   const user = await requireCapability("leads.view");
+  const statusLabels = user.role === "sales" ? SALES_LEAD_STATUS_LABELS : LEAD_STATUS_LABELS;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
   const { data, error } = await supabase.from("leads").select(LEAD_SELECT).eq("id", id).maybeSingle();
@@ -62,22 +64,22 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const closed = !isOpenLead(lead.status);
   const due = followUpState(lead.follow_up_on, lead.status, today);
   const template = getTemplate(lead.template_id);
-  const wa = whatsappLink(lead.phone, `Hello ${lead.name}, this is ZEP Tech Solution about your website enquiry (${lead.reference}).`);
+  const wa = whatsappLink(lead.phone, `Hello ${lead.name}, this is ZEP Tech Solution following up about your website request (${lead.reference}).`);
   const tel = telLink(lead.phone);
 
   return (
     <div className="grid gap-6">
       <PageHeader
-        back={{ href: "/leads", label: "Enquiries" }}
+        back={{ href: "/leads", label: user.role === "sales" ? "Client book" : "Enquiries" }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {lead.name}
-            <ToneBadge tone={LEAD_STATUS_TONE[lead.status] ?? "muted"}>{LEAD_STATUS_LABELS[lead.status] ?? lead.status}</ToneBadge>
+            <ToneBadge tone={LEAD_STATUS_TONE[lead.status] ?? "muted"}>{statusLabels[lead.status] ?? lead.status}</ToneBadge>
             {due === "overdue" && <ToneBadge tone="danger">Follow-up overdue</ToneBadge>}
             {due === "today" && <ToneBadge tone="warning">Follow up today</ToneBadge>}
           </span>
         }
-        description={`${lead.reference} · received ${formatDateTime(lead.created_at)}`}
+        description={`${lead.reference} · saved ${formatDateTime(lead.created_at)}`}
         actions={
           lead.project_id ? (
             <Button asChild>
@@ -89,7 +91,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         }
       />
 
-      <PipelineSteps status={lead.status} />
+      <PipelineSteps status={lead.status} labels={statusLabels} />
       {lead.status === "lost" && lead.lost_reason && (
         <p className="-mt-3 text-sm text-muted-foreground">
           Lost: <span className="text-foreground">{lead.lost_reason}</span>
@@ -100,7 +102,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         <Card className="border-amber-300 dark:border-amber-800">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="size-4 text-amber-600" /> Same phone number as {duplicates.length} other enquir{duplicates.length === 1 ? "y" : "ies"}
+              <AlertTriangle className="size-4 text-amber-600" /> Same phone number as {duplicates.length} other {user.role === "sales" ? (duplicates.length === 1 ? "contact" : "contacts") : (duplicates.length === 1 ? "enquiry" : "enquiries")}
             </CardTitle>
             <CardDescription>Check before calling so the customer is not contacted twice.</CardDescription>
           </CardHeader>
@@ -114,7 +116,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                         {d.name}
                       </Link>
                       <span className="text-muted-foreground">{d.reference}</span>
-                      {d.status && <ToneBadge tone={LEAD_STATUS_TONE[d.status] ?? "muted"}>{LEAD_STATUS_LABELS[d.status] ?? d.status}</ToneBadge>}
+                      {d.status && <ToneBadge tone={LEAD_STATUS_TONE[d.status] ?? "muted"}>{statusLabels[d.status] ?? d.status}</ToneBadge>}
                       <span className="text-muted-foreground">Owner: {d.owner_name ?? "unassigned"}</span>
                     </>
                   ) : (
@@ -195,7 +197,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                       <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background bg-primary" />
                       <p className="text-sm">
                         <span className="font-medium">{ACTIVITY_LABELS[a.kind] ?? a.kind}</span>
-                        <ActivitySummary a={a} />
+                        <ActivitySummary a={a} labels={statusLabels} />
                       </p>
                       {a.body && <p className="text-sm whitespace-pre-wrap text-muted-foreground">{a.body}</p>}
                       <p className="text-xs text-muted-foreground" title={formatDateTime(a.created_at)}>
@@ -250,7 +252,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                   : "Direct customer — eligible for the direct-customer discount (see Settings)."}
               </p>
               {manager && <LeadOwnerForm key={lead.assigned_to ?? "none"} leadId={lead.id} ownerId={lead.assigned_to} assignees={staff ?? []} />}
-              {!canWork && <p className="text-muted-foreground">Another team member owns this enquiry now. Ask a manager if you need to work on it.</p>}
+              {!canWork && <p className="text-muted-foreground">Another team member owns this record now. Ask a manager if you need to work on it.</p>}
             </CardContent>
           </Card>
         </div>
@@ -259,12 +261,12 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   );
 }
 
-function ActivitySummary({ a }: { a: LeadActivityRow }) {
+function ActivitySummary({ a, labels }: { a: LeadActivityRow; labels: Record<string, string> }) {
   if (a.kind === "status_change" || a.kind === "converted") {
     return (
       <span className="text-muted-foreground">
         {" "}
-        · {LEAD_STATUS_LABELS[a.from_status ?? ""] ?? a.from_status} → {LEAD_STATUS_LABELS[a.to_status ?? ""] ?? a.to_status}
+        · {labels[a.from_status ?? ""] ?? a.from_status} → {labels[a.to_status ?? ""] ?? a.to_status}
       </span>
     );
   }
@@ -281,7 +283,7 @@ function ActivitySummary({ a }: { a: LeadActivityRow }) {
   return null;
 }
 
-function PipelineSteps({ status }: { status: string }) {
+function PipelineSteps({ status, labels }: { status: string; labels: Record<string, string> }) {
   const lost = status === "lost";
   const current = PIPELINE.indexOf(status as (typeof PIPELINE)[number]);
   return (
@@ -301,7 +303,7 @@ function PipelineSteps({ status }: { status: string }) {
               )}
             >
               {done && <Check className="size-3" />}
-              {LEAD_STATUS_LABELS[s]}
+              {labels[s]}
             </span>
             {i < PIPELINE.length - 1 && <span className="h-px w-3 bg-border" />}
           </li>
@@ -309,7 +311,7 @@ function PipelineSteps({ status }: { status: string }) {
       })}
       <li className="ml-2">
         <span className={cn("inline-flex rounded-full border px-2.5 py-1 font-medium", lost ? "border-destructive bg-destructive/10 text-destructive" : "text-muted-foreground")}>
-          {LEAD_STATUS_LABELS.lost}
+          {labels.lost}
         </span>
       </li>
     </ol>

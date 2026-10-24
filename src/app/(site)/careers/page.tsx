@@ -34,7 +34,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "cn";
-import { formatPackagePrice, getWebsitePackage } from "@/lib/domain/website-packages";
+import { formatPackagePrice } from "@/lib/domain/website-packages";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
 import { CareerApplicationForm } from "./application-form";
 import { CAREERS_COPY, isLang, type CareersCopy, type Lang } from "./copy";
 
@@ -367,8 +368,9 @@ function RoleSection({
   );
 }
 
-function Packages({ copy }: { copy: CareersCopy }) {
+async function Packages({ copy }: { copy: CareersCopy }) {
   const t = copy.packages;
+  const packages = await getDisplayPackages();
   return (
     <section className="grid gap-5" aria-labelledby="packages-title">
       <div>
@@ -377,16 +379,13 @@ function Packages({ copy }: { copy: CareersCopy }) {
         </h2>
         <p className="mt-2 text-white/70">{t.intro}</p>
       </div>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {t.items.map((item) => {
-          const pkg = getWebsitePackage(item.slug);
-          if (!pkg) return null;
-          const price = formatPackagePrice(pkg.price);
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        {packages.map((pkg) => {
           return (
-            <li key={item.slug} className="grid content-start gap-2 rounded-2xl border border-white/10 bg-white/[.04] p-4">
-              <span className="text-sm font-bold text-white/80">{item.label}</span>
+            <li key={pkg.slug} className="grid content-start gap-2 rounded-2xl border border-white/10 bg-white/[.04] p-4">
+              <span className="text-sm font-bold text-white/80">{pkg.name}</span>
               <span className="text-2xl font-black text-primary tabular-nums">
-                {item.upTo ? (copy === CAREERS_COPY.hi ? `${price} ${t.upTo}` : `${t.upTo} ${price}`) : price}
+                {pkg.displayPrice === null ? "Ask for current price" : formatPackagePrice(pkg.displayPrice)}
               </span>
             </li>
           );

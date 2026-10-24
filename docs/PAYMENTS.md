@@ -1,14 +1,16 @@
 # Payments with Razorpay
 
-> Never use real payments during development. Start with **simulated** mode, then Razorpay **test** mode, and switch to **live** keys only in production after the checklist below.
+> Never use live payments during development. Start with **demo** mode, then Razorpay **test** mode, and switch to **live** keys only in production after the checklist below.
 
 ## Modes
 
-| `PAYMENTS_MODE` | Keys | What happens |
+| `PAYMENT_SIMULATION` | Keys | What happens |
 |---|---|---|
-| `simulated` (default) | none | Links point to `/pay/simulated/<id>`; everything is labelled "SIMULATED — no real money". Staff can simulate *paid* or *failed* (disabled in production builds). Refunds are simulated. |
-| `razorpay` + `rzp_test_…` keys | test | Real Razorpay test API; use Razorpay test cards and UPI ids. Badges show "Razorpay test mode". |
-| `razorpay` + `rzp_live_…` keys | live | Real money. |
+| `demo` (default) | none | Links point to `/pay/simulated/<id>`; everything is labelled "SIMULATED — no real money". Staff can simulate *paid* or *failed* outside production. Demo links cannot be created in production. |
+| `real` + `rzp_test_…` keys | test | Razorpay test API; use Razorpay test cards and UPI ids. No real money moves. Badges show "Razorpay test mode". |
+| `real` + `rzp_live_…` keys | live | Razorpay live API; real money moves. Use only after approval and live checks. |
+
+`PAYMENTS_MODE=simulated|razorpay` remains supported only as a fallback when `PAYMENT_SIMULATION` is unset. Neither mode changes the quoted total. Do not set package prices to ₹1 for testing: package and quote prices are calculated and rechecked by database functions, and the provider receives the confirmed server-side payment amount.
 
 ## How a payment flows
 
@@ -31,7 +33,7 @@
 - **Accepted quotes** use the same two stages. The database calculates the exact amount for each stage; staff cannot enter an arbitrary payment amount for new-plan projects. Booking requests retain the existing approval or package pre-approval rules. Final requests are automatically approved only after manager preview approval and database validation of the booking payment and remaining balance.
 - Projects created before the staged-payment migration are grandfathered to their previous payment behavior. Do not change their payment plan casually; check the accepted quote and payment history first.
 - The existing founder override remains available only for those grandfathered projects and is audit-logged. The two-stage plan has no handover override: verify the full provider-confirmed balance first.
-- Real links need `PAYMENTS_MODE=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Payment confirmation still comes only from the webhook or reconciliation.
+- Real provider links need `PAYMENT_SIMULATION=real`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Payment confirmation still comes only from the webhook or reconciliation.
 
 ## Event → status mapping
 
@@ -57,7 +59,7 @@ Statuses never move backwards: a late `payment.failed` after `paid` changes noth
 ## Setting up Razorpay test mode
 
 1. Create a Razorpay account and switch the Dashboard to **Test Mode**.
-2. **Account & Settings → API Keys → Generate Test Key**. Put the id in `RAZORPAY_KEY_ID` and the secret in `RAZORPAY_KEY_SECRET`. Set `PAYMENTS_MODE=razorpay`.
+2. **Account & Settings → API Keys → Generate Test Key**. Put the id in `RAZORPAY_KEY_ID` and the secret in `RAZORPAY_KEY_SECRET`. Set `PAYMENT_SIMULATION=real`.
 3. Webhooks need a public HTTPS URL. Deploy to a Vercel *preview* environment, or use a tunnel such as `ngrok http 3000` locally.
 4. **Account & Settings → Webhooks → Add New Webhook**:
    - URL: `https://YOUR-DOMAIN/api/webhooks/razorpay`

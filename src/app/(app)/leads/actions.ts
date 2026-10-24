@@ -82,6 +82,7 @@ const newLeadSchema = z.object({
   ownerId: z.union([uuid, z.literal("")]),
   followUpOn: z.union([isoDate, z.literal("")]),
   templateId: z.string().trim().max(80),
+  status: z.enum(["new", "contacted", "qualified"]),
 }).superRefine((value, ctx) => {
   if (value.message.length + value.businessLinks.length + (value.businessLinks ? 19 : 0) > 2000) {
     ctx.addIssue({ code: "custom", path: ["businessLinks"], message: "Shorten the notes or links so they fit in the enquiry record." });
@@ -114,6 +115,7 @@ export async function createLeadAction(input: NewLeadInput): Promise<ActionResul
       // The database ignores owner_id unless the caller is a manager or founder.
       owner_id: d.ownerId,
       follow_up_on: d.followUpOn,
+      status: d.status,
     },
   });
   if (error) return fail(dbErrorMessage(error, "create_lead"));

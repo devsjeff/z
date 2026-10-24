@@ -75,6 +75,7 @@ export const NAV_ITEMS: NavItemDef[] = [
 export function navFor(role: Role): NavItem[] {
   return NAV_ITEMS.filter((item) => item.roles.includes(role)).map((item) => ({
     ...item,
+    label: role === "sales" && item.href === "/leads" ? "Client book" : item.label,
     badge: typeof item.badge === "function" ? item.badge(role) : item.badge,
   }));
 }

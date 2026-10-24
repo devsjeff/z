@@ -3,17 +3,18 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Loader2, Plus } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Loader2, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/forms/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToneBadge } from "@/components/status-badges";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import type { SiteTemplate } from "@/lib/site-templates/types";
-import { LEAD_SERVICES, LEAD_STATUS_LABELS, SERVICE_LABELS, phoneKey, type LeadDuplicate } from "@/lib/domain/leads";
+import { LEAD_SERVICES, LEAD_STATUS_LABELS, SALES_LEAD_STATUS_LABELS, SERVICE_LABELS, phoneKey, type LeadDuplicate } from "@/lib/domain/leads";
 import { createLeadAction, findDuplicatesAction, type NewLeadInput } from "../actions";
 
 const EMPTY: Required<NewLeadInput> = {
@@ -29,6 +30,7 @@ const EMPTY: Required<NewLeadInput> = {
   ownerId: "",
   followUpOn: "",
   templateId: "",
+  status: "new",
 };
 
 function Field({ id, label, optional, error, children }: { id: string; label: string; optional?: boolean; error?: string; children: React.ReactNode }) {
@@ -44,7 +46,7 @@ function Field({ id, label, optional, error, children }: { id: string; label: st
   );
 }
 
-export function NewLeadForm({ today, owners, canChooseOwner, initialTemplate }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null }) {
+export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null }) {
   const [v, setV] = useState(() => ({
     ...EMPTY,
     ...(initialTemplate ? { templateId: initialTemplate.id, category: initialTemplate.category } : {}),
@@ -75,11 +77,17 @@ export function NewLeadForm({ today, owners, canChooseOwner, initialTemplate }: 
             toast.error(r.error);
             return;
           }
-          toast.success(r.message ?? "Enquiry added");
+          toast.success(isSales ? "Saved to your client book" : r.message ?? "Enquiry added");
           router.push(`/leads/${r.data.id}`);
         });
       }}
     >
+      {isSales && (
+        <div className="grid gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
+          <p className="font-semibold">Keep it simple. Details can come later.</p>
+          <p className="text-muted-foreground">Saving a contact does not start a project or charge anyone. When they want a website, choose a design first; for a custom request, select “Something else” and note what they need.</p>
+        </div>
+      )}
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="name" label="Customer name" error={errors.name}>
           <Input id="name" value={v.name} onChange={set("name")} maxLength={120} required autoComplete="off" />
@@ -93,7 +101,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, initialTemplate }: 
         <Field id="email" label="Email" optional error={errors.email}>
           <Input id="email" type="email" value={v.email} onChange={set("email")} maxLength={254} />
         </Field>
-        <Field id="service" label="Service needed" error={errors.service}>
+        <Field id="service" label={isSales ? "What are they looking for?" : "Service needed"} error={errors.service}>
           <NativeSelect id="service" value={v.service} onChange={set("service")}>
             {LEAD_SERVICES.map((s) => (
               <option key={s} value={s}>
@@ -134,24 +142,54 @@ export function NewLeadForm({ today, owners, canChooseOwner, initialTemplate }: 
           </Field>
         )}
       </div>
+      {isSales && (
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">Where are they now?</legend>
+          <p className="text-xs text-muted-foreground">Choose a simple status. The follow-up reminder below is optional.</p>
+          <RadioGroup
+            value={v.status}
+            onValueChange={(status) => setV((s) => ({ ...s, status: status as NewLeadInput["status"] }))}
+            aria-label="Client status"
+            className="grid gap-2 sm:grid-cols-3"
+          >
+            {([
+              { value: "new", label: "New contact", hint: "Save the number and ask them later.", icon: CalendarClock },
+              { value: "contacted", label: "Interested", hint: "You spoke and they want to know more.", icon: Check },
+              { value: "qualified", label: "Serious", hint: "They are ready to discuss a website.", icon: Sparkles },
+            ] as const).map(({ value, label, hint, icon: Icon }) => (
+              <Label
+                key={value}
+                htmlFor={`contact-status-${value}`}
+                className={`flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${v.status === value ? "border-primary bg-primary/10 ring-1 ring-primary" : "bg-card hover:bg-muted/60"}`}
+              >
+                <RadioGroupItem id={`contact-status-${value}`} value={value} className="mt-0.5" />
+                <span className="grid gap-1">
+                  <span className="flex items-center gap-2 text-sm font-semibold"><Icon className="size-4" />{label}</span>
+                  <span className="text-xs font-normal text-muted-foreground">{hint}</span>
+                </span>
+              </Label>
+            ))}
+          </RadioGroup>
+        </fieldset>
+      )}
       {initialTemplate && v.templateId === initialTemplate.id && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
           <div>
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Selected design</p>
             <p className="font-bold">{initialTemplate.name} · {CATEGORY_LABELS[initialTemplate.category]}</p>
-            <p className="text-sm text-muted-foreground">This attaches the sample design choice to the enquiry. It does not publish a client website.</p>
+            <p className="text-sm text-muted-foreground">This records the design they liked. It does not publish a client website.</p>
           </div>
           <Link href={`/templates/${initialTemplate.slug}`} className="text-sm font-bold text-primary hover:underline">View design</Link>
         </div>
       )}
-      <Field id="message" label="Notes" optional error={errors.message}>
-        <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder="Pages, features, budget range, how they heard about us…" />
+      <Field id="message" label={isSales ? "Notes for later" : "Notes"} optional error={errors.message}>
+        <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder={isSales ? "What they need, when to call, or anything to remember…" : "Pages, features, budget range, how they heard about us…"} />
       </Field>
 
       {dups && dups.rows.length > 0 && (
         <div role="status" className="grid gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950/40">
           <p className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="size-4 text-amber-600" /> This phone number is already in {dups.rows.length} enquir{dups.rows.length === 1 ? "y" : "ies"}
+            <AlertTriangle className="size-4 text-amber-600" /> This phone number is already in {dups.rows.length} {isSales ? "client record" : "enquir"}{dups.rows.length === 1 ? "" : isSales ? "s" : "ies"}
           </p>
           <ul className="grid gap-1">
             {dups.rows.map((d, i) =>
@@ -160,23 +198,23 @@ export function NewLeadForm({ today, owners, canChooseOwner, initialTemplate }: 
                   <Link href={`/leads/${d.id}`} className="font-medium text-primary hover:underline" target="_blank">
                     {d.name} · {d.reference}
                   </Link>
-                  {d.status && <ToneBadge tone="muted">{LEAD_STATUS_LABELS[d.status] ?? d.status}</ToneBadge>}
+                  {d.status && <ToneBadge tone="muted">{(isSales ? SALES_LEAD_STATUS_LABELS : LEAD_STATUS_LABELS)[d.status] ?? d.status}</ToneBadge>}
                   <span className="text-muted-foreground">Owner: {d.owner_name ?? "unassigned"}</span>
                 </li>
               ) : (
                 <li key={`hidden-${i}`} className="text-muted-foreground">
-                  One enquiry handled by another team member — ask a manager before adding it again.
+                  One existing record handled by another team member — ask a manager before adding it again.
                 </li>
               ),
             )}
           </ul>
-          <p className="text-muted-foreground">Add a note to the existing enquiry instead, or continue if this is a different request.</p>
+          <p className="text-muted-foreground">Open the existing record to add a note, or continue if this is a different person.</p>
         </div>
       )}
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : <Plus />} Add enquiry
+          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {isSales ? "Save contact" : "Add enquiry"}
         </Button>
         <Button type="button" variant="ghost" asChild>
           <Link href="/leads">Cancel</Link>

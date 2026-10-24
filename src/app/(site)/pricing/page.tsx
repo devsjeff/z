@@ -24,7 +24,7 @@ export default async function PricingPage() {
   const has = (slug: string) => packages.findIndex((p) => p.slug === slug);
   const yes = (...slugs: string[]) => packages.map((p) => slugs.includes(p.slug));
   const rows: Row[] = [
-    { label: "Starting price", values: packages.map((p) => formatPackagePrice(p.displayPrice)) },
+    { label: "Starting price", values: packages.map((p) => p.displayPrice === null ? "Ask for current price" : formatPackagePrice(p.displayPrice)) },
     { label: "Pages included", values: packages.map((p) => `Up to ${p.includedPages}`) },
     { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom", "fullstack-backend") },
     { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom", "fullstack-backend") },

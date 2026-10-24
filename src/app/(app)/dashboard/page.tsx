@@ -281,9 +281,9 @@ async function SalesMoney({ user }: { user: CurrentUser }) {
 async function SalesPipeline({ user }: { user: CurrentUser }) {
   const leads = await salesLeadCounts(user.id);
   const steps = [
-    { label: "New", value: leads.newEnquiries, status: "new", color: "bg-slate-400" },
-    { label: "Contacted", value: leads.contacted, status: "contacted", color: "bg-sky-400" },
-    { label: "Interested", value: leads.qualified, status: "qualified", color: "bg-violet-400" },
+    { label: "New contacts", value: leads.newEnquiries, status: "new", color: "bg-slate-400" },
+    { label: "Interested", value: leads.contacted, status: "contacted", color: "bg-sky-400" },
+    { label: "Ready to discuss", value: leads.qualified, status: "qualified", color: "bg-violet-400" },
     { label: "Proposal sent", value: leads.quotesSent, status: "quote_sent", color: "bg-amber-400" },
     { label: "Said yes", value: leads.won, status: "won", color: "bg-emerald-400" },
   ];

@@ -26,6 +26,16 @@ export const LEAD_STATUS_LABELS: Record<string, string> = {
   lost: "Lost",
 };
 
+/** Sales-facing language for the same CRM stages. */
+export const SALES_LEAD_STATUS_LABELS: Record<string, string> = {
+  new: "New contact",
+  contacted: "Interested",
+  qualified: "Ready to discuss",
+  quote_sent: "Quote sent",
+  won: "Project started",
+  lost: "Closed",
+};
+
 export const LEAD_STATUS_TONE: Record<string, "danger" | "info" | "warning" | "success" | "muted" | "neutral"> = {
   new: "danger",
   contacted: "info",

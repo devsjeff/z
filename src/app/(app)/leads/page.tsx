@@ -21,6 +21,7 @@ import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import {
   LEAD_STATUSES,
   LEAD_STATUS_LABELS,
+  SALES_LEAD_STATUS_LABELS,
   LEAD_STATUS_TONE as STATUS_TONE,
   OPEN_LEAD_STATUSES,
   SERVICE_LABELS,
@@ -31,7 +32,7 @@ import {
   type LeadRow,
 } from "@/lib/domain/leads";
 
-export const metadata: Metadata = { title: "Enquiries" };
+export const metadata: Metadata = { title: "Clients" };
 
 const LIST_SELECT = "*, agent:profiles!leads_referred_by_fkey(full_name), assignee:profiles!leads_assigned_to_fkey(full_name)";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -45,6 +46,7 @@ interface SummaryRow {
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const user = await requireCapability("leads.view");
+  const statusLabels = user.role === "sales" ? SALES_LEAD_STATUS_LABELS : LEAD_STATUS_LABELS;
   const sp = await searchParams;
   const status = readParam(sp.status) ?? "open";
   const due = readParam(sp.due) ?? "";
@@ -90,7 +92,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   if (isMissingSchema(error) || isMissingSchema(summary.error)) {
     return (
       <div className="grid gap-6">
-        <PageHeader title="Enquiries" description="Requests from the public ZEP website." />
+        <PageHeader title={user.role === "sales" ? "Client book" : "Enquiries"} description="Your saved client records and follow-ups." />
         <DbUpdateNotice feature="Enquiry follow-ups" />
       </div>
     );
@@ -118,10 +120,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Enquiries"
+        title={user.role === "sales" ? "Client book" : "Enquiries"}
         description={
           user.role === "sales"
-            ? "Enquiries you brought in, added or now own. Plan a follow-up date for every open enquiry."
+            ? "Keep the people you speak with in one place. Save a note now, follow up later, and start a website request when they are ready."
             : "Your sales pipeline: website quote requests, referral-link enquiries and ones the team added. Source details are internal."
         }
         actions={
@@ -133,18 +135,18 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             )}
             <Button asChild>
               <Link href="/leads/new">
-                <Plus /> Add enquiry
+                <Plus /> {user.role === "sales" ? "Add contact" : "Add enquiry"}
               </Link>
             </Button>
           </>
         }
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Open enquiries" value={open.length} href="/leads" hint={`${all.filter((l) => l.status === "new").length} new, not contacted yet`} />
+        <StatCard label={user.role === "sales" ? "Contacts in progress" : "Open enquiries"} value={open.length} href="/leads" hint={`${all.filter((l) => l.status === "new").length} new, not contacted yet`} />
         <StatCard label="Overdue follow-ups" value={overdue} tone={overdue ? "danger" : "default"} href="/leads?due=overdue" />
         <StatCard label="Follow up today" value={dueToday} tone={dueToday ? "warning" : "default"} href="/leads?due=today" />
         <StatCard
-          label="Won"
+          label={user.role === "sales" ? "Projects started" : "Won"}
           value={won}
           href="/leads?status=won"
           hint={all.length ? `${Math.round((won / all.length) * 100)}% of all · ${all.filter((l) => l.source === "direct").length} direct / ${all.filter((l) => l.source === "agent_link").length} via agents` : undefined}
@@ -179,7 +181,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                 active && "border-primary bg-primary/10 font-medium text-primary",
               )}
             >
-              {LEAD_STATUS_LABELS[s]}
+              {statusLabels[s]}
               <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{n}</span>
             </Link>
           );
@@ -201,7 +203,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             <option value="all">Everything</option>
             {LEAD_STATUSES.map((k) => (
               <option key={k} value={k}>
-                {LEAD_STATUS_LABELS[k]}
+                {statusLabels[k]}
               </option>
             ))}
           </NativeSelect>
@@ -254,8 +256,8 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       {rows.length === 0 ? (
         <EmptyState
           icon={Inbox}
-          title={filtered ? "No enquiries match" : "No open enquiries"}
-          description={filtered ? "Try another stage or clear the search." : "Enquiries from the “Get a free quote” form on the ZEP website appear here instantly."}
+          title={user.role === "sales" ? (filtered ? "No contacts match" : "Your client book is empty") : (filtered ? "No enquiries match" : "No open enquiries")}
+          description={filtered ? "Try another stage or clear the search." : user.role === "sales" ? "Add someone you spoke with, then record a note or follow-up date. Choose a design when they are ready to discuss a website." : "Requests from the “Get a free quote” form on the ZEP website appear here instantly."}
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border bg-card">
@@ -263,7 +265,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             <TableHeader>
               <TableRow>
                 <TableHead>Customer</TableHead>
-                <TableHead>Stage</TableHead>
+                <TableHead>{user.role === "sales" ? "Status" : "Stage"}</TableHead>
                 <TableHead>Next follow-up</TableHead>
                 <TableHead className="hidden lg:table-cell">Owner</TableHead>
                 <TableHead className="hidden md:table-cell">Source</TableHead>
@@ -291,7 +293,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                       </p>
                     </TableCell>
                     <TableCell>
-                      <ToneBadge tone={STATUS_TONE[l.status] ?? "muted"}>{LEAD_STATUS_LABELS[l.status] ?? l.status}</ToneBadge>
+                      <ToneBadge tone={STATUS_TONE[l.status] ?? "muted"}>{statusLabels[l.status] ?? l.status}</ToneBadge>
                     </TableCell>
                     <TableCell className={cn("text-sm whitespace-nowrap", state === "overdue" && "font-medium text-destructive", state === "today" && "font-medium text-amber-700 dark:text-amber-400")}>
                       {state ? (

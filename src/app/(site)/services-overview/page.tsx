@@ -56,7 +56,7 @@ export default async function ServicesOverviewPage() {
               {packages.map((p) => (
                 <div key={p.slug} className="rounded-xl bg-[#f6f3fc] p-3">
                   <p className="font-bold">{p.name}</p>
-                  <p className="text-lg font-black text-[#5b21b6]">{formatPackagePrice(p.displayPrice)}</p>
+                  <p className="text-lg font-black text-[#5b21b6]">{p.displayPrice === null ? "Ask for current price" : formatPackagePrice(p.displayPrice)}</p>
                   <p className="mb-2 text-xs text-[#4b4560]">{p.positioning}</p>
                   <ul className="grid gap-1 text-xs">
                     {p.features.slice(0, 4).map((f) => (

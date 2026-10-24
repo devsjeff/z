@@ -80,6 +80,11 @@ export async function createLinkForPayment(paymentId: string, actorId: string | 
   const appUrl = await getAppOrigin();
 
   if (env.paymentsMode === "simulated") {
+    if (env.isProduction) {
+      const message = "Demo payment links are disabled in production. Set PAYMENT_SIMULATION=real and configure the intended Razorpay keys.";
+      await admin.rpc("record_payment_link_error", { p_payment_id: payment.id, p_error: message, p_actor: actorId });
+      return { ok: false, error: message };
+    }
     const { error } = await admin.rpc("attach_payment_link", {
       p_payment_id: payment.id,
       p_mode: "simulated",

@@ -19,7 +19,6 @@ import { formatMoney } from "@/lib/domain/money";
 import { bookingAmount, bookingRuleOf, PAYMENT_KIND_LABELS, refundableAmount, REFUNDABLE_STATUSES } from "@/lib/domain/payments";
 import { formatBytes, formatDate, formatDateTime, formatRelative, isOverdue } from "@/lib/format";
 import {
-  getActiveSalesAgents,
   getDeveloperWorkload,
   getPaymentBlock,
   getPersonName,
@@ -45,12 +44,11 @@ import {
   TransitionButtons,
   UpdateComposer,
 } from "./project-controls";
-import { CopyLinkButton, LegacyRequestPaymentDialog, RequestPaymentDialog } from "../../payments/payment-controls";
+import { CopyLinkButton, LegacyRequestPaymentDialog, RequestPaymentDialog, RequestSalesBookingButton } from "../../payments/payment-controls";
 import { NewIssueDialog } from "../../issues/issue-controls";
 import type { ProjectSnapshot } from "@/lib/types";
 import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
 import { DesignCard } from "./design-card";
-import { AttributionDialog } from "../../leads/lead-controls";
 import { QuotesCard } from "../../quotes/quotes-card";
 
 export const metadata: Metadata = { title: "Project" };
@@ -123,20 +121,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         : ["comment", "review_note", "blocker", "requirement_change"];
   const original = project.original_submission as ProjectSnapshot | null;
   const directions = mapsDirectionsLink(project.client);
-  // Internal attribution (commission / direct discount). Columns exist once the
-  // 20261018 migration is applied; until then the card is simply not shown.
-  const attribution = project as typeof project & {
-    acquisition?: string | null;
-    referral_agent_id?: string | null;
-    commission_percent?: number | string | null;
-    discount_percent?: number | string | null;
-    lead_id?: string | null;
-  };
-  const showAttribution =
-    Boolean(attribution.acquisition) && (isStaff || (actor === "sales_owner" && attribution.referral_agent_id === user.id));
-  const salesAgents = isStaff && showAttribution ? await getActiveSalesAgents() : [];
   const netReceived = rel.payments.reduce((sum, p) => sum + Math.max(0, (p.amount_paid ?? 0) - (p.amount_refunded ?? 0)), 0);
-  const agreedTotal = isStaff ? await getProjectAgreedTotal(id, project.quote_amount, project.lead_id ?? null) : null;
+  const agreedTotal = isStaff || actor === "sales_owner"
+    ? await getProjectAgreedTotal(id, project.quote_amount, project.lead_id ?? null)
+    : null;
   const openPayment = (kind: "advance" | "final") =>
     rel.payments.some((p) => p.kind === kind && !["rejected", "cancelled", "expired"].includes(p.status));
   const canRequestBooking =
@@ -145,6 +133,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     agreedTotal !== null &&
     ["draft", "submitted", "manager_review", "awaiting_assignment"].includes(project.status) &&
     !openPayment("advance");
+  const canSalesRequestBooking =
+    actor === "sales_owner" && project.payment_plan_version === 1 && agreedTotal !== null &&
+    ["draft", "submitted", "manager_review", "awaiting_assignment"].includes(project.status) && !openPayment("advance");
   const finalBalance = agreedTotal === null ? 0 : Math.max(0, agreedTotal - netReceived);
   const canRequestFinal =
     isStaff &&
@@ -152,12 +143,6 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     project.status === "ready_for_delivery" &&
     finalBalance > 0 &&
     !openPayment("final");
-  const commissionPct = attribution.commission_percent == null ? null : Number(attribution.commission_percent);
-  const discountPct = attribution.discount_percent == null ? null : Number(attribution.discount_percent);
-  const referralAgentName =
-    attribution.referral_agent_id === project.sales_agent_id
-      ? project.sales?.full_name
-      : salesAgents.find((a) => a.id === attribution.referral_agent_id)?.full_name;
   const issueAssignees = [
     ...developers.filter((d) => d.id === project.developer_id || d.id === coDeveloperId),
     ...(project.manager ? [project.manager] : []),
@@ -545,79 +530,6 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             </CardContent>
           </Card>
 
-          {showAttribution && (
-            <Card className="border-dashed">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between gap-2">
-                  <span>Source & commission</span>
-                  {isStaff && (
-                    <AttributionDialog
-                      projectId={id}
-                      acquisition={attribution.acquisition ?? "direct"}
-                      agentId={attribution.referral_agent_id ?? null}
-                      agents={salesAgents}
-                    />
-                  )}
-                </CardTitle>
-                <CardDescription>Internal only. Never shown to the client or on the website.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <dl className="grid gap-2 text-sm">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted-foreground">Source</dt>
-                    <dd>
-                      {attribution.acquisition === "direct" ? (
-                        <ToneBadge tone="info">Direct customer</ToneBadge>
-                      ) : attribution.acquisition === "agent_referral" ? (
-                        <ToneBadge tone="success">Agent referral link</ToneBadge>
-                      ) : (
-                        <ToneBadge tone="success">Filed by agent</ToneBadge>
-                      )}
-                    </dd>
-                  </div>
-                  {attribution.acquisition !== "direct" && (
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Agent</dt>
-                      <dd>{referralAgentName ?? "—"}</dd>
-                    </div>
-                  )}
-                  {commissionPct != null && (
-                    <>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-muted-foreground">Commission rate</dt>
-                        <dd className="tabular-nums">{commissionPct}%</dd>
-                      </div>
-                      {isStaff && (
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-muted-foreground">Commission earned so far</dt>
-                          <dd className="font-medium tabular-nums">
-                            {formatMoney(Math.round((netReceived * commissionPct) / 100), "INR")}
-                          </dd>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  {discountPct != null && (
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Direct-customer discount</dt>
-                      <dd className="tabular-nums">{discountPct}%</dd>
-                    </div>
-                  )}
-                  {attribution.lead_id && isStaff && (
-                    <Link href={`/leads/${attribution.lead_id}`} className="text-primary text-xs hover:underline">
-                      Open the original enquiry
-                    </Link>
-                  )}
-                </dl>
-                {discountPct != null && discountPct > 0 && isStaff && (
-                  <p className="text-muted-foreground mt-3 text-xs">
-                    Apply the discount when you set the quoted amount or request payments.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
           {(canProgress || project.progress_percent > 0) && (
             <Card>
               <CardHeader>
@@ -668,7 +580,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               <CardTitle>Payments</CardTitle>
               <CardDescription>
                 {user.role === "sales" || user.role === "developer"
-                  ? "Payment status only. Managers prepare requests; only the founder approves them."
+                  ? "Use the approved booking link for the client. Work starts only after the payment provider confirms payment."
                   : "Booking payment starts work. The final balance is requested after the approved preview."}
               </CardDescription>
             </CardHeader>
@@ -688,8 +600,15 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                   link confirms the full balance.
                 </p>
               )}
+              {canSalesRequestBooking && agreedTotal !== null && (
+                <RequestSalesBookingButton projectId={id} amount={bookingAmount(agreedTotal, bookingRuleOf(project as { booking_rule?: number | null }))} />
+              )}
               {rel.payments.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No payment requests yet.</p>
+                <p className="text-muted-foreground text-sm">
+                  {user.role === "sales"
+                    ? "After the manager or founder approves the quote and the client accepts it, you can create the official booking link here."
+                    : "No payment requests yet."}
+                </p>
               ) : (
                 <ul className="grid gap-3">
                   {rel.payments.map((p) => (

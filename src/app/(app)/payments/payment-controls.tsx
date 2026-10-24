@@ -14,6 +14,7 @@ import { PAYMENT_KIND_LABELS, PAYMENT_KINDS, type PaymentKind } from "@/lib/doma
 import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
 import {
   cancelPaymentAction,
+  createSalesBookingLinkAction,
   reconcilePaymentAction,
   requestPaymentAction,
   requestRefundAction,
@@ -23,6 +24,16 @@ import {
   simulateOutcomeAction,
   submitApprovedRefundAction,
 } from "./actions";
+
+export function RequestSalesBookingButton({ projectId, amount }: { projectId: string; amount: number }) {
+  const { pending, run } = useServerAction();
+  return (
+    <Button disabled={pending} onClick={() => run(() => createSalesBookingLinkAction(projectId))}>
+      {pending && <Loader2 className="animate-spin" />}
+      Create client booking link · {formatMoney(amount)}
+    </Button>
+  );
+}
 
 export function LegacyRequestPaymentDialog({ projectId }: { projectId: string }) {
   const [kind, setKind] = useState<PaymentKind>("advance");

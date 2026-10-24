@@ -55,6 +55,27 @@ export async function requestPaymentAction(projectId: string, input: unknown): P
   return ok(undefined, "Payment request sent to the founder for approval");
 }
 
+/** Sales may create a booking link only for their own project after its quote was approved and accepted. */
+export async function createSalesBookingLinkAction(projectId: string): Promise<ActionResult> {
+  const auth = await actionUser();
+  if (auth.error) return auth.error;
+  if (auth.user.role !== "sales") return fail("Only the assigned sales representative can create this booking link.");
+  if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
+  const supabase = await createClient();
+  const { data: paymentId, error } = await supabase.rpc("request_sales_booking_payment", { p_project_id: projectId });
+  if (error) return fail(dbErrorMessage(error, "request_sales_booking_payment"));
+  const link = await createLinkForPayment(paymentId, auth.user.id);
+  if (!link.ok) {
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath(`/payments/${paymentId}`);
+    return fail(`Booking recorded, but the payment link could not be created: ${link.error} Retry from the payment details.`);
+  }
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/payments/${paymentId}`);
+  revalidatePath("/payments");
+  return ok(undefined, "Official booking link created");
+}
+
 /** Founder approves (link is created immediately) or rejects a payment request. */
 export async function reviewPaymentAction(paymentId: string, approve: boolean, note: string): Promise<ActionResult> {
   const auth = await actionUser("payment.approve");
@@ -78,14 +99,16 @@ export async function retryPaymentLinkAction(paymentId: string): Promise<ActionR
   const supabase = await createClient();
   const { data } = await supabase
     .from("payments")
-    .select("id, status, kind, approved_by, project:projects(payment_plan_version)")
+    .select("id, status, kind, approved_by, requested_by, project:projects(payment_plan_version)")
     .eq("id", paymentId)
     .maybeSingle();
   if (!data) return fail("Payment not found.");
   if (data.status !== "approved") return fail("Only an approved payment request can receive a link.");
   const project = data.project as unknown as { payment_plan_version: number } | null;
   const autoApprovedFinal = data.kind === "final" && data.approved_by === null && project?.payment_plan_version === 1;
-  if (auth.user.role !== "founder" && !autoApprovedFinal) {
+  const ownSalesBooking = auth.user.role === "sales" && data.kind === "advance" && data.approved_by === null &&
+    data.requested_by === auth.user.id && project?.payment_plan_version === 1;
+  if (auth.user.role !== "founder" && !autoApprovedFinal && !ownSalesBooking) {
     return fail("Only the founder can create a link for this approved payment.");
   }
   const link = await createLinkForPayment(paymentId, auth.user.id);

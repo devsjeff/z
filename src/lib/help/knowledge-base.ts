@@ -545,7 +545,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "earnings-how",
     question: "When do I earn commission and when is it paid?",
     answer:
-      "Only when Razorpay confirms the customer's payment — never for a sent link, a partial or a failed payment. On new projects each confirmed payment is split: 30% to the referring agent (credited at once), 25% to the developer and 15% to the manager (credited when the project is completed), 30% to the company. Refunds and disputes reverse the matching share automatically. To be paid you need a verified UPI ID in Settings; until then your money stays held for you in the company account. After a short refund hold it is paid, automatically or after founder approval.",
+      "Only when Razorpay confirms the customer's payment — never for a sent link, a partial or a failed payment. New projects allocate the tax-exclusive amount 30% to the referring Sales member, 30% to the founder, 15% to the assigned manager and 25% to assigned developers. The founder share and Sales commission are recorded against the payment and project right away. Developer and manager earnings are credited when the project is completed. If a role has no assigned person, its share stays in the company reserve. Refunds and disputes add reversals. Staff payouts still need a verified UPI ID and follow the configured refund hold and approval process.",
     keywords: ["commission", "earn", "earnings", "when paid", "payout", "my money", "salary", "incentive paid", "refund commission", "share", "25%", "15%"],
     roles: ["sales", "developer", "manager"],
     related: ["sales-referral"],

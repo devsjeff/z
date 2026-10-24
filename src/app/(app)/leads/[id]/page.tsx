@@ -7,6 +7,8 @@ import { requireCapability } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
+import { STATUS_LABELS } from "@/lib/domain/project-status";
+import { PAYMENT_STAGE_LABELS, PAYMENT_STAGE_TONES, isPaymentStage } from "@/lib/domain/project-flow";
 import { telLink, whatsappLink } from "@/lib/domain/contact";
 import { getTemplate } from "@/lib/site-templates/catalog";
 import { formatDate, formatDateTime, formatRelative, todayIso } from "@/lib/format";
@@ -57,6 +59,16 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   ]);
   const activity = (activityData ?? []) as unknown as LeadActivityRow[];
   const duplicates = (dupData ?? []) as LeadDuplicate[];
+  const linkedProjectResult = lead.project_id
+    ? await supabase.from("projects").select("id, reference, status").eq("id", lead.project_id).maybeSingle()
+    : { data: null };
+  const linkedProject = linkedProjectResult.data;
+  const paymentStageResult = linkedProject
+    ? await supabase.rpc("get_project_payment_stages", { p_project_ids: [linkedProject.id] })
+    : { data: null };
+  const paymentStages = paymentStageResult.data as Record<string, string> | null;
+  const paymentStageValue = linkedProject ? paymentStages?.[linkedProject.id] : undefined;
+  const paymentStage = isPaymentStage(paymentStageValue) ? paymentStageValue : null;
 
   const manager = can(user.role, "leads.manage");
   const canWork = manager || lead.assigned_to === user.id || (!lead.assigned_to && (lead.referred_by === user.id || lead.created_by === user.id));
@@ -92,6 +104,35 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       />
 
       <PipelineSteps status={lead.status} labels={statusLabels} />
+      {linkedProject && (
+        <Card className="border-primary/25">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              Project and payment
+              {paymentStage && <ToneBadge tone={PAYMENT_STAGE_TONES[paymentStage]}>{PAYMENT_STAGE_LABELS[paymentStage]}</ToneBadge>}
+            </CardTitle>
+            <CardDescription>
+              {STATUS_LABELS[linkedProject.status as keyof typeof STATUS_LABELS] ?? linkedProject.status} · {linkedProject.reference}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              {linkedProject.status === "draft"
+                ? "Finish the client brief and attach any files. The manager confirms the quote and booking link; developer access stays locked until payment is verified."
+                : paymentStage === "link_sent"
+                  ? "The official payment link is with the client. Work remains locked until Razorpay confirms the booking payment."
+                  : paymentStage === "booking_paid" || paymentStage === "fully_paid"
+                    ? "Payment is confirmed. The manager can assign the project to a developer."
+                    : "Track the project and payment progress here. Payment status changes only after verified provider confirmation."}
+            </p>
+            <Button asChild>
+              <Link href={linkedProject.status === "draft" ? `/projects/${linkedProject.id}/edit` : `/projects/${linkedProject.id}`}>
+                {linkedProject.status === "draft" ? "Finish project details" : "Open project"}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       {lead.status === "lost" && lead.lost_reason && (
         <p className="-mt-3 text-sm text-muted-foreground">
           Lost: <span className="text-foreground">{lead.lost_reason}</span>

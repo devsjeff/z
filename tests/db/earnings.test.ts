@@ -73,15 +73,19 @@ describe("commission ledger", () => {
     const id = await newProject();
     const advanceId = await payProject(t, id, manager, founder);
     let rows = await entries(id);
-    expect(rows).toEqual([
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((r) => r.kind === "commission_earned")).toEqual([
       { kind: "commission_earned", amount: 144000, rate_percent: "30.00", base_amount: 480000, beneficiary_id: sales, payment_id: advanceId },
+    ]);
+    expect(rows.filter((r) => r.kind === "commission_founder_earned")).toEqual([
+      { kind: "commission_founder_earned", amount: 144000, rate_percent: "30.00", base_amount: 480000, beneficiary_id: founder, payment_id: advanceId },
     ]);
 
     // The same provider event delivered again, and a second "paid" event, change nothing.
     const replay = event({ p_link_id: await linkOf(advanceId), p_amount: 480000 });
     await t.rpc("service", "apply_payment_event", replay);
     await t.rpc("service", "apply_payment_event", { ...replay, p_event_id: `evt_${crypto.randomUUID()}` });
-    expect(await entries(id)).toHaveLength(1);
+    expect(await entries(id)).toHaveLength(2);
 
     // A later change to the default rate does not change this project's commission.
     await t.rpc(founder, "update_app_setting", { p_key: "agent_commission_percent", p_value: 10 });
@@ -93,9 +97,13 @@ describe("commission ledger", () => {
     await payProject(t, id, manager, founder);
     await t.rpc(founder, "update_app_setting", { p_key: "agent_commission_percent", p_value: 30 });
     rows = await entries(id);
-    expect(rows.map((r) => [r.kind, r.amount, r.rate_percent])).toEqual([
+    expect(rows.filter((r) => r.kind === "commission_earned").map((r) => [r.kind, r.amount, r.rate_percent])).toEqual([
       ["commission_earned", 144000, "30.00"],
       ["commission_earned", 336000, "30.00"],
+    ]);
+    expect(rows.filter((r) => r.kind === "commission_founder_earned").map((r) => [r.kind, r.amount, r.rate_percent])).toEqual([
+      ["commission_founder_earned", 144000, "30.00"],
+      ["commission_founder_earned", 336000, "30.00"],
     ]);
     expect(await total(id)).toBe(480000); // 30% of INR 16,000
   });
@@ -120,7 +128,10 @@ describe("commission ledger", () => {
       p_project_id: direct, p_acquisition: "direct", p_agent_id: null, p_reason: "Customer walked in directly",
     });
     await payProject(t, direct, manager, founder);
-    expect(await entries(direct)).toEqual([]);
+    expect((await entries(direct)).filter((r) => r.kind === "commission_founder_earned")).toMatchObject([
+      { amount: 144000, rate_percent: "30.00", base_amount: 480000, beneficiary_id: founder },
+    ]);
+    expect((await entries(direct)).filter((r) => r.kind === "commission_earned")).toEqual([]);
   });
 
   it("reverses commission on refunds and holds it during disputes", async () => {
@@ -143,12 +154,20 @@ describe("commission ledger", () => {
     // Full refund of the rest: commission goes to zero.
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: linkId, p_refund_id: "rfnd_e2", p_refund_amount: 380000 }));
     expect(await total(id)).toBe(0);
-    expect((await entries(id)).map((r) => [r.kind, r.amount])).toEqual([
+    const allEntries = await entries(id);
+    expect(allEntries.filter((r) => r.kind === "commission_earned" || r.kind === "commission_reversed" || r.kind === "commission_reinstated").map((r) => [r.kind, r.amount])).toEqual([
       ["commission_earned", 144000],
       ["commission_reversed", -30000],
       ["commission_reversed", -114000],
       ["commission_reinstated", 114000],
       ["commission_reversed", -114000],
+    ]);
+    expect(allEntries.filter((r) => r.kind.startsWith("commission_founder_")).map((r) => [r.kind, r.amount])).toEqual([
+      ["commission_founder_earned", 144000],
+      ["commission_founder_reversed", -30000],
+      ["commission_founder_reversed", -114000],
+      ["commission_founder_reinstated", 114000],
+      ["commission_founder_reversed", -114000],
     ]);
   });
 
@@ -165,7 +184,7 @@ describe("commission ledger", () => {
     expect(await t.query(otherSales, "select id from earnings_ledger where project_id = $1", [id])).toEqual([]);
     expect(await t.query(dev, "select id from earnings_ledger")).toEqual([]);
     expect(await t.query(client, "select id from earnings_ledger")).toEqual([]);
-    expect((await t.query(manager, "select id from earnings_ledger where project_id = $1", [id])).length).toBe(1);
+    expect((await t.query(manager, "select id from earnings_ledger where project_id = $1", [id])).length).toBe(2);
   });
 
   it("lets only the founder add adjustments, with a reason", async () => {

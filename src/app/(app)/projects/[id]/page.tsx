@@ -45,7 +45,7 @@ import {
   TransitionButtons,
   UpdateComposer,
 } from "./project-controls";
-import { LegacyRequestPaymentDialog, RequestPaymentDialog } from "../../payments/payment-controls";
+import { CopyLinkButton, LegacyRequestPaymentDialog, RequestPaymentDialog } from "../../payments/payment-controls";
 import { NewIssueDialog } from "../../issues/issue-controls";
 import type { ProjectSnapshot } from "@/lib/types";
 import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
@@ -706,6 +706,23 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                         <Link href={`/payments/${p.id}`} className="text-primary text-xs hover:underline">
                           {p.reference} — details
                         </Link>
+                      )}
+                      {user.role === "sales" && p.payment_link_url && (
+                        <div className="grid gap-2 pt-1">
+                          <p className="text-xs text-muted-foreground">Official payment link — share only this link. Payment still needs provider confirmation.</p>
+                          <CopyLinkButton url={p.payment_link_url} />
+                          {whatsappLink(project.client.phone, `Hello ${project.client.contact_name || ""}, here is the official ZEP payment link for ${project.client.business_name}: ${p.payment_link_url}`) && (
+                            <Button variant="outline" size="sm" asChild className="w-fit">
+                              <a
+                                href={whatsappLink(project.client.phone, `Hello ${project.client.contact_name || ""}, here is the official ZEP payment link for ${project.client.business_name}: ${p.payment_link_url}`)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                Share on WhatsApp
+                              </a>
+                            </Button>
+                          )}
+                        </div>
                       )}
                       {isStaff && REFUNDABLE_STATUSES.includes(p.status) && (
                         <p className="text-muted-foreground text-xs">

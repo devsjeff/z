@@ -18,6 +18,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
   const user = await requireUser();
   const sp = await searchParams;
   const category = readParam(sp.category);
+  const startProject = readParam(sp.startProject) === "1";
   const project = await returnableProject(readParam(sp.project), user);
   const canSelect = can(user.role, "project.create");
   const canDownloadAll = user.role === "founder";
@@ -31,7 +32,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
       .not("template_id", "is", null);
     downloadableTemplateIds = [...new Set((data ?? []).map((row) => row.template_id).filter((id): id is string => Boolean(id)))];
   }
-  const backHref = project ? `/projects/${project.id}/edit` : canSelect ? "/projects/new" : null;
+  const backHref = project ? `/projects/${project.id}/edit` : startProject ? "/leads/new?intent=project" : canSelect ? "/projects/new" : null;
 
   return (
     <div className="grid gap-6">

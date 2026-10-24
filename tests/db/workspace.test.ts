@@ -66,9 +66,10 @@ describe("tasks", () => {
   });
 
   it("reach the right people, who tick their own copy", async () => {
+    const [{ today }] = await t.admin<{ today: string }>("select current_date::text as today");
     const id = await t.rpc<string>(manager, "create_task", {
       p_title: "Call 10 gyms today", p_details: "Use the new gym designs.", p_audience: "sales", p_assignee_id: null,
-      p_due_on: new Date().toISOString().slice(0, 10), p_priority: "high",
+      p_due_on: today, p_priority: "high",
     });
     expect(await t.query(sales, "select id from get_my_tasks() where id = $1", [id])).toHaveLength(1);
     expect(await t.query(dev, "select id from get_my_tasks() where id = $1", [id])).toEqual([]);

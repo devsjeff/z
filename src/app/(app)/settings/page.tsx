@@ -114,7 +114,7 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Business settings</CardTitle>
-              <CardDescription>Defaults for new requests, plus internal commission and discount rates.</CardDescription>
+              <CardDescription>Business defaults, direct-customer discounts and legacy Sales commission settings. New projects use the fixed role split shown in Staff payouts.</CardDescription>
             </CardHeader>
             <CardContent>
               <BusinessSettingsForm

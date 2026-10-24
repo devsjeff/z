@@ -15,7 +15,7 @@ import { ToneBadge } from "@/components/status-badges";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import type { SiteTemplate } from "@/lib/site-templates/types";
 import { LEAD_SERVICES, LEAD_STATUS_LABELS, SALES_LEAD_STATUS_LABELS, SERVICE_LABELS, phoneKey, type LeadDuplicate } from "@/lib/domain/leads";
-import { createLeadAction, findDuplicatesAction, type NewLeadInput } from "../actions";
+import { convertLeadAction, createLeadAction, findDuplicatesAction, type NewLeadInput } from "../actions";
 
 const EMPTY: Required<NewLeadInput> = {
   name: "",
@@ -46,7 +46,7 @@ function Field({ id, label, optional, error, children }: { id: string; label: st
   );
 }
 
-export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null }) {
+export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate, startProjectAfterCreate = false }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null; startProjectAfterCreate?: boolean }) {
   const [v, setV] = useState(() => ({
     ...EMPTY,
     ...(initialTemplate ? { templateId: initialTemplate.id, category: initialTemplate.category } : {}),
@@ -77,12 +77,33 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
             toast.error(r.error);
             return;
           }
+          if (startProjectAfterCreate) {
+            const converted = await convertLeadAction(r.data.id);
+            if (!converted.ok) {
+              toast.error(`Client saved, but the project could not be started: ${converted.error}`);
+              router.push(`/leads/${r.data.id}`);
+              return;
+            }
+            toast.success("Client and referral saved. Add the full brief and files next.");
+            router.push(`/projects/${converted.data.projectId}/edit${v.templateId ? `?template=${encodeURIComponent(v.templateId)}` : ""}`);
+            return;
+          }
           toast.success(isSales ? "Saved to your client book" : r.message ?? "Enquiry added");
           router.push(`/leads/${r.data.id}`);
         });
       }}
     >
-      {isSales && (
+      {startProjectAfterCreate ? (
+        <div className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
+          <p className="font-semibold">One guided flow: client → design → brief → files → manager review.</p>
+          <p className="text-muted-foreground">After this step, the project form opens with these client details already filled in. You remain the referring sales agent. The manager confirms the quote and payment request; the developer only gets access after the booking payment is confirmed.</p>
+          {!initialTemplate && (
+            <Button type="button" variant="outline" asChild className="w-fit">
+              <Link href="/templates?startProject=1">Browse designs</Link>
+            </Button>
+          )}
+        </div>
+      ) : isSales && (
         <div className="grid gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
           <p className="font-semibold">Keep it simple. Details can come later.</p>
           <p className="text-muted-foreground">Saving a contact does not start a project or charge anyone. When they want a website, choose a design first; for a custom request, select “Something else” and note what they need.</p>
@@ -179,7 +200,10 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
             <p className="font-bold">{initialTemplate.name} · {CATEGORY_LABELS[initialTemplate.category]}</p>
             <p className="text-sm text-muted-foreground">This records the design they liked. It does not publish a client website.</p>
           </div>
-          <Link href={`/templates/${initialTemplate.slug}`} className="text-sm font-bold text-primary hover:underline">View design</Link>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/templates/${initialTemplate.slug}`} className="text-sm font-bold text-primary hover:underline">View design</Link>
+            {startProjectAfterCreate && <Link href="/templates?startProject=1" className="text-sm font-bold text-primary hover:underline">Change design</Link>}
+          </div>
         </div>
       )}
       <Field id="message" label={isSales ? "Notes for later" : "Notes"} optional error={errors.message}>
@@ -214,7 +238,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {isSales ? "Save contact" : "Add enquiry"}
+          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {startProjectAfterCreate ? "Save client and continue" : isSales ? "Save contact" : "Add enquiry"}
         </Button>
         <Button type="button" variant="ghost" asChild>
           <Link href="/leads">Cancel</Link>

@@ -6,7 +6,10 @@ let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, developer: string;
 let salesCode: string;
 
-const isoDate = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
+const isoDate = async (days: number) => {
+  const [{ date }] = await t.admin<{ date: string }>("select (current_date + $1::int)::text as date", [days]);
+  return date;
+};
 
 const publicLead = (overrides: Record<string, unknown> = {}) => ({
   p_name: "Meera Shah",
@@ -79,7 +82,7 @@ describe("pipeline rules", () => {
     await t.rpc(manager, "set_lead_status", { p_lead_id: id, p_status: "quote_sent", p_note: null });
     await expectDbError(t.rpc(manager, "set_lead_status", { p_lead_id: id, p_status: "new", p_note: null }), /cannot move from quote sent to new/);
     await expectDbError(t.rpc(manager, "set_lead_status", { p_lead_id: id, p_status: "lost", p_note: " " }), /reason/);
-    await t.rpc(manager, "set_lead_follow_up", { p_lead_id: id, p_follow_up_on: isoDate(3), p_note: null });
+    await t.rpc(manager, "set_lead_follow_up", { p_lead_id: id, p_follow_up_on: await isoDate(3), p_note: null });
     await t.rpc(manager, "set_lead_status", { p_lead_id: id, p_status: "lost", p_note: "Chose a cheaper vendor" });
     expect(await lead(id)).toMatchObject({ status: "lost", lost_reason: "Chose a cheaper vendor", follow_up_on: null });
     // Lost enquiries can be reopened; won is final.
@@ -131,7 +134,7 @@ describe("access", () => {
   it("lets only the owner (or a manager) work an enquiry", async () => {
     await expectDbError(t.rpc(otherSales, "log_lead_activity", { p_lead_id: referred, p_kind: "note", p_body: "hi", p_follow_up_on: null }), /not found/);
     await expectDbError(t.rpc(otherSales, "set_lead_status", { p_lead_id: unrelated, p_status: "contacted", p_note: null }), /not found/);
-    await expectDbError(t.rpc(developer, "set_lead_follow_up", { p_lead_id: unrelated, p_follow_up_on: isoDate(1), p_note: null }), /permission/);
+    await expectDbError(t.rpc(developer, "set_lead_follow_up", { p_lead_id: unrelated, p_follow_up_on: await isoDate(1), p_note: null }), /permission/);
     await expectDbError(t.rpc(sales, "assign_lead", { p_lead_id: referred, p_owner: otherSales, p_note: null }), /permission/);
     await expectDbError(t.rpc(manager, "assign_lead", { p_lead_id: referred, p_owner: developer, p_note: null }), /only by active sales/);
     // Contacting a new enquiry marked it contacted.
@@ -141,8 +144,8 @@ describe("access", () => {
   it("validates activities and follow-up dates", async () => {
     await expectDbError(t.rpc(sales, "log_lead_activity", { p_lead_id: referred, p_kind: "note", p_body: "  ", p_follow_up_on: null }), /write the note/);
     await expectDbError(t.rpc(sales, "log_lead_activity", { p_lead_id: referred, p_kind: "status_change", p_body: "x", p_follow_up_on: null }), /Choose note/);
-    await expectDbError(t.rpc(sales, "set_lead_follow_up", { p_lead_id: referred, p_follow_up_on: isoDate(-2), p_note: null }), /today or a later/);
-    await expectDbError(t.rpc(sales, "set_lead_follow_up", { p_lead_id: referred, p_follow_up_on: isoDate(400), p_note: null }), /next year/);
+    await expectDbError(t.rpc(sales, "set_lead_follow_up", { p_lead_id: referred, p_follow_up_on: await isoDate(-2), p_note: null }), /today or a later/);
+    await expectDbError(t.rpc(sales, "set_lead_follow_up", { p_lead_id: referred, p_follow_up_on: await isoDate(400), p_note: null }), /next year/);
   });
 });
 
@@ -183,10 +186,10 @@ describe("owner and attribution", () => {
 
   it("records who typed in a staff enquiry and credits a sales agent for it", async () => {
     const bySales = await t.rpc<string>(sales, "create_lead", {
-      p_lead: { name: "Walk-in Ravi", phone: "98111 22233", service: "ecommerce", follow_up_on: isoDate(2), owner_id: manager },
+      p_lead: { name: "Walk-in Ravi", phone: "98111 22233", service: "ecommerce", follow_up_on: await isoDate(2), owner_id: manager },
     });
     // Sales cannot pick another owner.
-    expect(await lead(bySales)).toMatchObject({ source: "staff_entry", created_by: sales, referred_by: sales, assigned_to: sales, follow_up_on: isoDate(2) });
+    expect(await lead(bySales)).toMatchObject({ source: "staff_entry", created_by: sales, referred_by: sales, assigned_to: sales, follow_up_on: await isoDate(2) });
 
     const byManager = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Phone enquiry", phone: "98111 22244", service: "website", owner_id: otherSales } });
     expect(await lead(byManager)).toMatchObject({ source: "staff_entry", created_by: manager, referred_by: null, assigned_to: otherSales });
@@ -206,30 +209,30 @@ describe("owner and attribution", () => {
 
 describe("follow-ups and duplicates", () => {
   it("clears a due follow-up when the customer is contacted, unless a new date is set", async () => {
-    const id = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Due today", phone: "97000 00001", service: "website", follow_up_on: isoDate(0) } });
-    await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "whatsapp", p_body: "Sent brochure", p_follow_up_on: isoDate(5) });
-    expect((await lead(id)).follow_up_on).toBe(isoDate(5));
+    const id = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Due today", phone: "97000 00001", service: "website", follow_up_on: await isoDate(0) } });
+    await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "whatsapp", p_body: "Sent brochure", p_follow_up_on: await isoDate(5) });
+    expect((await lead(id)).follow_up_on).toBe(await isoDate(5));
     await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "note", p_body: "Wants Diwali offer", p_follow_up_on: null });
-    expect((await lead(id)).follow_up_on).toBe(isoDate(5));
+    expect((await lead(id)).follow_up_on).toBe(await isoDate(5));
     // A future follow-up stays when someone calls early.
     await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "call", p_body: "", p_follow_up_on: null });
-    expect((await lead(id)).follow_up_on).toBe(isoDate(5));
+    expect((await lead(id)).follow_up_on).toBe(await isoDate(5));
     // A due one is cleared by the contact.
     await t.admin("update leads set follow_up_on = current_date - 1 where id = $1", [id]);
     await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "call", p_body: "Done", p_follow_up_on: null });
     expect((await lead(id)).follow_up_on).toBeNull();
     await t.rpc(manager, "set_lead_status", { p_lead_id: id, p_status: "lost", p_note: "No budget" });
-    await expectDbError(t.rpc(manager, "set_lead_follow_up", { p_lead_id: id, p_follow_up_on: isoDate(1), p_note: null }), /Reopen/);
+    await expectDbError(t.rpc(manager, "set_lead_follow_up", { p_lead_id: id, p_follow_up_on: await isoDate(1), p_note: null }), /Reopen/);
   });
 
   it("sends each owner one reminder a day for due and overdue follow-ups", async () => {
-    const overdue = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Overdue lead", phone: "97000 00002", service: "website", follow_up_on: isoDate(0) } });
+    const overdue = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Overdue lead", phone: "97000 00002", service: "website", follow_up_on: await isoDate(0) } });
     await t.admin("update leads set follow_up_on = current_date - 2 where id = $1", [overdue]);
-    const later = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Later lead", phone: "97000 00003", service: "website", follow_up_on: isoDate(4) } });
-    await expectDbError(t.rpc(manager, "send_lead_follow_up_reminders", { p_today: isoDate(0) }), /permission denied/);
+    const later = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Later lead", phone: "97000 00003", service: "website", follow_up_on: await isoDate(4) } });
+    await expectDbError(t.rpc(manager, "send_lead_follow_up_reminders", { p_today: await isoDate(0) }), /permission denied/);
 
-    await t.rpc("service", "send_lead_follow_up_reminders", { p_today: isoDate(0) });
-    await t.rpc("service", "send_lead_follow_up_reminders", { p_today: isoDate(0) });
+    await t.rpc("service", "send_lead_follow_up_reminders", { p_today: await isoDate(0) });
+    await t.rpc("service", "send_lead_follow_up_reminders", { p_today: await isoDate(0) });
     const notes = await t.admin<{ title: string; link: string }>("select title, link from notifications where user_id = $1 and link = any($2)", [
       sales,
       [`/leads/${overdue}`, `/leads/${later}`],

@@ -85,7 +85,7 @@ describe("end-to-end workflow", () => {
       { kind: "commission_earned", amount: 336000 },
     ]);
 
-    // 7b. At completion the pooled shares are credited: developer 25%, manager 15%; the company keeps 30%.
+    // 7b. At completion, developer (25%) and manager (15%) shares are credited; the founder also receives 30% per payment.
     const shares = await t.admin<{ kind: string; beneficiary_id: string; amount: number }>(
       "select kind, beneficiary_id, amount::int from earnings_ledger where project_id = $1 and kind in ('developer_share', 'manager_share') order by kind",
       [projectId],
@@ -95,10 +95,15 @@ describe("end-to-end workflow", () => {
       { kind: "manager_share", beneficiary_id: manager, amount: 240000 },
     ]);
     const [{ company }] = await t.admin<{ company: number }>(
-      "select sum(amount)::int as company from payment_allocations where project_id = $1 and role = 'company'",
+      "select coalesce(sum(amount), 0)::int as company from payment_allocations where project_id = $1 and role = 'company'",
       [projectId],
     );
-    expect(company).toBe(480000);
+    expect(company).toBe(0);
+    const [{ founderShare }] = await t.admin<{ founderShare: number }>(
+      "select coalesce(sum(amount), 0)::int as \"founderShare\" from payment_allocations where project_id = $1 and role = 'founder'",
+      [projectId],
+    );
+    expect(founderShare).toBe(480000);
 
     // 8. No UPI ID yet → the commission is held, not paid and not moved to anyone else.
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: sales }), /Payout held: No UPI ID added/);

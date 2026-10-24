@@ -47,19 +47,21 @@ export function destinationTone(status: DestinationStatus) {
   return "warning" as const;
 }
 
-/** The split frozen on new projects: sales 30%, developer 25%, manager 15%, company 30%. */
-export const COMMISSION_SPLIT = { sales: 30, developer: 25, manager: 15, company: 30 } as const;
+/** New projects freeze this role split in Postgres; company is only the unassigned remainder. */
+export const COMMISSION_SPLIT = { sales: 30, developer: 25, manager: 15, founder: 30, company: 0 } as const;
 export type SplitRole = keyof typeof COMMISSION_SPLIT;
 
 /**
  * Split a confirmed, tax-exclusive amount (paise) the way the database does:
- * each staff share is rounded to the paisa, the company keeps the remainder.
- * Direct clients (no agent): the sales share goes to the founder / company.
+ * role shares are rounded to the paisa; the company keeps unassigned shares.
+ * A direct client has no sales beneficiary, so the sales portion stays with
+ * the company. Developer and manager amounts are paid only to assigned people.
  */
 export function splitPayment(base: number, split: Record<SplitRole, number> = COMMISSION_SPLIT, hasAgent = true): Record<SplitRole, number> {
   const share = (pct: number) => Math.round((base * pct) / 100);
   const sales = hasAgent ? share(split.sales) : 0;
   const developer = share(split.developer);
   const manager = share(split.manager);
-  return { sales, developer, manager, company: base - sales - developer - manager };
+  const founder = share(split.founder);
+  return { sales, developer, manager, founder, company: base - sales - developer - manager - founder };
 }

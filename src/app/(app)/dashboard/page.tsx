@@ -163,13 +163,29 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
       <Greeting name={firstName(user)} line="Call your clients, tap what happened, and add new ones.">
         <Button asChild size="lg" className="h-14 rounded-2xl px-6 text-lg font-extrabold">
           <Link href="/leads/new">
-            <UserPlus className="size-6" /> Add new client
+            <UserPlus className="size-6" /> Add a contact
           </Link>
         </Button>
       </Greeting>
       <Suspense fallback={null}>
         <Announcements />
       </Suspense>
+      <Card className="border-2 border-primary/30 bg-primary/5">
+        <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid gap-1">
+            <h2 className="text-xl font-black">Ready to move a client forward?</h2>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Start a project lead, choose a design, enter the client brief and add photos or files. You stay linked to the
+              referral. A manager confirms the written price and booking link; developers cannot start until the payment is verified.
+            </p>
+          </div>
+          <Button asChild size="lg" className="min-h-12 shrink-0 rounded-xl px-5 font-bold">
+            <Link href="/leads/new?intent=project">
+              <Rocket /> Create project lead
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
       <Suspense fallback={<TilesSkeleton n={5} />}>
         <SalesTiles userId={user.id} />
       </Suspense>

@@ -234,7 +234,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                       )}
                       {props.salesLeadMode && (
                         <Button size="lg" asChild>
-                          <Link href={`/leads/new?template=${encodeURIComponent(t.id)}`}>Add client with this design</Link>
+                          <Link href={`/leads/new?intent=project&template=${encodeURIComponent(t.id)}`}>Start project with this design</Link>
                         </Button>
                       )}
                       <Button variant="ghost" size="lg" onClick={() => copyCustomerLink(t.slug, props.mode === "browse" ? props.shareCode : null)} aria-label={`Copy customer preview link for ${t.name}`}>

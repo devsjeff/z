@@ -15,6 +15,7 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
   const templateParam = params.template;
   const selectedTemplate = getTemplate(typeof templateParam === "string" ? templateParam : null);
   const user = await requireCapability("leads.view");
+  const projectIntent = params.intent === "project" && can(user.role, "project.create");
   const manager = can(user.role, "leads.manage");
   const supabase = await createClient();
   const { data: owners } = manager
@@ -25,16 +26,18 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
     <div className="grid max-w-3xl gap-6">
       <PageHeader
         back={{ href: "/leads", label: user.role === "sales" ? "Client book" : "Enquiries" }}
-        title={user.role === "sales" ? "Add a contact" : "Add enquiry"}
+        title={projectIntent ? "Create a project lead" : user.role === "sales" ? "Add a contact" : "Add enquiry"}
         description={
-          user.role === "sales"
+          projectIntent
+            ? "Save the client and referral, then continue into the full project brief to choose pages, set the price for review, and attach optional files."
+            : user.role === "sales"
             ? "Save someone you are speaking with. Only their name and phone are needed; add the rest later. People you add are credited to you."
             : "For customers who called, messaged or walked in. You are recorded as the person who added it; choose who should follow it up."
         }
       />
       <Card>
         <CardContent className="pt-6">
-          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} isSales={user.role === "sales"} initialTemplate={selectedTemplate ?? null} />
+          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} isSales={user.role === "sales"} initialTemplate={selectedTemplate ?? null} startProjectAfterCreate={projectIntent} />
         </CardContent>
       </Card>
     </div>

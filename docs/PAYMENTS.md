@@ -87,26 +87,29 @@ Only after test mode works end to end:
 - **Changing the agent on a project** is possible only through `set_project_acquisition` by the founder or a manager, with a reason of at least 10 characters. A trigger refuses any other change to `acquisition`, `referral_agent_id`, `commission_percent` or `discount_percent`. Managers cannot credit themselves. Old and new agent and the reason are audited, and both agents are notified. Enquiries keep their original referrer permanently.
 - Commission and discount are internal: never shown on public pages, in `/portal`, or returned by `get_client_project*`.
 
-## Commission split (30 / 25 / 15 / 30)
+## Commission split (30 / 30 / 15 / 25)
 
-Every project created after migration `20261104000100` has `commission_split` frozen on it: **sales agent 30%, developer 25%, manager 15%, founder/company 30%**. Projects that existed before keep their original rule (agent commission only, plus the optional developer rule) — nothing historical is recalculated.
+Projects created after migration `20261113000100` freeze this split in Postgres: **referring Sales member 30%, founder 30%, assigned manager 15%, assigned developer 25%**. Old projects retain their earlier frozen terms; this migration does not recalculate their history.
 
-| Customer pays | Agent | Developer | Manager | Company |
+| Customer pays | Sales | Founder | Manager | Developer |
 |---|---|---|---|---|
-| ₹4,000 | ₹1,200 | ₹1,000 | ₹600 | ₹1,200 |
-| ₹5,000 | ₹1,500 | ₹1,250 | ₹750 | ₹1,500 |
-| ₹9,000 | ₹2,700 | ₹2,250 | ₹1,350 | ₹2,700 |
-| ₹16,000 | ₹4,800 | ₹4,000 | ₹2,400 | ₹4,800 |
+| ₹4,000 | ₹1,200 | ₹1,200 | ₹600 | ₹1,000 |
+| ₹5,000 | ₹1,500 | ₹1,500 | ₹750 | ₹1,250 |
+| ₹9,000 | ₹2,700 | ₹2,700 | ₹1,350 | ₹2,250 |
+| ₹16,000 | ₹4,800 | ₹4,800 | ₹2,400 | ₹4,000 |
 
 - **Per confirmed payment, from the money actually received.** The booking (30%) and the final balance are split separately when each is confirmed by Razorpay; together they equal the split of the total, so nothing is counted twice. Every split is written to the append-only `payment_allocations` table (one row per role per change).
 - **Partial payments:** payment links do not allow partial payment. If one happens anyway, nothing is allocated until that request is fully paid.
 - **Refunds and disputes:** the allocation follows the money we kept (`amount_paid − amount_refunded`; 0 while disputed). Each change adds negative (or reinstating) rows — history is never edited.
 - **Taxes:** if the accepted quote includes GST, the tax part (taxable ÷ total) is excluded from the base and recorded as `tax` — it is owed to the government, not split.
-- **Payment gateway fees** are not deducted from staff shares; the company absorbs them from its share.
-- **Rounding:** each staff share is rounded to the nearest paisa; the company share is the remainder, so the parts always add up to the payment exactly.
-- **When each share is credited:** the agent's 30% as soon as the payment is confirmed. Developer (25%) and manager (15%) shares collect per project and are credited when the project is **completed** (the existing policy for delivery pay; the booking is paid before anyone is assigned). A refund after completion adjusts them. Two developers share equally. The manager is the project's `manager_id` if that account is a manager.
-- **Direct clients** (no agent link — e.g. a customer who orders and pays on the website, or a walk-in): the 30% sales share goes to the **founder / company** (60% in total). These projects are owned by the founder, never routed to a sales person, and the founder or a manager assigns the developer once the booking is paid. Whether a payment had an agent is fixed when it is first split, so changing the agent later never adds commission to money already split.
-- **Nobody in a role** (e.g. a project the founder managed): that share also stays with the founder / company. It is never given to another staff member.
+- **Payment gateway fees** are not deducted from shares; the company absorbs them.
+- **Rounding:** each share is rounded to the nearest paisa; the company reserve is the remainder, so allocations always equal the tax-exclusive amount collected.
+- **When each share is credited:** Sales and founder shares are recorded as soon as a payment is confirmed. Developer (25%) and manager (15%) are allocated per payment but credited to assigned people when the project is **completed**. Two assigned developers share equally. The manager share goes to `manager_id` only when that profile has the manager role.
+- **Direct clients** without a valid Sales referral do not generate Sales commission. Their unassigned 30% Sales portion stays in the company reserve. The founder still receives the separately recorded 30%. Referral attribution is fixed for each payment, so a later change cannot create commission on money already split.
+- **Unassigned roles:** a developer or manager share without an assigned beneficiary stays unclaimed in the company reserve. It is never paid to another person automatically.
+- **Founder record:** the founder recipient is snapshotted on the project. Each founder earning is linked to the verified payment and project in the append-only earnings ledger. Refunds and disputes create reversals, never edits.
+
+Payment links are created server-side from the approved payment record. Public checkout and quote functions calculate and recheck the amount from the database package/quote; the browser cannot set the Razorpay amount. A template selects the design, not the price. The configured package and accepted quote determine the price.
 
 ## Commission ledger
 
@@ -114,14 +117,17 @@ Every project created after migration `20261104000100` has `commission_split` fr
 
 | Event | Entry |
 |---|---|
-| A payment request becomes `paid` with the full amount (provider-confirmed via `apply_payment_event`) | `commission_earned` = round(amount × project's frozen `commission_percent` ÷ 100). One per payment and agent (unique index), so a replayed webhook or a second paid event earns nothing more. |
+| A new-split payment is confirmed via `apply_payment_event` | `commission_earned` for the attributed Sales person and `commission_founder_earned` for the founder snapshot, each linked to that payment and project. Unique indexes and provider-event idempotency prevent duplicate entries. |
+| An older project payment is confirmed | `commission_earned` under that project's legacy frozen commission rule. |
 | A refund is confirmed (`amount_refunded` grows) | `commission_reversed` for the difference, at the same frozen rate |
+| A new-split founder amount is refunded or disputed | `commission_founder_reversed` for the matching amount |
 | The customer disputes the payment | `commission_reversed` for everything still earned (held) |
-| The dispute is won/closed | `commission_reinstated` |
+| The dispute is won/closed | `commission_reinstated` / `commission_founder_reinstated` |
+| A new-split project is completed | `developer_share` / `manager_share` entries for the assigned people, based on the project-linked confirmed-payment allocations |
 | A project is completed and the founder has set a developer rule | `developer_earned` (see below) |
 | Founder correction (e.g. after an attribution change) | `adjustment` with a reason (≥ 10 characters), audited |
 
-Rules: unpaid, partially paid, failed, expired or mismatched payments earn nothing. Direct customers (no agent) earn nothing. The rate is the one saved on the project when it was created (30% default today); changing the default later does not change existing projects. Changing the agent on a project affects payments confirmed afterwards; correct earlier entries with a founder adjustment. Entries from simulated payments are labelled *Simulated*.
+Rules: unpaid, partially paid, failed, expired or mismatched payments earn nothing. Direct customers have no Sales commission; the unassigned Sales amount remains in the company reserve, while the founder share still accrues. The split and founder recipient are saved on each new project; changing defaults later does not alter those terms. Changing attribution only affects unsplit future payments. Entries from simulated payments are labelled *Simulated*.
 
 **Developer compensation** is **off** until the founder sets it on *Staff payouts → Payout rules*: a fixed amount per completed project, or a percentage of the money collected. The rule is copied onto each project when its lead developer is assigned (`projects.developer_compensation`) and paid when the project reaches `completed`, split equally with a co-developer. Projects assigned while it was off never earn it retroactively.
 

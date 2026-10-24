@@ -41,7 +41,7 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 |---|---|---|
 | `profiles` | Staff and client accounts: name, email, role (`founder`, `manager`, `sales`, `developer`, `client`), phone, active flag, 8-character `referral_code` for sales/manager/founder | `id` → `auth.users` (restrict delete; deactivate instead) |
 | `clients` | Business and contact details, category (10 types), optional state / PIN code / address (for Maps links) | `created_by` → profiles |
-| `projects` | Request, status, priority, deadline, progress, links, frozen `original_submission`; internal attribution: `acquisition` (`agent` / `agent_referral` / `direct`), `referral_agent_id`, `commission_percent`, `discount_percent`, `lead_id`; design choice: `design_mode` (`template` / `custom` / NULL for older requests), `template_id`, `template_version`, `template_snapshot` (a CHECK keeps them consistent) | → clients, sales agent / developer / manager → profiles |
+| `projects` | Request, status, priority, deadline, progress, links, frozen `original_submission`; internal attribution: `acquisition` (`agent` / `agent_referral` / `direct`), `referral_agent_id`, `commission_percent`, `discount_percent`, `lead_id`; frozen commission split and `commission_founder_id`; design choice: `design_mode` (`template` / `custom` / NULL for older requests), `template_id`, `template_version`, `template_snapshot` (a CHECK keeps them consistent) | → clients, sales agent / developer / manager / founder share recipient → profiles |
 | `project_pages` | Selected pages with order, slug and default flag | → projects (cascade) |
 | `project_assets` | Storage path and metadata of uploaded files | → projects, clients |
 | `project_updates` | Comments, progress, blockers, revision requests; visibility `everyone` / `internal` | → projects, author → profiles |
@@ -63,11 +63,11 @@ All primary keys are UUIDs. Human-friendly references (`AOP-3F9A1C2B`, `PAY-…`
 | `quote_versions` | *Extra table:* immutable priced versions (package snapshot, line items, subtotal, adjustment + reason, GST, total, terms, valid until, who prepared/approved and why it changed). | → quotes, service_packages |
 | `maintenance_runs` | *Extra table:* log of each cleanup run (dry-run flag, summary, errors) | |
 | `attribution_reviews` | Conflicting referral links or a returning customer with a different agent, waiting for a founder/manager decision (`open` / `resolved` / `dismissed`) | → leads, projects, profiles |
-| `earnings_ledger` | Append-only commission / developer-pay entries (`ERN-…`): beneficiary, kind, project, payment, base amount, frozen rate, signed amount, payment mode. Written only by triggers and founder adjustments. Readable by the owner, managers and the founder. | → profiles, projects, payments |
+| `earnings_ledger` | Append-only commission / developer-pay entries (`ERN-…`): beneficiary, kind, project, payment, base amount, frozen rate, signed amount, payment mode. Includes per-payment founder entries and refund/dispute reversals. Written only by triggers and founder adjustments. Readable by the owner, managers and the founder. | → profiles, projects, payments |
 | `payouts` | Staff payout (`PO-…`): amount, status, method (`manual` / `razorpayx`), approver, transfer reference (unique), provider payout id. One open payout per person. | → profiles |
 | `payout_items` | Which ledger entries a payout contains; `released_at` is set when a payout is rejected, cancelled, failed or reversed. Partial unique index: an entry is in at most one live payout. | → payouts, earnings_ledger |
 | `payout_accounts` | Each person's payout UPI ID, account name, verification status (`unverified` / `pending_approval` / `verified` / `rejected`), who verified it, cooling-off end, RazorpayX contact / fund account / validation ids. Readable only by the person and the founder. | → profiles |
-| `payment_allocations` | Append-only split of every confirmed payment on new projects: sales / developer / manager / company / tax, with rate, base and reason (`confirmed`, `refund`, `dispute`, `reinstated`). Founder-only read. | → payments, projects |
+| `payment_allocations` | Append-only split of every confirmed payment on new projects: sales / founder / developer / manager / company reserve / tax, with rate, base and reason (`confirmed`, `refund`, `dispute`, `reinstated`). Founder-only read. | → payments, projects |
 
 Indexes cover status, assignee, sales agent, client, deadline (open projects only), payment status, issue status and assignee, and audit time and entity.
 

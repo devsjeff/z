@@ -28,6 +28,7 @@ describe("payout vocabulary", () => {
     expect(can("manager", "payouts.manage")).toBe(true);
     expect(can("sales", "payouts.manage")).toBe(false);
     expect(can("sales", "earnings.view")).toBe(true);
+    expect(can("founder", "earnings.view")).toBe(true);
     expect(can("client", "earnings.view")).toBe(false);
   });
 

@@ -74,6 +74,8 @@ export default async function EarningsPage() {
         description={
           user.role === "sales"
             ? "Your 30% commission on customer payments confirmed by Razorpay, at the rate frozen on each project. Refunds and disputes reverse it automatically."
+            : user.role === "founder"
+              ? "Your 30% founder share on confirmed payments for new projects, plus any Sales referral commission. Refunds and disputes adjust the record automatically."
             : user.role === "developer"
               ? "Your 25% share of confirmed customer payments on projects you build, credited when the project is completed. Refunds and disputes adjust it."
               : "Your 15% share of confirmed customer payments on projects you manage (plus any referral commission), credited when the project is completed."

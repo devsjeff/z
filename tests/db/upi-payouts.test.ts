@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, expectDbError, intakePayload, makeLegacyProject, payProject, verifyUpi, type TestDb } from "./harness";
 
 /**
- * 30 / 25 / 15 / 30 split, UPI payout destinations, held commissions and
+ * 30 / 30 / 15 / 25 split, UPI payout destinations, held commissions and
  * automatic payouts. No provider is called: RazorpayX results are fed in
  * through the same service-role functions the server uses.
  */
@@ -74,13 +74,13 @@ const balance = async (who: string) =>
     [who],
   ))[0];
 
-describe("commission split 30 / 25 / 15 / 30", () => {
+describe("commission split 30 / 30 / 15 / 25", () => {
   it.each([
     [400000, 120000, 100000, 60000, 120000],
     [500000, 150000, 125000, 75000, 150000],
     [900000, 270000, 225000, 135000, 270000],
     [1600000, 480000, 400000, 240000, 480000],
-  ])("INR %i paid in two stages → agent %i, developer %i, manager %i, company %i (no double counting)", async (total, agent, developer, mgr, company) => {
+  ])("INR %i paid in two stages → Sales %i, developer %i, manager %i, founder %i (no double counting)", async (total, agent, developer, mgr, founderShare) => {
     const id = await newProject(total);
     const [booking, final] = await completeProject(id);
 
@@ -93,32 +93,42 @@ describe("commission split 30 / 25 / 15 / 30", () => {
     expect(perPayment.map((p) => [p.payment_id, p.sum]).sort()).toEqual(paid.map((p) => [p.id, p.amount_paid]).sort());
     expect(new Set(perPayment.map((p) => p.payment_id))).toEqual(new Set([booking, final]));
 
-    expect(await allocations(id)).toEqual({ sales: agent, developer, manager: mgr, company });
-    expect(await credited(id)).toEqual({ commission_earned: agent, developer_share: developer, manager_share: mgr });
+    expect(await allocations(id)).toEqual({ sales: agent, developer, manager: mgr, founder: founderShare });
+    expect(await credited(id)).toEqual({ commission_earned: agent, commission_founder_earned: founderShare, developer_share: developer, manager_share: mgr });
     const shares = await t.admin<{ kind: string; beneficiary_id: string }>(
       "select kind, beneficiary_id from earnings_ledger where project_id = $1 and kind like '%_share'",
       [id],
     );
-    expect(shares).toEqual(expect.arrayContaining([{ kind: "developer_share", beneficiary_id: dev }, { kind: "manager_share", beneficiary_id: manager }]));
+    expect(shares).toEqual(expect.arrayContaining([
+      { kind: "developer_share", beneficiary_id: dev },
+      { kind: "manager_share", beneficiary_id: manager },
+    ]));
+    const founderEntries = await t.admin<{ beneficiary_id: string; payment_id: string; project_id: string }>(
+      "select beneficiary_id, payment_id, project_id from earnings_ledger where project_id = $1 and kind = 'commission_founder_earned'",
+      [id],
+    );
+    expect(founderEntries).toHaveLength(2);
+    expect(founderEntries.every((entry) => entry.beneficiary_id === founder && entry.payment_id && entry.project_id === id)).toBe(true);
   });
 
   it("credits the sales share at payment time but developer/manager shares only at completion", async () => {
     const id = await newProject(400000);
     await payProject(t, id, manager, founder);
-    expect(await allocations(id)).toEqual({ sales: 36000, developer: 30000, manager: 18000, company: 36000 });
-    expect(await credited(id)).toEqual({ commission_earned: 36000 });
+    expect(await allocations(id)).toEqual({ sales: 36000, developer: 30000, manager: 18000, founder: 36000 });
+    expect(await credited(id)).toEqual({ commission_earned: 36000, commission_founder_earned: 36000 });
     await t.rpc(manager, "assign_project_team", { p_project_id: id, p_developer_ids: `{${dev}}`, p_note: null });
     const pending = await t.query<{ role: string; amount: number }>(dev, "select role, amount::int from get_my_pending_shares() where project_id = $1", [id]);
     expect(pending).toEqual([{ role: "developer", amount: 30000 }]);
     expect(await t.query(otherSales, "select * from get_my_pending_shares()")).toEqual([]);
   });
 
-  it("gives the 30% sales share of direct clients to the founder / company and never to a sales person", async () => {
+  it("keeps a direct client's Sales share in the company reserve and still credits the founder's 30%", async () => {
     const id = await newProject(500000);
     await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "direct", p_agent_id: null, p_reason: "Walk-in customer at the office" });
     await completeProject(id);
-    expect(await allocations(id)).toEqual({ developer: 125000, manager: 75000, company: 300000 });
+    expect(await allocations(id)).toEqual({ developer: 125000, manager: 75000, founder: 150000, company: 150000 });
     expect((await credited(id)).commission_earned).toBeUndefined();
+    expect((await credited(id)).commission_founder_earned).toBe(150000);
   });
 
   it("decides the agent per payment, so a later attribution change never adds commission to money already split", async () => {
@@ -130,7 +140,7 @@ describe("commission split 30 / 25 / 15 / 30", () => {
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: await linkOf(booking), p_refund_id: "rfnd_direct1", p_refund_amount: 100000 }));
     const rows = await t.admin<{ role: string; amount: number }>("select role, sum(amount)::int as amount from payment_allocations where payment_id = $1 group by role", [booking]);
     expect(rows.find((r) => r.role === "sales")).toBeUndefined();
-    expect(await t.admin("select id from earnings_ledger where payment_id = $1", [booking])).toEqual([]);
+    expect(await t.admin("select id from earnings_ledger where payment_id = $1 and kind = 'commission_earned'", [booking])).toEqual([]);
   });
 
   it("routes a client who orders and pays on the website straight to the founder / managers, never to sales", async () => {
@@ -157,11 +167,12 @@ describe("commission split 30 / 25 / 15 / 30", () => {
     expect(await t.query(sales, "select id from projects where id = $1", [order.project_id])).toEqual([]);
     expect(await t.query(otherSales, "select id from leads where project_id = $1", [order.project_id])).toEqual([]);
 
-    // Booking paid through the provider: the 30% sales share goes to the founder / company.
+    // Booking paid through the provider: no Sales referral commission is created; the founder's 30% is recorded.
     const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
     await t.rpc("service", "attach_payment_link", { p_payment_id: order.payment_id, p_mode: "test", p_link_id: linkId, p_link_url: "https://rzp.io/i/d", p_expires_at: null, p_actor: founder });
     await t.rpc("service", "apply_payment_event", event({ p_link_id: linkId, p_amount: 120000 }));
-    expect(await allocations(order.project_id)).toEqual({ developer: 30000, manager: 18000, company: 72000 });
+    expect(await allocations(order.project_id)).toEqual({ developer: 30000, manager: 18000, founder: 36000, company: 36000 });
+    expect((await credited(order.project_id)).commission_founder_earned).toBe(36000);
     // The founder / managers assign the developer.
     await expectDbError(t.rpc(sales, "assign_project_team", { p_project_id: order.project_id, p_developer_ids: `{${dev}}`, p_note: null }), /permission|not found/);
     await t.rpc(manager, "assign_project_team", { p_project_id: order.project_id, p_developer_ids: `{${dev}}`, p_note: null });
@@ -184,13 +195,14 @@ describe("commission split 30 / 25 / 15 / 30", () => {
     const [booking, final] = await completeProject(id);
     // Refund INR 1,000 of the final payment after completion.
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: await linkOf(final), p_refund_id: "rfnd_split1", p_refund_amount: 100000 }));
-    expect(await allocations(id)).toEqual({ sales: 450000, developer: 375000, manager: 225000, company: 450000 });
-    expect(await credited(id)).toEqual({ commission_earned: 480000, commission_reversed: -30000, developer_share: 375000, manager_share: 225000 });
+    expect(await allocations(id)).toEqual({ sales: 450000, developer: 375000, manager: 225000, founder: 450000 });
+    expect(await credited(id)).toEqual({ commission_earned: 480000, commission_reversed: -30000,
+      commission_founder_earned: 480000, commission_founder_reversed: -30000, developer_share: 375000, manager_share: 225000 });
     // Dispute on the booking: everything from it is held, then reinstated.
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "payment.dispute.created", p_link_id: await linkOf(booking) }));
     expect((await allocations(id)).developer).toBe(375000 - 120000);
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "payment.dispute.won", p_link_id: await linkOf(booking) }));
-    expect(await allocations(id)).toEqual({ sales: 450000, developer: 375000, manager: 225000, company: 450000 });
+    expect(await allocations(id)).toEqual({ sales: 450000, developer: 375000, manager: 225000, founder: 450000 });
     const reasons = await t.admin<{ reason: string }>("select distinct reason from payment_allocations where project_id = $1", [id]);
     expect(reasons.map((r) => r.reason).sort()).toEqual(["confirmed", "dispute", "refund", "reinstated"]);
     // History is never edited.
@@ -206,6 +218,7 @@ describe("commission split 30 / 25 / 15 / 30", () => {
     // The split itself cannot be changed by an ordinary update.
     const fresh = await newProject(400000);
     await expectDbError(t.admin("update projects set commission_split = null where id = $1", [fresh]), /cannot be changed/);
+    await expectDbError(t.admin("update projects set commission_founder_id = $2 where id = $1", [fresh, manager]), /recipient of a project cannot be changed/);
   });
 });
 
@@ -377,8 +390,11 @@ describe("dashboards", () => {
       "select coalesce(sum(greatest(0, pay.amount_paid - pay.amount_refunded)), 0)::int as total from payments pay join projects p on p.id = pay.project_id where p.commission_split is null and pay.status in ('paid','refund_pending','partially_refunded','refunded')",
     );
     expect(Number(s.collected)).toBe(alloc.total + legacy.total);
-    const [byRole] = await t.admin<{ sales: number }>("select coalesce(sum(amount) filter (where role = 'sales'), 0)::int as sales from payment_allocations");
+    const [byRole] = await t.admin<{ sales: number; founder: number }>(
+      "select coalesce(sum(amount) filter (where role = 'sales'), 0)::int as sales, coalesce(sum(amount) filter (where role = 'founder'), 0)::int as founder from payment_allocations",
+    );
     expect(Number(s.allocated.sales)).toBe(byRole.sales);
+    expect(Number(s.allocated.founder)).toBe(byRole.founder);
     const [ledger] = await t.admin<{ total: number }>("select coalesce(sum(amount), 0)::int as total from earnings_ledger");
     expect(Number(s.staff_earned)).toBe(ledger.total);
     const balances = await t.query<{ total: number }>(

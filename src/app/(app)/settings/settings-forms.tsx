@@ -143,9 +143,9 @@ export function BusinessSettingsForm({
         <legend className="px-1 text-xs font-semibold text-muted-foreground">Internal only — never shown on the public website</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="commission">Agent commission (%)</Label>
+            <Label htmlFor="commission">Legacy Sales commission default (%)</Label>
             <Input id="commission" type="number" min={0} max={50} step={0.5} value={commission} onChange={(e) => setCommission(e.target.value)} />
-            <p className="text-xs text-muted-foreground">For projects filed by a sales agent or via their referral link.</p>
+            <p className="text-xs text-muted-foreground">For older projects that still use the legacy commission rule. New projects use the fixed 30% Sales / 30% founder / 15% manager / 25% assigned developer split.</p>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="discount">Direct-customer discount (%)</Label>
@@ -153,7 +153,7 @@ export function BusinessSettingsForm({
             <p className="text-xs text-muted-foreground">For customers who come to us directly (website or walk-in).</p>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">Changes apply to new projects. Existing projects keep the percentage they were created with.</p>
+        <p className="text-xs text-muted-foreground">The direct-customer discount applies to new direct requests. Existing commission terms stay frozen on each project.</p>
       </fieldset>
       <Button type="submit" className="w-fit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}

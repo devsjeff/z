@@ -46,7 +46,7 @@ describe("menu counts", () => {
     const badges = { tasks: 2, calls_due: 7, leads_new: 3, changes: 1, to_assign: 4, drafts: 5, payouts: 6 };
     const sales = navFor("sales");
     expect(badgeFor(sales.find((i) => i.href === "/calls")!, badges)).toBe(7);
-    expect(badgeFor(sales.find((i) => i.href === "/projects")!, badges)).toBe(5);
+    expect(sales.some((i) => i.href === "/projects")).toBe(false);
     expect(badgeFor(navFor("developer").find((i) => i.href === "/projects")!, badges)).toBe(1);
     expect(badgeFor(navFor("manager").find((i) => i.href === "/projects")!, badges)).toBe(4);
     expect(navFor("manager").find((i) => i.href === "/payouts")?.badge).toBeUndefined();

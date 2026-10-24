@@ -45,9 +45,9 @@ interface PayoutRow {
 interface Summary {
   collected: number;
   collected_simulated: number;
-  allocated: Partial<Record<"sales" | "developer" | "manager" | "company" | "tax", number>>;
+  allocated: Partial<Record<"sales" | "developer" | "manager" | "founder" | "company" | "tax", number>>;
   pending_completion: Partial<Record<"developer" | "manager", number>>;
-  unclaimed: Record<"sales" | "developer" | "manager", number>;
+  unclaimed: Partial<Record<"sales" | "developer" | "manager" | "founder", number>>;
   staff_earned: number;
   staff_paid: number;
   staff_in_payout: number;
@@ -126,7 +126,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
     <div className="grid gap-6">
       <PageHeader
         title="Staff payouts"
-        description="Every confirmed customer payment is split 30% sales, 25% developer, 15% manager, 30% company (projects from before the split keep their old rule). Money for anyone without a verified UPI ID stays held in the company account, still owed to them."
+        description="New projects allocate confirmed, tax-exclusive payments 30% to the referring Sales member, 30% to the founder, 15% to the assigned manager and 25% to assigned developers. Older projects keep their original terms; refunds and disputes adjust the ledger."
         actions={
           isFounder && (
             <div className="flex flex-wrap gap-2">
@@ -146,9 +146,9 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
       {sum && (
         <section className="grid gap-3">
           <h2 className="text-muted-foreground text-sm font-semibold">Where the money went (confirmed customer payments)</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <StatCard label="Confirmed client payments" value={formatMoney(sum.collected)} hint={sum.collected_simulated ? `+ ${formatMoney(sum.collected_simulated)} simulated` : "Net of refunds"} />
-            <StatCard label="Sales commissions (30%)" value={formatMoney(sum.allocated.sales ?? 0)} hint="Agent clients only — direct clients' share goes to the founder" />
+            <StatCard label="Sales commissions (30%)" value={formatMoney(sum.allocated.sales ?? 0)} hint="Only projects attributed to a referring Sales member" />
             <StatCard
               label="Developer shares (25%)"
               value={formatMoney(sum.allocated.developer ?? 0)}
@@ -160,9 +160,14 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
               hint={sum.pending_completion.manager ? `${formatMoney(sum.pending_completion.manager)} waiting for project completion` : undefined}
             />
             <StatCard
-              label="Founder / company share"
-              value={formatMoney((sum.allocated.company ?? 0) + sum.unclaimed.sales + sum.unclaimed.developer + sum.unclaimed.manager)}
-              hint="30% of every payment, 60% for direct clients (no agent). Never includes held staff money."
+              label="Founder share (30%)"
+              value={formatMoney(sum.allocated.founder ?? 0)}
+              hint="Recorded to the founder assigned when the project was created"
+            />
+            <StatCard
+              label="Company reserve"
+              value={formatMoney((sum.allocated.company ?? 0) + (sum.unclaimed.sales ?? 0) + (sum.unclaimed.developer ?? 0) + (sum.unclaimed.manager ?? 0) + (sum.unclaimed.founder ?? 0))}
+              hint="Unattributed Sales share and any role share without an assigned beneficiary"
             />
             <StatCard label="GST collected (not income)" value={formatMoney(sum.allocated.tax ?? 0)} />
             <StatCard label="Held — no verified UPI" value={formatMoney(heldTotal)} tone={heldTotal ? "warning" : "default"} hint="Owed to staff, kept in the company account" />

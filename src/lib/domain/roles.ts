@@ -86,7 +86,7 @@ export const CAPABILITIES = {
   "quotes.view": ["founder", "manager"],
   "quotes.manage": ["founder", "manager"],
   // Own commission / delivery pay (the database shows each person only their rows).
-  "earnings.view": ["sales", "developer", "manager"],
+  "earnings.view": ["sales", "developer", "manager", "founder"],
   "payouts.manage": ["manager", "founder"],
   "payouts.approve": ["founder"],
   // Team workspace: tasks for others, announcements, who has gone quiet.

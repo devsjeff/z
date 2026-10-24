@@ -26,7 +26,7 @@ import { PublicTeamCounts } from "./public-team-counts";
 export const metadata: Metadata = {
   title: { absolute: "ZEP Tech Solution — Business website design" },
   description:
-    "ZEP designs mobile-friendly informational websites for businesses across India. Browse sample designs and request a written quote without creating an account.",
+    "ZEP builds mobile-friendly business websites and scoped full-stack features for businesses across India. Browse sample designs and request a written quote.",
 };
 
 // Package prices come from the database; refresh the cached page every 5 minutes.
@@ -54,7 +54,7 @@ export default function HomePage() {
               A clear website for <Hl>your business.</Hl>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-white/70">
-              ZEP designs and builds mobile-friendly business websites that present your services and contact details. Browse sample designs and request a written quote; no online payment is collected from this website.
+              ZEP builds mobile-friendly business websites, with scoped full-stack options when you need a feature connected to business data. Browse sample designs and request a written quote; no online payment is collected from this website.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-13 rounded-full px-7 text-base tracking-wide uppercase">

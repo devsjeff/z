@@ -10,7 +10,7 @@ import { PUBLIC_HANDOVER_TEXT, PUBLIC_PAYMENT_NOTICE } from "../public-offer";
 
 export const metadata: Metadata = {
   title: "Website packages & pricing",
-  description: "Compare ZEP business website packages and request a written quote for an informational website.",
+  description: "Compare ZEP business website packages, including scoped full-stack websites with a Supabase or Firebase backend, and request a written quote.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -26,13 +26,14 @@ export default async function PricingPage() {
   const rows: Row[] = [
     { label: "Starting price", values: packages.map((p) => formatPackagePrice(p.displayPrice)) },
     { label: "Pages included", values: packages.map((p) => `Up to ${p.includedPages}`) },
-    { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
-    { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom") },
+    { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom", "fullstack-backend") },
+    { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom", "fullstack-backend") },
     { label: "Website handover checklist", values: packages.map((p) => (p.publicationGuidance ? "Included" : false)) },
-    { label: "Built with Next.js", values: yes("nextjs-seo", "premium-custom") },
-    { label: "SEO setup (titles, sitemap, robots)", values: packages.map((p, i) => (i === has("nextjs-seo") || i === has("premium-custom") ? true : "Basic titles")) },
+    { label: "Built with Next.js", values: yes("nextjs-seo", "premium-custom", "fullstack-backend") },
+    { label: "Supabase or Firebase backend", values: yes("fullstack-backend") },
+    { label: "SEO setup (titles, sitemap, robots)", values: packages.map((p, i) => (i === has("nextjs-seo") || i === has("premium-custom") || i === has("fullstack-backend") ? true : "Basic titles")) },
     { label: "Design", values: packages.map((p) => (p.slug === "premium-custom" ? "Made only for you" : "Ready design, your content")) },
-    { label: "Typical delivery", values: packages.map((p) => `~${p.deliveryDays} working days`) },
+    { label: "Typical delivery", values: packages.map((p) => (p.mode === "quote" ? "Confirmed in written quote" : `~${p.deliveryDays} working days`)) },
   ];
 
   return (

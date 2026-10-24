@@ -6,11 +6,11 @@ import { formatPackagePrice, TERMS_TEXT } from "@/lib/domain/website-packages";
 import { packageStartHref, type DisplayPackage } from "@/lib/queries/display-packages";
 import { PUBLIC_HANDOVER_TEXT } from "./public-offer";
 
-/** The four standard packages side by side, plus the custom-project option. */
+/** Configured packages side by side, plus the written-quote option. */
 export function PackageCards({ packages, compact = false }: { packages: DisplayPackage[]; compact?: boolean }) {
   return (
     <div className="grid gap-5">
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         {packages.map((p) => (
           <article
             key={p.slug}
@@ -41,7 +41,8 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
                 </li>
               ))}
               <li className="flex items-start gap-2 text-white/70">
-                <Clock className="mt-0.5 size-4 shrink-0 text-primary" /> About {p.deliveryDays} working days after we get your content
+                <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
+                {p.mode === "quote" ? "Timeline confirmed in your written quote" : `About ${p.deliveryDays} working days after we get your content`}
               </li>
               {p.publicationGuidance && (
                 <li className="flex items-start gap-2 text-white/70">

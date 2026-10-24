@@ -118,7 +118,7 @@ export function ServicesGrid({ limit }: { limit?: number }) {
             Everything you need to <Hl>grow digitally</Hl>
           </>
         }
-        text="We design and refresh informational business websites. Send an enquiry to discuss pages, content and a written quote."
+        text="We build mobile-friendly business websites, including scoped full-stack features. Send an enquiry to discuss pages, content and a written quote."
       />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ slug, lead, title, short, icon: Icon, points }) => (
@@ -370,7 +370,7 @@ export async function PackagesSection() {
         eyebrow="Pricing"
         title={
           <>
-            Four simple packages. <Hl>Clear prices.</Hl>
+            Website packages. <Hl>Clear prices.</Hl>
           </>
         }
         text="Compare website packages, browse sample designs and ask us for a written quote. An enquiry does not place an order or require payment."

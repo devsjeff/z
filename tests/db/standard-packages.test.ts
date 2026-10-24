@@ -24,14 +24,14 @@ describe("standard website packages", () => {
         base_price: String(p.price),
         included_pages: p.includedPages,
         delivery_days: p.deliveryDays,
-        mode: "instant",
+        mode: p.mode ?? "instant",
         is_active: true,
         // Every online order still needs founder approval before a payment link.
         checkout_preapproved: false,
       });
       expect(row.features, p.slug).toEqual(p.features);
     }
-    expect(rows.map((r) => Number(r.base_price) / 100)).toEqual([4000, 5000, 9000, 16000]);
+    expect(rows.map((r) => Number(r.base_price) / 100)).toEqual(WEBSITE_PACKAGES.map((p) => p.price / 100));
   });
 
   it("are visible to the public and priced by the database", async () => {
@@ -39,6 +39,11 @@ describe("standard website packages", () => {
     expect(pkgs.map((p) => [p.slug, Number(p.starting_total)])).toEqual(WEBSITE_PACKAGES.map((p) => [p.slug, p.price]));
     const [priced] = await t.query<{ result: { price: { total: number } } }>("anon", "select public.price_public_package('nextjs-seo', 0, '{}') as result");
     expect(Number(priced.result.price.total)).toBe(900000);
+    const [fullStack] = await t.query<{ result: { price: { total: number } } }>(
+      "anon",
+      "select public.price_public_package('fullstack-backend', 0, '{}') as result",
+    );
+    expect(Number(fullStack.result.price.total)).toBe(1000000);
   });
 
   it("can only be changed by the founder", async () => {

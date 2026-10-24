@@ -1,9 +1,10 @@
 import "server-only";
+import type { PackageMode } from "@/lib/domain/pricing";
 import { getPublicPackages } from "@/lib/queries/public-packages";
 import { WEBSITE_PACKAGES, type WebsitePackage } from "@/lib/domain/website-packages";
 
 /**
- * The four standard packages as shown on the public website.
+ * Configured packages as shown on the public website.
  *
  * Wording comes from src/lib/domain/website-packages.ts. The PRICE and whether
  * the package can be ordered online come from the database when it is
@@ -16,6 +17,7 @@ export interface DisplayPackage extends WebsitePackage {
   displayPrice: number;
   /** True when the package is active for online ordering in the database. */
   orderable: boolean;
+  mode: PackageMode;
 }
 
 const PUBLIC_PACKAGE_COPY: Record<string, Partial<WebsitePackage>> = {
@@ -50,6 +52,7 @@ export async function getDisplayPackages(): Promise<DisplayPackage[]> {
     return {
       ...p,
       ...PUBLIC_PACKAGE_COPY[p.slug],
+      mode: db?.mode ?? p.mode ?? "instant",
       displayPrice: db?.starting_total ?? p.price,
       includedPages: db?.included_pages ?? p.includedPages,
       deliveryDays: db?.delivery_days ?? p.deliveryDays,

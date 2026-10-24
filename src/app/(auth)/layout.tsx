@@ -1,11 +1,23 @@
-import { Code2, LayoutTemplate, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Code2, LayoutTemplate, ShieldCheck } from "lucide-react";
 import { ZepLogo } from "@/components/brand/zep-logo";
+import { Button } from "@/components/ui/button";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-6 p-6 md:p-10">
-        <ZepLogo />
+        <header className="flex items-center justify-between gap-3">
+          <Link href="/" aria-label="ZEP Tech Solution home" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <ZepLogo />
+          </Link>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/">
+              <ArrowLeft aria-hidden="true" />
+              Back to website
+            </Link>
+          </Button>
+        </header>
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl shadow-black/30 sm:p-8">{children}</div>
         </div>

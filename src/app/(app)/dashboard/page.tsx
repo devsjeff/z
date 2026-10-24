@@ -7,7 +7,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
-  FilePen,
   FolderKanban,
   Hammer,
   HandCoins,
@@ -19,7 +18,6 @@ import {
   MessageCircle,
   NotebookPen,
   PhoneCall,
-  Plus,
   Rocket,
   ShieldCheck,
   Undo2,
@@ -34,7 +32,7 @@ import type { Role } from "@/lib/domain/roles";
 import { STATUS_LABELS } from "@/lib/domain/project-status";
 import { isMyTurn, journeyStageOf, nextStep, type PaymentStage } from "@/lib/domain/project-flow";
 import { isOverdue } from "@/lib/format";
-import { DAILY_CALL_GOAL, DEVELOPER_QUICK_TODOS, SALES_QUICK_TODOS, TASK_AUDIENCE_LABELS, type TaskAudience } from "@/lib/domain/workspace";
+import { DEVELOPER_QUICK_TODOS, TASK_AUDIENCE_LABELS, type TaskAudience } from "@/lib/domain/workspace";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -173,30 +171,22 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
         <Announcements />
       </Suspense>
       <Suspense fallback={<TilesSkeleton n={5} />}>
-        <SalesTiles scope={scope} />
+        <SalesTiles userId={user.id} />
       </Suspense>
       <Suspense fallback={null}>
-        <SalesQuick user={user} />
+        <SalesQuick />
       </Suspense>
       <section className="grid gap-4">
         <Suspense fallback={<SectionSkeleton rows={3} tall />}>
           <SalesCalls user={user} />
         </Suspense>
       </section>
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section className="grid content-start gap-4">
-          <SectionTitle icon={ListChecks} title="Tasks from your manager" href="/tasks" />
-          <Suspense fallback={<SectionSkeleton rows={2} />}>
-            <MyTasksSection emptyText="No tasks from your manager right now." />
-          </Suspense>
-        </section>
-        <section className="grid content-start gap-4">
-          <SectionTitle icon={NotebookPen} title="My to-do list" hint="Tap a button to add, tick when done. Only you see this." />
-          <Suspense fallback={<SectionSkeleton rows={2} />}>
-            <MyNotesSection user={user} quick={SALES_QUICK_TODOS} />
-          </Suspense>
-        </section>
-      </div>
+      <section className="grid content-start gap-4">
+        <SectionTitle icon={ListChecks} title="Tasks from your manager" href="/tasks" />
+        <Suspense fallback={<SectionSkeleton rows={2} />}>
+          <MyTasksSection emptyText="No tasks from your manager right now." />
+        </Suspense>
+      </section>
       <Suspense fallback={null}>
         <SalesMoney user={user} />
       </Suspense>
@@ -208,35 +198,27 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
           <SalesPayments scope={scope} />
         </Suspense>
       </div>
-      <Suspense fallback={<SectionSkeleton rows={4} />}>
-        <SalesProjects scope={scope} />
-      </Suspense>
     </>
   );
 }
 
-async function SalesTiles({ scope }: { scope: DashboardScope }) {
-  const [badges, { rows, payments }] = await Promise.all([getMyBadges(), getOpenProjects(scope, "updated")]);
-  const unpaid = rows.filter((p) => payments[p.id] === "link_sent").length;
+async function SalesTiles({ userId }: { userId: string }) {
+  const [badges, leads] = await Promise.all([getMyBadges(), salesLeadCounts(userId)]);
   const tiles: Tile[] = [
     { label: "Calls to make", count: badges.calls_due ?? 0, href: "/calls", icon: PhoneCall, tone: "red", hint: "Due today or late" },
     { label: "New clients", count: badges.leads_new ?? 0, href: "/leads?status=new&owner=me", icon: Inbox, tone: "amber", hint: "Not called yet" },
+    { label: "Interested", count: leads.qualified, href: "/leads?status=qualified&owner=me", icon: CheckCircle2, tone: "green", hint: "Want to hear more" },
     { label: "My tasks", count: badges.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet", hint: "From your manager" },
-    { label: "Not paid yet", count: unpaid, href: "/projects?status=active", icon: BadgeIndianRupee, tone: "blue", hint: "Remind the customer" },
-    { label: "Drafts to finish", count: badges.drafts ?? 0, href: "/projects?status=draft", icon: FilePen, tone: "slate", hint: "Submit to start work" },
   ];
-  return <BigTiles tiles={tiles} className="xl:grid-cols-5" />;
+  return <BigTiles tiles={tiles} className="xl:grid-cols-4" />;
 }
 
-async function SalesQuick({ user }: { user: CurrentUser }) {
-  const link = await myReferralLink(user.id);
+function SalesQuick() {
   const actions: QuickAction[] = [
-    { label: "Add client", href: "/leads/new", icon: UserPlus, primary: true },
-    { label: "Today's calls", href: "/calls", icon: PhoneCall },
-    link
-      ? { label: "Share my link", href: `https://wa.me/?text=${encodeURIComponent(`Get a website for your business: ${link}`)}`, icon: MessageCircle, external: true }
-      : { label: "My clients", href: "/leads", icon: Inbox },
-    { label: "New project", href: "/projects/new", icon: Plus },
+    { label: "Client history", href: "/leads?status=all&owner=me", icon: Inbox },
+    { label: "Interested clients", href: "/leads?status=qualified&owner=me", icon: CheckCircle2 },
+    { label: "Follow-ups", href: "/leads?due=upcoming&owner=me", icon: CalendarClock },
+    { label: "Website designs", href: "/templates", icon: LayoutTemplate },
   ];
   return <QuickActions actions={actions} />;
 }
@@ -249,7 +231,7 @@ async function SalesCalls({ user }: { user: CurrentUser }) {
       {data === null ? (
         <p className="text-sm text-muted-foreground">The call list needs the latest database update.</p>
       ) : (
-        <CallList leads={data.due} callsToday={data.callsToday} goal={DAILY_CALL_GOAL} later={data.later} limit={6} />
+        <CallList leads={data.due} callsToday={data.callsToday} later={data.later} limit={6} />
       )}
     </>
   );
@@ -302,7 +284,7 @@ async function SalesPipeline({ user }: { user: CurrentUser }) {
     { label: "New", value: leads.newEnquiries, status: "new", color: "bg-slate-400" },
     { label: "Contacted", value: leads.contacted, status: "contacted", color: "bg-sky-400" },
     { label: "Interested", value: leads.qualified, status: "qualified", color: "bg-violet-400" },
-    { label: "Price sent", value: leads.quotesSent, status: "quote_sent", color: "bg-amber-400" },
+    { label: "Proposal sent", value: leads.quotesSent, status: "quote_sent", color: "bg-amber-400" },
     { label: "Said yes", value: leads.won, status: "won", color: "bg-emerald-400" },
   ];
   const max = Math.max(1, ...steps.map((s) => s.value));
@@ -335,20 +317,6 @@ async function SalesPayments({ scope }: { scope: DashboardScope }) {
   const { rows, payments } = await getOpenProjects(scope, "updated");
   const stages = rows.filter((p) => p.status !== "draft" && payments[p.id]).map((p) => payments[p.id]);
   return <PaymentMix payments={stages} title="Have my clients paid?" description="Payment state of your open projects." />;
-}
-
-async function SalesProjects({ scope }: { scope: DashboardScope }) {
-  const { rows, payments } = await getOpenProjects(scope, "updated");
-  return (
-    <FlowProjectList
-      title="My projects"
-      description="“Next” says who has to act."
-      projects={myTurnFirst(rows, payments, "sales").slice(0, 12)}
-      payments={payments}
-      role="sales"
-      emptyText="You haven't created any project requests yet."
-    />
-  );
 }
 
 /* ------------------------------------------------------------------ developer */

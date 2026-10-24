@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/forms/native-select";
 import { ToneBadge } from "@/components/status-badges";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
+import type { SiteTemplate } from "@/lib/site-templates/types";
 import { LEAD_SERVICES, LEAD_STATUS_LABELS, SERVICE_LABELS, phoneKey, type LeadDuplicate } from "@/lib/domain/leads";
 import { createLeadAction, findDuplicatesAction, type NewLeadInput } from "../actions";
 
@@ -27,6 +28,7 @@ const EMPTY: Required<NewLeadInput> = {
   message: "",
   ownerId: "",
   followUpOn: "",
+  templateId: "",
 };
 
 function Field({ id, label, optional, error, children }: { id: string; label: string; optional?: boolean; error?: string; children: React.ReactNode }) {
@@ -42,8 +44,11 @@ function Field({ id, label, optional, error, children }: { id: string; label: st
   );
 }
 
-export function NewLeadForm({ today, owners, canChooseOwner }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean }) {
-  const [v, setV] = useState(EMPTY);
+export function NewLeadForm({ today, owners, canChooseOwner, initialTemplate }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null }) {
+  const [v, setV] = useState(() => ({
+    ...EMPTY,
+    ...(initialTemplate ? { templateId: initialTemplate.id, category: initialTemplate.category } : {}),
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dups, setDups] = useState<{ key: string; rows: LeadDuplicate[] } | null>(null);
   const [pending, start] = useTransition();
@@ -129,6 +134,16 @@ export function NewLeadForm({ today, owners, canChooseOwner }: { today: string; 
           </Field>
         )}
       </div>
+      {initialTemplate && v.templateId === initialTemplate.id && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
+          <div>
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Selected design</p>
+            <p className="font-bold">{initialTemplate.name} · {CATEGORY_LABELS[initialTemplate.category]}</p>
+            <p className="text-sm text-muted-foreground">This attaches the sample design choice to the enquiry. It does not publish a client website.</p>
+          </div>
+          <Link href={`/templates/${initialTemplate.slug}`} className="text-sm font-bold text-primary hover:underline">View design</Link>
+        </div>
+      )}
       <Field id="message" label="Notes" optional error={errors.message}>
         <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder="Pages, features, budget range, how they heard about us…" />
       </Field>

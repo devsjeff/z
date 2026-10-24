@@ -10,6 +10,8 @@ import { DESIGN_TIER_LABELS, DESIGN_TIERS, getWebsitePackage, WEBSITE_PACKAGES, 
 import { searchTemplates, SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { latestTemplates, STYLE_LABELS, STYLE_TAGS, templateStyles, templateTier, type StyleTag } from "@/lib/site-templates/tiers";
 import type { SiteTemplate } from "@/lib/site-templates/types";
+import { getAppOrigin } from "@/lib/app-url";
+import { TemplateShareButtons } from "@/components/site-templates/template-share-buttons";
 import { OrderSteps } from "../order-steps";
 import { categoryIcon } from "../site-data";
 
@@ -33,6 +35,7 @@ function packageFor(t: SiteTemplate) {
 
 export default async function DesignsPage({ searchParams }: PageProps<"/designs">) {
   const sp = await searchParams;
+  const appOrigin = await getAppOrigin();
   const q = one(sp.q).trim();
   const rawCategory = one(sp.category);
   const category = rawCategory && isCategory(rawCategory) && rawCategory !== "other" ? rawCategory : "";
@@ -251,6 +254,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                         </Link>
                       </Button>
                     </div>
+                    <TemplateShareButtons url={`${appOrigin}/demo/${t.slug}`} title={t.name} />
                     {!pkg && (
                       <p className="text-[11px] text-white/45">
                         Suggested package: {packageFor(t).name}. We confirm your scope and total in writing.

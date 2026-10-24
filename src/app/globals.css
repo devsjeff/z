@@ -99,6 +99,16 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  select {
+    color-scheme: dark;
+  }
+
+  select option,
+  select optgroup {
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
   body {
     @apply bg-background text-foreground;
   }

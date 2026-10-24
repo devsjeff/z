@@ -57,10 +57,11 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
         mode="browse"
         initialCategory={category && isCategory(category) && category !== "other" ? category : ""}
         canSelect={canSelect}
+        salesLeadMode={user.role === "sales"}
         returnProjectId={project?.id ?? null}
         canDownloadAll={canDownloadAll}
         downloadableTemplateIds={downloadableTemplateIds}
-        shareCode={user.role === "developer" ? null : await getMyReferralCode(user.id)}
+        shareCode={user.role === "sales" ? await getMyReferralCode(user.id) : null}
       />
     </div>
   );

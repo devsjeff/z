@@ -3,7 +3,6 @@ import Link from "next/link";
 import { CalendarClock, UserPlus } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { getCallList } from "@/lib/queries/workspace";
-import { DAILY_CALL_GOAL } from "@/lib/domain/workspace";
 import { Button } from "@/components/ui/button";
 import { DbUpdateNotice } from "@/components/db-update-notice";
 import { CallList } from "@/components/workspace/call-list";
@@ -32,7 +31,7 @@ export default async function CallsPage() {
       {data === null ? (
         <DbUpdateNotice feature="The call list" />
       ) : (
-        <CallList leads={data.due} callsToday={data.callsToday} goal={DAILY_CALL_GOAL} later={data.later} />
+        <CallList leads={data.due} callsToday={data.callsToday} later={data.later} />
       )}
     </div>
   );

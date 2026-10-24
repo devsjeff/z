@@ -111,6 +111,36 @@ export const getTeamActivity = cache(async (): Promise<TeamMemberActivity[]> => 
   return error ? [] : ((data ?? []) as TeamMemberActivity[]);
 });
 
+export interface SalesCallStat {
+  user_id: string;
+  full_name: string;
+  is_active: boolean;
+  calls_today: number;
+  calls_all_time: number;
+}
+
+export interface SalesCallReport {
+  people: SalesCallStat[];
+  callsToday: number;
+  callsAllTime: number;
+}
+
+/** Manager/founder-only aggregate. The database RPC enforces that boundary. */
+export const getSalesCallReport = cache(async (): Promise<SalesCallReport | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_sales_call_stats");
+  if (error) return null;
+  const rows = (data ?? []) as SalesCallStat[];
+  const people = rows.map((stat) => {
+    return { ...stat, calls_today: Number(stat.calls_today) || 0, calls_all_time: Number(stat.calls_all_time) || 0 };
+  });
+  return {
+    people,
+    callsToday: people.reduce<number>((total, person) => total + person.calls_today, 0),
+    callsAllTime: people.reduce<number>((total, person) => total + person.calls_all_time, 0),
+  };
+});
+
 /* ------------------------------------------------------------------ sales call list */
 
 export interface CallLead {

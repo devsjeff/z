@@ -91,7 +91,6 @@ describe("dashboard blocks", () => {
           },
         ]}
         callsToday={4}
-        goal={20}
         later={2}
       />,
     );

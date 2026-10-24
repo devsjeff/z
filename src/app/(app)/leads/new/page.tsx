@@ -6,10 +6,14 @@ import { todayIso } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { NewLeadForm } from "./new-lead-form";
+import { getTemplate } from "@/lib/site-templates/catalog";
 
 export const metadata: Metadata = { title: "Add enquiry" };
 
-export default async function NewLeadPage() {
+export default async function NewLeadPage({ searchParams }: PageProps<"/leads/new">) {
+  const params = await searchParams;
+  const templateParam = params.template;
+  const selectedTemplate = getTemplate(typeof templateParam === "string" ? templateParam : null);
   const user = await requireCapability("leads.view");
   const manager = can(user.role, "leads.manage");
   const supabase = await createClient();
@@ -30,7 +34,7 @@ export default async function NewLeadPage() {
       />
       <Card>
         <CardContent className="pt-6">
-          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} />
+          <NewLeadForm today={todayIso()} owners={(owners ?? []) as { id: string; full_name: string }[]} canChooseOwner={manager} initialTemplate={selectedTemplate ?? null} />
         </CardContent>
       </Card>
     </div>

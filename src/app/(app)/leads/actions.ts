@@ -6,6 +6,7 @@ import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/a
 import { parsePhone, PHONE_HELP } from "@/lib/domain/contact";
 import { BUSINESS_CATEGORIES } from "@/lib/domain/page-templates";
 import { LEAD_SERVICES, LEAD_STATUSES, LOGGABLE_ACTIVITY_KINDS, type LeadDuplicate } from "@/lib/domain/leads";
+import { getTemplate } from "@/lib/site-templates/catalog";
 
 const uuid = z.uuid();
 const isoDate = z.iso.date();
@@ -80,6 +81,7 @@ const newLeadSchema = z.object({
   message: z.string().trim().max(2000),
   ownerId: z.union([uuid, z.literal("")]),
   followUpOn: z.union([isoDate, z.literal("")]),
+  templateId: z.string().trim().max(80),
 }).superRefine((value, ctx) => {
   if (value.message.length + value.businessLinks.length + (value.businessLinks ? 19 : 0) > 2000) {
     ctx.addIssue({ code: "custom", path: ["businessLinks"], message: "Shorten the notes or links so they fit in the enquiry record." });
@@ -96,6 +98,7 @@ export async function createLeadAction(input: NewLeadInput): Promise<ActionResul
     return fail("Please check the highlighted fields.", fieldErrors);
   }
   const d = parsed.data;
+  if (d.templateId && !getTemplate(d.templateId)) return fail("Choose a design from the template gallery.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_lead", {
     p_lead: {
@@ -106,6 +109,7 @@ export async function createLeadAction(input: NewLeadInput): Promise<ActionResul
       category: d.category,
       city: d.city,
       service: d.service,
+      template_id: d.templateId || null,
       message: [d.message, d.businessLinks && `Business links:\n${d.businessLinks}`].filter(Boolean).join("\n\n"),
       // The database ignores owner_id unless the caller is a manager or founder.
       owner_id: d.ownerId,

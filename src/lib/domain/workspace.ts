@@ -19,9 +19,6 @@ export const SALES_QUICK_TODOS = [
 
 export const DEVELOPER_QUICK_TODOS = ["Share preview link", "Update progress", "Ask manager about content", "Test on phone"] as const;
 
-/** Calls a sales person aims to make in a day (shown as a progress bar). */
-export const DAILY_CALL_GOAL = 20;
-
 export const CALL_OUTCOMES = ["interested", "call_back", "no_answer", "busy", "not_interested", "wrong_number"] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 

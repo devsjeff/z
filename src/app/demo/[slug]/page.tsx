@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTemplateBySlug, SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import { SiteRenderer } from "@/components/site-templates/site-renderer";
+import { DemoSalesAction } from "@/components/site-templates/demo-sales-action";
 
 /**
  * PUBLIC, customer-safe design preview. It renders only the fixed sample
@@ -31,6 +32,7 @@ export default async function DemoPage({ params }: PageProps<"/demo/[slug]">) {
   return (
     <main lang="en" className="min-h-svh">
       <SiteRenderer template={template} />
+      <DemoSalesAction templateId={template.id} />
     </main>
   );
 }

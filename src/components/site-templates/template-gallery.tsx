@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Download, ExternalLink, Eye, PencilRuler, Search } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Eye, MessageCircle, PencilRuler, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -38,10 +38,16 @@ function selectHref(templateId: string, returnProjectId: string | null | undefin
   return returnProjectId ? `/projects/${returnProjectId}/edit?template=${templateId}` : `/projects/new?template=${templateId}`;
 }
 
+function whatsappTemplateHref(slug: string, shareCode?: string | null) {
+  const url = customerLink(slug, shareCode);
+  return `https://wa.me/?text=${encodeURIComponent(`Take a look at this website design sample: ${url}`)}`;
+}
+
 type BrowseProps = {
   mode: "browse";
   initialCategory?: BusinessCategory | "";
   canSelect: boolean;
+  salesLeadMode?: boolean;
   returnProjectId?: string | null;
   canDownloadAll?: boolean;
   downloadableTemplateIds?: string[];
@@ -226,9 +232,21 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                           <Link href={selectHref(t.id, props.returnProjectId)}>Select template</Link>
                         </Button>
                       )}
+                      {props.salesLeadMode && (
+                        <Button size="lg" asChild>
+                          <Link href={`/leads/new?template=${encodeURIComponent(t.id)}`}>Add client with this design</Link>
+                        </Button>
+                      )}
                       <Button variant="ghost" size="lg" onClick={() => copyCustomerLink(t.slug, props.mode === "browse" ? props.shareCode : null)} aria-label={`Copy customer preview link for ${t.name}`}>
-                        <Copy /> Link
+                        <Copy /> Copy link
                       </Button>
+                      {props.salesLeadMode && (
+                        <Button variant="ghost" size="lg" asChild>
+                          <a href={whatsappTemplateHref(t.slug, props.shareCode)} target="_blank" rel="noopener noreferrer">
+                            <MessageCircle /> WhatsApp
+                          </a>
+                        </Button>
+                      )}
                     </>
                   )}
                 </div>
@@ -272,6 +290,13 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                     <Button variant="outline" size="sm" onClick={() => copyCustomerLink(previewing.slug, props.mode === "browse" ? props.shareCode : null)}>
                       <Copy /> Copy link
                     </Button>
+                    {props.mode === "browse" && props.salesLeadMode && (
+                      <Button variant="outline" size="sm" asChild>
+                        <a href={whatsappTemplateHref(previewing.slug, props.shareCode)} target="_blank" rel="noopener noreferrer">
+                          <MessageCircle /> WhatsApp
+                        </a>
+                      </Button>
+                    )}
                     {props.mode === "pick" ? (
                       <Button
                         size="sm"
@@ -288,6 +313,11 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                           <Link href={selectHref(previewing.id, props.returnProjectId)}>Select template</Link>
                         </Button>
                       )
+                    )}
+                    {props.mode === "browse" && props.salesLeadMode && (
+                      <Button size="sm" asChild>
+                        <Link href={`/leads/new?template=${encodeURIComponent(previewing.id)}`}>Add client with this design</Link>
+                      </Button>
                     )}
                   </>
                 }

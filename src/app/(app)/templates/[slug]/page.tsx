@@ -63,6 +63,11 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
                 <Link href={selectHref}>Select template</Link>
               </Button>
             )}
+            {user.role === "sales" && (
+              <Button asChild>
+                <Link href={`/leads/new?template=${encodeURIComponent(template.id)}`}>Create enquiry with this design</Link>
+              </Button>
+            )}
           </>
         }
       />

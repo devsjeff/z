@@ -84,13 +84,11 @@ function callbackChoices(now = new Date()) {
 export function CallList({
   leads,
   callsToday,
-  goal,
   later,
   limit,
 }: {
   leads: CallItem[];
   callsToday: number;
-  goal: number;
   later: number;
   /** Show only the first N (dashboard). */
   limit?: number;
@@ -107,22 +105,21 @@ export function CallList({
   const shown = visible.filter((l) => filter === "all" || (l.category ?? "other") === filter);
   const list = limit ? shown.slice(0, limit) : shown;
   const made = callsToday + doneCount;
-  const pct = Math.min(100, Math.round((made / Math.max(1, goal)) * 100));
+  const pace = made >= 60 ? "green" : made <= 20 ? "red" : "yellow";
 
   return (
     <div className="grid gap-4">
       <div className="rounded-2xl border-2 bg-card p-4">
         <div className="flex items-end justify-between gap-3">
-          <p className="text-base font-extrabold">
-            Calls made today: <span className="text-2xl font-black text-primary tabular-nums">{made}</span>
-            <span className="text-muted-foreground"> / {goal}</span>
-          </p>
+          <p className="text-base font-extrabold">Calls made today</p>
+          <span className={cn(
+            "rounded-full px-3 py-1 text-2xl font-black tabular-nums",
+            pace === "red" && "bg-red-500/15 text-red-300",
+            pace === "yellow" && "bg-amber-400/15 text-amber-200",
+            pace === "green" && "bg-emerald-500/15 text-emerald-300",
+          )}>{made}</span>
           <p className="text-sm font-bold text-muted-foreground">{visible.length} left to call</p>
         </div>
-        <div className="mt-2 h-4 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={made} aria-valuemin={0} aria-valuemax={goal} aria-label="Calls made today">
-          <div className={cn("h-full rounded-full transition-all", pct >= 100 ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} />
-        </div>
-        {pct >= 100 && <p className="mt-2 text-sm font-bold text-emerald-300">Target done for today. Great work!</p>}
       </div>
 
       {categories.length > 1 && (

@@ -95,7 +95,8 @@ export function TaskComposer({ people, label = "New task" }: { people: PersonOpt
         >
           <div className="grid gap-1.5">
             <Label htmlFor="task-title" className="text-base font-bold">What should they do?</Label>
-            <input id="task-title" className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} required placeholder="e.g. Call 10 gyms in Pune" />
+            <input id="task-title" className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} required placeholder="e.g. Call 50 gym owners today" />
+            <p className="text-xs text-muted-foreground">Choose “All sales” and set today as the due date for a team-wide daily task. Call totals are tracked separately.</p>
           </div>
           <div className="grid gap-1.5">
             <Label className="text-base font-bold">For whom?</Label>

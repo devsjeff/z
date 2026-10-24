@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -15,7 +16,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <div className="grid gap-6">
       <div className="grid gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-        <p className="text-sm text-muted-foreground">Use the email address your founder invited.</p>
+        <p className="text-sm text-muted-foreground">
+          Use the email address from your team invitation. Account access is created after a manager or founder approves an application. Already applied? Wait for the team to contact you; you do not need to apply again. New to ZEP?{" "}
+          <Link href="/careers#open-roles" className="text-primary underline-offset-4 hover:underline">
+            Apply for a role
+          </Link>
+          .
+        </p>
       </div>
       {!isSupabaseConfigured() && (
         <Alert>

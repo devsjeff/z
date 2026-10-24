@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/format";
 import { DeleteApplicationButton } from "./delete-button";
 import { ApproveApplicationButton } from "./approve-button";
 import { CareerApplicationReviewForm } from "./review-form";
@@ -16,6 +15,11 @@ type Application = { id: string; reference: string; role: string; full_name: str
 const APPLICATION_ROLES = ["web_developer", "business_development_associate"] as const;
 type ApplicationRole = (typeof APPLICATION_ROLES)[number];
 const roleName = (role: string) => role === "web_developer" ? "Web Developer" : "Business Development Associate";
+const applicationDateTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 export default async function CareerApplicationsPage({ searchParams }: PageProps<"/careers/applications">) {
   const actor = await requireRole("manager", "founder");
@@ -23,7 +27,7 @@ export default async function CareerApplicationsPage({ searchParams }: PageProps
   const requestedRole = typeof params.role === "string" ? params.role : "";
   const roleFilter: ApplicationRole | "" = APPLICATION_ROLES.find((role) => role === requestedRole) ?? "";
   const supabase = await createClient();
-  let applicationsQuery = supabase.from("career_applications").select("*").order("is_important", { ascending: false }).order("created_at", { ascending: false });
+  let applicationsQuery = supabase.from("career_applications").select("*").order("created_at", { ascending: false });
   if (roleFilter) applicationsQuery = applicationsQuery.eq("role", roleFilter);
   const { data, error } = await applicationsQuery;
   const rows = (data ?? []) as Application[];
@@ -34,7 +38,7 @@ export default async function CareerApplicationsPage({ searchParams }: PageProps
   ] as const;
   const selectedRoleLabel = roleFilter ? roleName(roleFilter) : "all roles";
   return <div className="grid gap-6">
-    <PageHeader title="Career applications" description="Review applicants, contact them, mark important applications and track the next step." actions={<Button asChild variant="outline"><Link href="/careers" target="_blank">View careers page</Link></Button>}/>
+    <PageHeader title="Career applications" description="Newest applications appear first. Submission times are shown in India Standard Time (IST). Review applicants, contact them and track next steps." actions={<Button asChild variant="outline"><Link href="/careers" target="_blank">View careers page</Link></Button>}/>
     {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/30 p-4 text-sm text-red-200">Could not load applications. Check the database migration and access policies.</p>}
     <section className="grid gap-3" aria-label="Filter career applications by role">
       <div className="flex flex-wrap gap-2">
@@ -58,7 +62,7 @@ export default async function CareerApplicationsPage({ searchParams }: PageProps
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground"><a className="inline-flex items-center gap-1.5 hover:text-foreground" href={`mailto:${app.email}`}><Mail className="size-4"/>{app.email}</a><a className="inline-flex items-center gap-1.5 hover:text-foreground" href={`tel:${app.phone.replace(/[^+\d]/g, "")}`}><Phone className="size-4"/>{app.phone}</a>{whatsappLink(app.phone, `Hi ${app.full_name}, we received your application for ${roleName(app.role)} at ZEP Tech Solution. We would like to discuss the next steps.`) && <a className="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-600" href={whatsappLink(app.phone, `Hi ${app.full_name}, we received your application for ${roleName(app.role)} at ZEP Tech Solution. We would like to discuss the next steps.`)!} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4"/>WhatsApp</a>}<span className="inline-flex items-center gap-1.5"><MapPin className="size-4"/>{app.city}</span></div>
         <p className="text-sm"><strong>Education:</strong> {app.education}{app.age ? ` · Age ${app.age}` : ""}{app.gender ? ` · ${app.gender}` : ""}</p>
         {app.experience && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{app.experience}</p>}{app.resume_url && <a href={app.resume_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">Open resume / portfolio</a>}
-        <p className="text-xs text-muted-foreground">Applied {formatDate(app.created_at)}</p>
+        <p className="text-xs text-muted-foreground">Applied {applicationDateTime.format(new Date(app.created_at))} IST</p>
       </div>
       {actor.viewedBy ? <p className="text-sm text-amber-700">View-as mode is read-only. Stop viewing as this user to manage applications.</p> : <div className="grid content-start gap-3 rounded-xl bg-muted/50 p-4">
         {app.status === "approved" || app.approved_user_id ? <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800">Approved and invited as {roleName(app.role)}. Manage access from Team.</p> : <><ApproveApplicationButton id={app.id} name={app.full_name} role={roleName(app.role)}/><CareerApplicationReviewForm id={app.id} status={app.status} important={app.is_important} note={app.internal_note}/><DeleteApplicationButton id={app.id}/></>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { applyForCareer, type CareerFormState } from "./actions";
@@ -18,7 +19,7 @@ function Field({ label, name, error, children }: { label: string; name: string; 
 export function CareerApplicationForm() {
   const [state, action, pending] = useActionState<CareerFormState, FormData>(applyForCareer, {});
   const errors = state.fieldErrors ?? {};
-  if (state.ok) return <div role="status" className="grid justify-items-center gap-4 rounded-3xl border border-emerald-300/20 bg-emerald-400/10 p-10 text-center"><CheckCircle2 className="size-12 text-emerald-300"/><h3 className="text-2xl font-bold">Thank you for applying.</h3><p className="max-w-lg text-white/75">We’ve received your application. Our team will review it and contact you if there’s a suitable next step.</p></div>;
+  if (state.ok) return <div role="status" className="grid justify-items-center gap-4 rounded-3xl border border-emerald-300/20 bg-emerald-400/10 p-10 text-center"><CheckCircle2 className="size-12 text-emerald-300"/><h3 className="text-2xl font-bold">Thank you for applying.</h3><p className="max-w-lg text-white/75">We’ve received your application. A manager or founder will review it and contact you. If approved, you’ll receive a team invitation at your email. You can sign in or set a password after your account is created.</p><Link href="/login" className="font-semibold text-violet-300 underline underline-offset-4">Go to team sign in</Link></div>;
   return <form action={action} className="grid gap-6 rounded-3xl border border-white/10 bg-[#1c1331] p-6 shadow-2xl sm:p-8">
     <div className="grid gap-3"><h3 className="text-xl font-bold">Choose a role</h3><div className="grid gap-3 sm:grid-cols-2">{roles.map((role) => <label key={role.id} className="flex cursor-pointer gap-3 rounded-2xl border border-white/15 bg-white/[.03] p-4 has-[:checked]:border-violet-400 has-[:checked]:bg-violet-400/10"><input type="radio" name="role" value={role.id} defaultChecked={role.id === "web_developer"} className="mt-1 accent-violet-400"/><span><strong className="block">{role.title}</strong><span className="mt-1 block text-sm text-white/60">{role.subtitle}</span></span></label>)}</div>{errors.role && <span className="text-sm text-red-300">{errors.role}</span>}</div>
     <div className="grid gap-4 sm:grid-cols-2">

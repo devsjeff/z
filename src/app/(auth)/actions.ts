@@ -10,6 +10,7 @@ import { safeRedirectPath } from "@/lib/domain/urls";
 export interface AuthFormState {
   error?: string;
   message?: string;
+  signInFailed?: boolean;
 }
 
 const credentialsSchema = z.object({
@@ -28,7 +29,10 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     // Same message for unknown email, wrong password and banned (deactivated) accounts.
-    return { error: "Incorrect email or password, or your account is deactivated." };
+    return {
+      error: "Email or password is incorrect, or your team account is not active yet.",
+      signInFailed: true,
+    };
   }
   redirect(safeRedirectPath(formData.get("next")?.toString()));
 }

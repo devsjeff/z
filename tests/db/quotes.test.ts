@@ -579,6 +579,18 @@ describe("booking after online acceptance", () => {
     // The sales person hears about it.
     const notes = await t.admin<{ title: string }>("select title from notifications where user_id = $1 order by created_at", [sales]);
     expect(notes.map((n) => n.title)).toEqual(expect.arrayContaining(["Your client accepted the quote", "Booking link ready"]));
+
+    // ZEP's public payment page: preparing until the provider link exists, then payable.
+    expect(await t.rpc<{ state: string }>("anon", "get_public_payment", { p_id: paymentId })).toMatchObject({ state: "preparing", pay_url: null });
+    await t.rpc("service", "attach_payment_link", {
+      p_payment_id: paymentId, p_mode: "test", p_link_id: "plink_quotepage01", p_link_url: "https://rzp.io/i/quotepage", p_expires_at: null, p_actor: null,
+    });
+    const page = await t.rpc<Record<string, unknown>>("anon", "get_public_payment", { p_id: paymentId });
+    expect(page).toMatchObject({ state: "pay", pay_url: "https://rzp.io/i/quotepage", kind: "advance", amount: Number(booking) });
+    expect(JSON.stringify(page)).not.toMatch(/commission|sales|manager|plink_|requested_by|internal/i);
+    expect(await t.rpc("anon", "get_public_payment", { p_id: crypto.randomUUID() })).toBeNull();
+    const ready = await t.admin<{ title: string }>("select title from notifications where user_id = $1 and title = 'Booking payment link ready'", [sales]);
+    expect(ready).toHaveLength(1);
   });
 
   it("does nothing for an enquiry that has no project yet", async () => {

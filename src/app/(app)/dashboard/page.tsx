@@ -50,6 +50,7 @@ import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
 import { CallList } from "@/components/workspace/call-list";
 import { QuickSaveCard, ShareLinkCard } from "@/components/workspace/sales-kit";
+import { ClientTracker, type TrackedClient } from "@/components/workspace/client-tracker";
 import { getSalesKit } from "@/lib/queries/sales-kit";
 import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
 import { QuietStaffList } from "@/components/workspace/team-activity";
@@ -186,6 +187,11 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
         </Suspense>
       </section>
       <section className="grid content-start gap-4">
+        <Suspense fallback={<SectionSkeleton rows={3} />}>
+          <SalesClientTrack scope={scope} />
+        </Suspense>
+      </section>
+      <section className="grid content-start gap-4">
         <SectionTitle icon={ListChecks} title="Tasks from your manager" href="/tasks" />
         <Suspense fallback={<SectionSkeleton rows={2} />}>
           <MyTasksSection emptyText="No tasks from your manager right now." />
@@ -241,7 +247,7 @@ function SalesQuick() {
     { label: "Client history", href: "/leads?status=all&owner=me", icon: Inbox },
     { label: "Follow-ups", href: "/leads?due=upcoming&owner=me", icon: CalendarClock },
     { label: "Website designs", href: "/templates", icon: LayoutTemplate },
-    { label: "What to say", href: "/find-clients", icon: MessageCircle },
+    { label: "Sales training", href: "/training", icon: MessageCircle },
   ];
   return <QuickActions actions={actions} />;
 }
@@ -322,6 +328,22 @@ async function SalesPipeline({ user }: { user: CurrentUser }) {
         </ol>
       </CardContent>
     </Card>
+  );
+}
+
+async function SalesClientTrack({ scope }: { scope: DashboardScope }) {
+  const { rows, payments } = await getOpenProjects(scope, "updated");
+  const clients: TrackedClient[] = rows.slice(0, 12).map((p) => ({
+    id: p.id,
+    business: p.client?.business_name ?? p.reference,
+    status: p.status,
+    paymentStage: payments[p.id] ?? null,
+  }));
+  return (
+    <>
+      <SectionTitle icon={FolderKanban} title="Where my clients are" count={clients.length} hint="Request → price → paid → building → approved → live. Tap a client to see details." />
+      <ClientTracker clients={clients} />
+    </>
   );
 }
 

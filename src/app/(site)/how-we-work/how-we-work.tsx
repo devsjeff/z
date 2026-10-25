@@ -3,7 +3,7 @@ import { ArrowRight, BriefcaseBusiness, Languages, MapPinned, PhoneCall, ShieldC
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { CALL_TIPS, PAYMENT_PROMISES, ROLE_GUIDES, WORK_FLOW, type GuideLang } from "@/lib/domain/role-guides";
-import { DAILY_PLAN, MAPS_PLAYBOOK, mapsSearchUrl, PROSPECT_TYPES } from "@/lib/domain/sales-kit";
+import { DAILY_PLAN, MAPS_PLAYBOOK, mapsSearchUrl, MORE_BUSINESS_IDEAS, PROSPECT_TYPES } from "@/lib/domain/sales-kit";
 
 const COPY = {
   en: {
@@ -127,8 +127,8 @@ export function HowWeWork({ lang }: { lang: GuideLang }) {
             </h3>
             <p className="text-sm text-white/60">{t.typesText}</p>
             <ul className="flex flex-wrap gap-2">
-              {PROSPECT_TYPES.map((p) => (
-                <li key={p.category + p.search}>
+              {[...PROSPECT_TYPES, ...MORE_BUSINESS_IDEAS].map((p) => (
+                <li key={p.search}>
                   <a
                     href={mapsSearchUrl(p.search, "")}
                     target="_blank"

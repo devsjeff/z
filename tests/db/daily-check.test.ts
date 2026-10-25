@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, type TestDb } from "./harness";
+import { createTestDb, expectDbError, intakePayload, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, sales2: string, dev: string;
@@ -85,5 +85,23 @@ describe("morning summary", () => {
     // Sita has saved clients due for a call; Sunil has none and is sent to Find clients.
     expect(rows.find((r) => r.user_id === sales)).toMatchObject({ link: "/calls" });
     expect(rows.find((r) => r.user_id === sales2)).toMatchObject({ link: "/find-clients", title: "Good morning — find new clients today" });
+  });
+});
+
+describe("morning reminders for sales and payouts", () => {
+  it("tells sales their call level and reminds anyone with earnings to add a UPI ID", async () => {
+    const tomorrow = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400_000));
+    const projectId = await t.rpc<string>(sales2, "save_project_draft", { p_project_id: null, ...intakePayload() });
+    await t.rpc(founder, "add_earnings_adjustment", { p_beneficiary_id: dev, p_project_id: projectId, p_amount: 50000, p_reason: "Test credit for reminder" });
+    await t.rpc("service", "send_daily_digest", { p_today: tomorrow });
+    const upi = await t.admin<{ user_id: string }>("select user_id from notifications where title = 'Add your UPI ID to get paid'");
+    expect(upi.map((r) => r.user_id)).toEqual([dev]);
+    const [sita] = await t.admin<{ body: string }>(
+      "select body from notifications where user_id = $1 and title like 'Good morning%' order by created_at desc limit 1",
+      [sales],
+    );
+    expect(sita.body).toMatch(/too few\. Aim for 80/);
+    // Developers still get no sales summary.
+    expect(await t.admin("select id from notifications where user_id = $1 and title like 'Good morning%'", [dev])).toEqual([]);
   });
 });

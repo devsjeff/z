@@ -134,6 +134,16 @@ export const HELP_ENTRIES: HelpEntry[] = [
     link: { href: "/find-clients", label: "Open Find clients" },
   },
   {
+    id: "sales-training",
+    question: "How many calls should I make and what should I say?",
+    answer:
+      "Open “Sales training”. Under 30 calls a day is too few, 30–59 is average, 60–79 is good and 80–100 is the best. Only 2–3 out of 100 people say yes, so more calls means more sales. The page has the benefits to tell the business owner, an 8-step talk plan, answers to common replies and the payment rule: clients pay only on ZEP's payment page, never to you or a QR code. · रोज़ 80 कॉल का लक्ष्य रखें।",
+    keywords: ["how many calls", "calls a day", "target", "training", "what to say", "talk", "pitch", "benefits", "convince", "kitni call", "sikhaye"],
+    roles: ["sales", "manager", "founder"],
+    related: ["find-clients", "daily-routine"],
+    link: { href: "/training", label: "Open Sales training" },
+  },
+  {
     id: "daily-routine",
     question: "What should I do every day?",
     answer:

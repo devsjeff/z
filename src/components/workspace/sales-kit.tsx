@@ -12,6 +12,7 @@ import {
   DAILY_PLAN,
   FIND_STEPS,
   MAPS_PLAYBOOK,
+  MORE_BUSINESS_IDEAS,
   MESSAGE_LABELS,
   OBJECTIONS,
   PROSPECT_TYPES,
@@ -227,31 +228,54 @@ export function PasteListCard({ defaultCity = "" }: { defaultCity?: string }) {
 /** City box + one button per business type, each opening a Google Maps search. */
 export function MapsLauncher({ defaultCity = "" }: { defaultCity?: string }) {
   const [city, setCity] = useState(defaultCity);
+  const [custom, setCustom] = useState("");
+  const chip = (key: string, search: string, en: string, hi: string) => (
+    <li key={key}>
+      <a
+        href={mapsSearchUrl(search, city)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-14 items-center gap-2 rounded-xl border-2 bg-card px-3 text-sm font-extrabold hover:border-primary"
+      >
+        <MapPin className="size-5 shrink-0 text-red-400" aria-hidden />
+        <span className="min-w-0">
+          {en}
+          <span className="block text-xs font-semibold text-muted-foreground">{hi}</span>
+        </span>
+        <ExternalLink className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
+      </a>
+    </li>
+  );
   return (
     <div className="grid gap-3">
       <label className="grid gap-1 text-sm font-bold">
         Your city or area · आपका शहर या इलाका
         <input className={field} value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} placeholder="Indore" />
       </label>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {PROSPECT_TYPES.map((t) => (
-          <li key={t.category}>
-            <a
-              href={mapsSearchUrl(t.search, city)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-14 items-center gap-2 rounded-xl border-2 bg-card px-3 text-sm font-extrabold hover:border-primary"
-            >
-              <MapPin className="size-5 shrink-0 text-red-400" aria-hidden />
-              <span className="min-w-0">
-                {t.en}
-                <span className="block text-xs font-semibold text-muted-foreground">{t.hi}</span>
-              </span>
-              <ExternalLink className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
-            </a>
-          </li>
-        ))}
-      </ul>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{PROSPECT_TYPES.map((t) => chip(t.category, t.search, t.en, t.hi))}</ul>
+      <form
+        className="grid gap-2 rounded-xl border-2 border-dashed p-3 sm:grid-cols-[1fr_auto]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (custom.trim().length >= 2) window.open(mapsSearchUrl(custom.trim(), city), "_blank", "noopener,noreferrer");
+        }}
+      >
+        <label className="grid gap-1 text-sm font-bold sm:col-span-2">
+          Any other business · कोई भी और बिज़नेस
+          <span className="text-xs font-semibold text-muted-foreground">Type any business in English, for example “dental clinic” or “tent house”. · कोई भी बिज़नेस लिखें।</span>
+        </label>
+        <input className={field} value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={60} placeholder="dental clinic" aria-label="Business type to search" />
+        <Button type="submit" size="lg" className="h-12 rounded-xl font-extrabold" disabled={custom.trim().length < 2}>
+          <MapPin /> Search on Maps
+        </Button>
+      </form>
+      <details className="group">
+        <summary className="cursor-pointer list-none text-sm font-bold text-primary marker:hidden">
+          + {MORE_BUSINESS_IDEAS.length} more business ideas · और बिज़नेस आइडिया
+        </summary>
+        <p className="mt-2 text-xs text-muted-foreground">Save these with business type “Other”. Any design can be adapted for them.</p>
+        <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{MORE_BUSINESS_IDEAS.map((t) => chip(t.search, t.search, t.en, t.hi))}</ul>
+      </details>
     </div>
   );
 }

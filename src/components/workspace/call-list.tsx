@@ -1,5 +1,6 @@
 "use client";
 
+import { CALL_LEVELS, callLevel, DAILY_CALL_GOAL } from "@/lib/domain/sales-training";
 import { createElement, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,7 +114,9 @@ export function CallList({
   const shown = visible.filter((l) => filter === "all" || (l.category ?? "other") === filter);
   const list = limit ? shown.slice(0, limit) : shown;
   const made = callsToday + doneCount;
-  const pace = made >= 60 ? "green" : made <= 20 ? "red" : "yellow";
+  const level = callLevel(made);
+  const pace = level === "low" ? "red" : level === "average" ? "yellow" : "green";
+  const levelInfo = CALL_LEVELS.find((l) => l.level === level)!;
 
   return (
     <div className="grid gap-4">
@@ -128,6 +131,16 @@ export function CallList({
           )}>{made}</span>
           <p className="text-sm font-bold text-muted-foreground">{visible.length} left to call</p>
         </div>
+        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div
+            className={cn("h-full rounded-full", pace === "red" ? "bg-red-500" : pace === "yellow" ? "bg-amber-400" : "bg-emerald-500")}
+            style={{ width: `${Math.min(100, Math.round((made / DAILY_CALL_GOAL) * 100))}%` }}
+          />
+        </div>
+        <p className="mt-2 text-sm font-semibold">
+          Goal {DAILY_CALL_GOAL} · {levelInfo.label.en}
+          <span className="block text-xs text-muted-foreground">{levelInfo.label.hi} · 100 में से सिर्फ़ 2–3 हाँ कहते हैं, इसलिए ज़्यादा कॉल ज़रूरी हैं।</span>
+        </p>
       </div>
 
       {categories.length > 1 && (

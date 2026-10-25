@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getAppOrigin } from "@/lib/app-url";
+import { zepPayPage } from "@/lib/domain/payments";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCapability } from "@/lib/auth/session";
@@ -36,6 +38,7 @@ type PaymentDetail = PaymentRow & {
 export default async function PaymentPage({ params }: PageProps<"/payments/[id]">) {
   const { id } = await params;
   const user = await requireCapability("ledger.view");
+  const appOrigin = await getAppOrigin().catch(() => "");
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
   const { data } = await supabase
@@ -202,8 +205,8 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
               {(payment.status === "awaiting_approval" || payment.status === "approved") && <CancelPaymentButton paymentId={payment.id} />}
               {payment.payment_link_url && ["created", "failed", "authorized", "partially_paid"].includes(payment.status) && (
                 <div className="grid gap-1">
-                  <p className="text-sm">Send this link to the client:</p>
-                  <CopyLinkButton url={payment.payment_link_url} />
+                  <p className="text-sm">Send this ZEP payment page to the client (it opens the secure Razorpay link):</p>
+                  <CopyLinkButton url={zepPayPage(appOrigin, payment.id)} />
                 </div>
               )}
               {payment.mode && payment.mode !== "simulated" && payment.razorpay_payment_link_id && <ReconcileButton paymentId={payment.id} />}

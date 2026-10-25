@@ -49,6 +49,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: ALL, section: "Overview" },
   { href: "/calls", label: "Today's calls", icon: "calls", roles: ["sales"], section: "Overview", badge: "calls_due" },
   { href: "/find-clients", label: "Find clients", icon: "find", roles: ["sales"], section: "Overview" },
+  { href: "/training", label: "Sales training", icon: "guide", roles: ["sales", "manager", "founder"], section: "Overview" },
   { href: "/tasks", label: "My tasks", icon: "tasks", roles: ALL, section: "Overview", badge: "tasks" },
   { href: "/announcements", label: "Announcements", icon: "announcements", roles: ALL, section: "Overview", badge: "announcements" },
   { href: "/projects", label: "All projects", icon: "projects", roles: ["founder", "manager", "developer"], section: "Projects", badge: (r) => (r === "developer" ? "changes" : "to_assign") },

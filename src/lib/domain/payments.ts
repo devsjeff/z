@@ -144,3 +144,54 @@ export const REFUNDABLE_STATUSES: PaymentStatus[] = ["paid", "partially_refunded
 export function refundableAmount(p: { amount_paid: number; amount_refunded: number }): number {
   return Math.max(0, p.amount_paid - p.amount_refunded);
 }
+
+/** ZEP's own payment page for a payment (shared instead of the bare provider link). */
+export function zepPayPage(origin: string, paymentId: string): string {
+  return `${origin}/pay/link/${paymentId}`;
+}
+
+const PAID_STATUSES: readonly string[] = ["paid", "partially_refunded", "refunded", "refund_pending", "disputed"];
+const LINK_STATUSES: readonly string[] = ["created", "authorized", "partially_paid", "failed", ...PAID_STATUSES];
+
+export interface JourneyStep {
+  key: "price" | "link" | "booking_paid" | "sales_share" | "team_share" | "final_paid" | "payout";
+  title: string;
+  detail: string;
+  done: boolean;
+}
+
+/**
+ * Where a project's money is, from the agreed price to the team's payouts.
+ * Shares follow the frozen split; payouts always need a review.
+ */
+export function moneyJourney(v: {
+  agreed: boolean;
+  payments: { kind: string; status: string }[];
+  projectStatus: string;
+  /** Staff see every share; sales see only their own. */
+  viewer: "staff" | "sales";
+}): JourneyStep[] {
+  const advance = v.payments.filter((p) => p.kind === "advance");
+  const final = v.payments.filter((p) => p.kind === "final");
+  const bookingPaid = advance.some((p) => PAID_STATUSES.includes(p.status));
+  const approved = ["ready_for_delivery", "delivered", "completed"].includes(v.projectStatus);
+  return [
+    { key: "price", title: "Price agreed", detail: "Fixed package price, accepted by the client.", done: v.agreed || v.payments.length > 0 },
+    { key: "link", title: "Payment link sent", detail: "Razorpay link created by ZEP and shared as the ZEP payment page.", done: advance.some((p) => LINK_STATUSES.includes(p.status)) },
+    { key: "booking_paid", title: "Booking paid", detail: "Confirmed by Razorpay — never marked by hand.", done: bookingPaid },
+    {
+      key: "sales_share",
+      title: v.viewer === "staff" ? "Sales 30% and founder 30% credited" : "Your 30% credited",
+      detail: "Added to My earnings automatically on every confirmed payment.",
+      done: bookingPaid,
+    },
+    {
+      key: "team_share",
+      title: v.viewer === "staff" ? "Developer 25% and manager 15% credited" : "Website approved by the manager",
+      detail: "Credited as soon as the manager approves the finished website.",
+      done: approved && bookingPaid,
+    },
+    { key: "final_paid", title: "Final payment paid", detail: "The balance link is created automatically after preview approval.", done: final.some((p) => PAID_STATUSES.includes(p.status)) },
+    { key: "payout", title: "Payouts to UPI", detail: "Sent to each person's verified UPI ID after a manager/founder review.", done: false },
+  ];
+}

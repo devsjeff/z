@@ -158,3 +158,35 @@ describe("tier-2/3 business categories", () => {
     }
   });
 });
+
+describe("sales training and tracking", () => {
+  it("rates a day of calls", async () => {
+    const { callLevel } = await import("@/lib/domain/sales-training");
+    expect([0, 29, 30, 59, 60, 79, 80, 120].map(callLevel)).toEqual(["low", "low", "average", "average", "good", "good", "best", "best"]);
+  });
+
+  it("places each client on the six-step track", async () => {
+    const { clientTrackStep } = await import("@/lib/domain/sales-kit");
+    expect(clientTrackStep("submitted", "no_total")).toBe(0);
+    expect(clientTrackStep("manager_review", "link_sent")).toBe(1);
+    expect(clientTrackStep("awaiting_assignment", "booking_paid")).toBe(2);
+    expect(clientTrackStep("in_progress", "booking_paid")).toBe(3);
+    expect(clientTrackStep("ready_for_delivery", "booking_paid")).toBe(4);
+    expect(clientTrackStep("completed", "fully_paid")).toBe(5);
+  });
+
+  it("shows where the money is and never marks payouts done by itself", async () => {
+    const { moneyJourney } = await import("@/lib/domain/payments");
+    const steps = moneyJourney({ agreed: true, payments: [{ kind: "advance", status: "paid" }], projectStatus: "ready_for_delivery", viewer: "staff" });
+    const done = Object.fromEntries(steps.map((s) => [s.key, s.done]));
+    expect(done).toEqual({ price: true, link: true, booking_paid: true, sales_share: true, team_share: true, final_paid: false, payout: false });
+    const sales = moneyJourney({ agreed: true, payments: [], projectStatus: "submitted", viewer: "sales" });
+    expect(sales.map((s) => s.title).join(" ")).not.toMatch(/founder|developer 25|manager 15/i);
+  });
+
+  it("keeps the training honest about payments", async () => {
+    const { PAYMENT_TALK, MORE_OBJECTIONS } = await import("@/lib/domain/sales-training");
+    expect(PAYMENT_TALK.map((p) => p.en).join(" ")).toMatch(/never ask you to pay me, my UPI ID or any QR code/);
+    expect(MORE_OBJECTIONS.some((o) => /Nobody can promise the top spot/.test(o.you.en))).toBe(true);
+  });
+});

@@ -280,3 +280,57 @@ export const DAILY_PLAN: Record<KitLang, { time: string; task: string }[]> = {
     { time: "6:00 – 6:30", task: "तैयार पेमेंट लिंक भेजें। अपनी कमाई देखें।" },
   ],
 };
+
+/**
+ * More businesses that need websites in tier-2/3 towns but have no design
+ * category yet. Save them with type "Other"; any design can be adapted.
+ */
+export const MORE_BUSINESS_IDEAS: { en: string; hi: string; search: string }[] = [
+  { en: "Dentists", hi: "डेंटिस्ट", search: "dental clinic" },
+  { en: "Physiotherapy", hi: "फ़िज़ियोथेरेपी", search: "physiotherapy centre" },
+  { en: "Opticals", hi: "चश्मे की दुकान", search: "optical shop" },
+  { en: "Medical stores", hi: "मेडिकल स्टोर", search: "medical store" },
+  { en: "Pathology labs", hi: "पैथोलॉजी लैब", search: "pathology lab" },
+  { en: "CA & tax consultants", hi: "CA / टैक्स सलाहकार", search: "chartered accountant" },
+  { en: "Lawyers & advocates", hi: "वकील", search: "advocate" },
+  { en: "Driving schools", hi: "ड्राइविंग स्कूल", search: "driving school" },
+  { en: "Computer institutes", hi: "कंप्यूटर इंस्टीट्यूट", search: "computer institute" },
+  { en: "Play schools", hi: "प्ले स्कूल", search: "play school" },
+  { en: "Tuition & library", hi: "ट्यूशन / लाइब्रेरी", search: "tuition classes" },
+  { en: "PG & hostels", hi: "PG / हॉस्टल", search: "pg for boys" },
+  { en: "Mobile repair", hi: "मोबाइल रिपेयर", search: "mobile repair shop" },
+  { en: "Furniture shops", hi: "फ़र्नीचर", search: "furniture shop" },
+  { en: "Tiles & sanitary", hi: "टाइल्स / सैनिटरी", search: "tiles showroom" },
+  { en: "Solar installers", hi: "सोलर", search: "solar panel dealer" },
+  { en: "Water purifier dealers", hi: "RO / वाटर प्यूरीफ़ायर", search: "ro water purifier dealer" },
+  { en: "Tent house & DJ", hi: "टेंट हाउस / DJ", search: "tent house" },
+  { en: "Printing press", hi: "प्रिंटिंग प्रेस", search: "printing press" },
+  { en: "Packers & movers", hi: "पैकर्स एंड मूवर्स", search: "packers and movers" },
+  { en: "Pest control", hi: "पेस्ट कंट्रोल", search: "pest control" },
+  { en: "Travel agents", hi: "ट्रैवल एजेंट", search: "travel agency" },
+  { en: "Car rentals", hi: "कार किराया", search: "car rental" },
+  { en: "Dairy & milk", hi: "डेयरी", search: "dairy" },
+  { en: "Yoga & dance classes", hi: "योग / डांस क्लास", search: "dance classes" },
+  { en: "Pet shops & vets", hi: "पेट शॉप / पशु डॉक्टर", search: "pet clinic" },
+];
+
+/** The six steps a sales person can follow for each client with a project. */
+export const CLIENT_TRACK: Record<KitLang, string>[] = [
+  { en: "Request", hi: "रिक्वेस्ट" },
+  { en: "Price & link", hi: "कीमत / लिंक" },
+  { en: "Paid", hi: "पेमेंट" },
+  { en: "Building", hi: "बन रही है" },
+  { en: "Approved", hi: "पास" },
+  { en: "Live", hi: "लाइव" },
+];
+
+/** Which CLIENT_TRACK step a project is on (0–5). */
+export function clientTrackStep(projectStatus: string, paymentStage?: string | null): number {
+  const byStatus: Record<string, number> = {
+    draft: 0, submitted: 0, manager_review: 0, awaiting_assignment: 2, assigned: 3, in_progress: 3,
+    revision_requested: 3, internal_review: 3, on_hold: 3, ready_for_delivery: 4, delivered: 5, completed: 5,
+  };
+  const byPayment = paymentStage === "link_sent" || paymentStage === "awaiting_approval" ? 1
+    : paymentStage === "booking_paid" || paymentStage === "part_paid" || paymentStage === "paid" || paymentStage === "fully_paid" ? 2 : 0;
+  return Math.max(byStatus[projectStatus] ?? 0, byPayment);
+}

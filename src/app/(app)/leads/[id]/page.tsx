@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getAppOrigin } from "@/lib/app-url";
+import { zepPayPage } from "@/lib/domain/payments";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Check, ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
@@ -78,7 +80,10 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         linkedProject
           ? supabase
               .rpc("get_project_payment_summaries", { p_project_id: linkedProject.id })
-              .then(({ data }) => ((data ?? []) as { kind: string; payment_link_url: string | null }[]).find((p) => p.payment_link_url)?.payment_link_url ?? null)
+              .then(async ({ data }) => {
+                const open = ((data ?? []) as { id: string; payment_link_url: string | null }[]).find((p) => p.payment_link_url);
+                return open ? zepPayPage(await getAppOrigin().catch(() => ""), open.id) : null;
+              })
           : Promise.resolve(null),
         getSalesKit(user.id),
       ])

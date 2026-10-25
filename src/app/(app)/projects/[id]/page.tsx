@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { getAppOrigin } from "@/lib/app-url";
+import { moneyJourney, zepPayPage } from "@/lib/domain/payments";
+import { MoneyJourney } from "@/components/payments/money-journey";
+import { whatsappMessage } from "@/lib/domain/sales-kit";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarClock, Download, ExternalLink, FileText, Globe, History, ImageIcon, MessageSquare, Pencil } from "lucide-react";
@@ -66,6 +70,7 @@ const UPDATE_LABELS: Record<string, string> = {
 export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   const user = await requireUser();
+  const appOrigin = await getAppOrigin().catch(() => "");
   const project = await getProject(id);
   if (!project) notFound();
   // Mirror RLS for the founder's read-only "view as" mode.
@@ -600,6 +605,16 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                   link confirms the full balance.
                 </p>
               )}
+              {(isStaff || user.role === "sales") && project.payment_plan_version === 1 && (
+                <MoneyJourney
+                  steps={moneyJourney({
+                    agreed: agreedTotal !== null,
+                    payments: rel.payments.map((p) => ({ kind: p.kind, status: p.status })),
+                    projectStatus: project.status,
+                    viewer: isStaff ? "staff" : "sales",
+                  })}
+                />
+              )}
               {canSalesRequestBooking && agreedTotal !== null && (
                 <RequestSalesBookingButton projectId={id} amount={bookingAmount(agreedTotal, bookingRuleOf(project as { booking_rule?: number | null }))} />
               )}
@@ -628,12 +643,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                       )}
                       {user.role === "sales" && p.payment_link_url && (
                         <div className="grid gap-2 pt-1">
-                          <p className="text-xs text-muted-foreground">Official payment link — share only this link. Payment still needs provider confirmation.</p>
-                          <CopyLinkButton url={p.payment_link_url} />
-                          {whatsappLink(project.client.phone, `Hello ${project.client.contact_name || ""}, here is the official ZEP payment link for ${project.client.business_name}: ${p.payment_link_url}`) && (
+                          <p className="text-xs text-muted-foreground">ZEP payment page — share only this link. It names ZEP and tells the client never to pay a person or a QR code.</p>
+                          <CopyLinkButton url={zepPayPage(appOrigin, p.id)} />
+                          {whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id) })) && (
                             <Button variant="outline" size="sm" asChild className="w-fit">
                               <a
-                                href={whatsappLink(project.client.phone, `Hello ${project.client.contact_name || ""}, here is the official ZEP payment link for ${project.client.business_name}: ${p.payment_link_url}`)!}
+                                href={whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id) }))!}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >

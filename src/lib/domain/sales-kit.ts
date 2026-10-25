@@ -29,6 +29,11 @@ export const PROSPECT_TYPES: ProspectType[] = [
   { category: "event_planner", en: "Event & wedding planners", hi: "इवेंट / वेडिंग प्लानर", search: "wedding planner" },
   { category: "photography", en: "Photo studios", hi: "फ़ोटो स्टूडियो", search: "photo studio" },
   { category: "interior_design", en: "Interior designers", hi: "इंटीरियर डिज़ाइनर", search: "interior designer" },
+  { category: "jewellery_shop", en: "Jewellers", hi: "ज्वेलर्स / सर्राफ़", search: "jewellers" },
+  { category: "sweets_bakery", en: "Sweet shops & bakeries", hi: "मिठाई / बेकरी", search: "sweet shop" },
+  { category: "boutique_tailor", en: "Boutiques & tailors", hi: "बुटीक / टेलर", search: "boutique" },
+  { category: "agri_store", en: "Seeds & fertiliser shops", hi: "बीज / खाद की दुकान", search: "fertilizer shop" },
+  { category: "banquet_hall", en: "Marriage gardens & halls", hi: "मैरिज गार्डन / हॉल", search: "marriage garden" },
 ];
 
 /** Google Maps search for a business type in a city (opens the app on phones). */
@@ -114,7 +119,7 @@ export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: stri
     case "followup":
       return `${hi}\nJust checking — did you get time to see the website designs? Happy to answer any question.\n\nक्या आपने वेबसाइट डिज़ाइन देखे? कोई सवाल हो तो पूछिए।`;
     case "payment":
-      return `${hi}\nYour website work starts after the booking payment. Please pay only through the secure ZEP payment link you received — never to a personal account.\n\nबुकिंग पेमेंट के बाद आपकी वेबसाइट का काम शुरू होगा। कृपया सिर्फ़ ZEP के सुरक्षित पेमेंट लिंक से पेमेंट करें — किसी निजी खाते में नहीं।`;
+      return `${hi}\nYour website work starts after the booking payment. Please pay only through the secure ZEP payment link you received — never to a personal account.${v.link ? `\nSecure ZEP link: ${v.link}` : ""}\n\nबुकिंग पेमेंट के बाद आपकी वेबसाइट का काम शुरू होगा। कृपया सिर्फ़ ZEP के सुरक्षित पेमेंट लिंक से पेमेंट करें — किसी निजी खाते में नहीं।`;
   }
 }
 
@@ -153,3 +158,125 @@ export function parseNumberList(text: string, limit = 25): { name: string; phone
   }
   return out;
 }
+
+export type SalesStepKey = "call" | "send_designs" | "fill_request" | "finish_brief" | "wait_price" | "send_payment" | "paid" | "closed";
+
+export interface SalesStep {
+  key: SalesStepKey;
+  title: Record<KitLang, string>;
+  text: Record<KitLang, string>;
+  /** Ready WhatsApp message for this step, if any. */
+  message?: MessageKind;
+}
+
+/**
+ * The one thing a sales person should do next for a client, from the client's
+ * status, the project's status and its payment stage. Pure, so it is tested.
+ */
+export function salesNextStep(v: { leadStatus: string; projectStatus?: string | null; paymentStage?: string | null; hasPayLink?: boolean }): SalesStep {
+  const paid = v.paymentStage === "booking_paid" || v.paymentStage === "fully_paid" || v.paymentStage === "paid" || v.paymentStage === "part_paid";
+  if (v.leadStatus === "lost" || v.projectStatus === "cancelled") {
+    return { key: "closed", title: { en: "Closed", hi: "बंद" }, text: { en: "This client said no. Move on to the next number.", hi: "क्लाइंट ने मना किया। अगले नंबर पर जाएँ।" } };
+  }
+  if (paid) {
+    return {
+      key: "paid",
+      title: { en: "Booking paid — well done!", hi: "बुकिंग पेमेंट हो गया — शाबाश!" },
+      text: { en: "Work has started. Your share is in My earnings. Stay in touch with the client.", hi: "काम शुरू हो गया। आपकी कमाई My earnings में है। क्लाइंट से संपर्क बनाए रखें।" },
+    };
+  }
+  if (v.projectStatus) {
+    if (v.projectStatus === "draft") {
+      return {
+        key: "finish_brief",
+        title: { en: "Finish the website details", hi: "वेबसाइट की जानकारी पूरी करें" },
+        text: { en: "Add pages, design, logo and photos, then press Submit. The manager prepares the price.", hi: "पेज, डिज़ाइन, लोगो और फ़ोटो डालें, फिर Submit दबाएँ। मैनेजर कीमत तैयार करेंगे।" },
+      };
+    }
+    if (v.hasPayLink || v.paymentStage === "link_sent") {
+      return {
+        key: "send_payment",
+        title: { en: "Send the payment link", hi: "पेमेंट लिंक भेजें" },
+        text: { en: "Send the secure ZEP link on WhatsApp and remind the client politely. Never take money yourself.", hi: "ZEP का सुरक्षित लिंक WhatsApp पर भेजें और शिष्टता से याद दिलाएँ। ख़ुद कभी पैसे न लें।" },
+        message: "payment",
+      };
+    }
+    return {
+      key: "wait_price",
+      title: { en: "Manager is preparing the price", hi: "मैनेजर कीमत तैयार कर रहे हैं" },
+      text: { en: "Nothing to do now. The client gets a quote link; when they accept, the payment link comes to you.", hi: "अभी कुछ नहीं करना। क्लाइंट को कोटेशन लिंक मिलेगा; स्वीकार करते ही पेमेंट लिंक आपके पास आएगा।" },
+      message: "followup",
+    };
+  }
+  if (v.leadStatus === "qualified" || v.leadStatus === "quote_sent") {
+    return {
+      key: "fill_request",
+      title: { en: "Client is interested — send designs, then fill the request", hi: "क्लाइंट इंटरेस्टेड है — डिज़ाइन भेजें, फिर रिक्वेस्ट भरें" },
+      text: { en: "Send your designs link. When they pick one, press “Fill website request”.", hi: "अपना डिज़ाइन लिंक भेजें। पसंद आने पर “Fill website request” दबाएँ।" },
+      message: "designs",
+    };
+  }
+  if (v.leadStatus === "contacted") {
+    return {
+      key: "send_designs",
+      title: { en: "Call again and send designs", hi: "दोबारा कॉल करें और डिज़ाइन भेजें" },
+      text: { en: "Follow up and share your designs link. Tap what happened after the call.", hi: "फ़ॉलो-अप करें और डिज़ाइन लिंक भेजें। कॉल के बाद जो हुआ वो दबाएँ।" },
+      message: "designs",
+    };
+  }
+  return {
+    key: "call",
+    title: { en: "Call this client", hi: "इस क्लाइंट को कॉल करें" },
+    text: { en: "Introduce ZEP with the script. If they don't pick up, send the intro on WhatsApp.", hi: "स्क्रिप्ट से ZEP का परिचय दें। फ़ोन न उठे तो WhatsApp पर परिचय भेजें।" },
+    message: "intro",
+  };
+}
+
+/**
+ * Word-for-word Google Maps routine for a new sales person: what to tap, what
+ * to type and what to copy. `say` holds the exact words to type.
+ */
+export const MAPS_PLAYBOOK: Record<KitLang, { title: string; text: string; say?: string }[]> = {
+  en: [
+    { title: "Open the Google Maps app", text: "On your phone, open Google Maps (the map pin icon). Make sure location is on." },
+    { title: "Type the exact words", text: "Tap the search bar at the top and type the business type + your city. Then tap Search.", say: "gym in Indore · sweet shop in Rewa · boutique near me" },
+    { title: "Open the list", text: "Swipe the bottom panel up to see the list. Tap one business to open its page." },
+    { title: "Check the Website button", text: "No “Website” button = best client. An old, broken or Facebook-only website = also a good client. A modern website = skip it." },
+    { title: "Check that the shop is active", text: "Look for 10+ reviews, recent photos and opening hours. These shops have customers and money to spend." },
+    { title: "Copy the phone number", text: "Press and hold the phone number → Copy. Also note the business name and area." },
+    { title: "Save it in ZEP", text: "Open ZEP → Find clients → Save a number. Paste the number, type the business name, tap Save. It is now your client." },
+    { title: "Repeat 20 times", text: "Do 20 numbers in about 30 minutes, then start calling. Try 2–3 business types a day." },
+    { title: "Call, then tap the result", text: "Call from Today's calls. After every call tap Interested, Call back, No answer or Not interested." },
+    { title: "Let them register themselves", text: "Interested? Send your designs link on WhatsApp. When they fill the form from your link, they are saved under your name automatically." },
+  ],
+  hi: [
+    { title: "Google Maps ऐप खोलें", text: "फ़ोन में Google Maps (लाल पिन वाला आइकन) खोलें। लोकेशन चालू रखें।" },
+    { title: "ठीक यही शब्द लिखें", text: "ऊपर सर्च बार दबाएँ और बिज़नेस का प्रकार + अपना शहर लिखें। फिर Search दबाएँ।", say: "gym in Indore · sweet shop in Rewa · boutique near me" },
+    { title: "लिस्ट खोलें", text: "नीचे का पैनल ऊपर खिसकाएँ, लिस्ट दिखेगी। किसी एक दुकान पर दबाएँ।" },
+    { title: "Website बटन देखें", text: "“Website” बटन नहीं है = सबसे अच्छा क्लाइंट। पुरानी, ख़राब या सिर्फ़ Facebook वाली वेबसाइट = भी अच्छा क्लाइंट। नई अच्छी वेबसाइट = छोड़ दें।" },
+    { title: "दुकान चालू है, ये देखें", text: "10 से ज़्यादा रिव्यू, नई फ़ोटो और खुलने का समय देखें। ऐसी दुकानों में ग्राहक और पैसा दोनों होते हैं।" },
+    { title: "फ़ोन नंबर कॉपी करें", text: "फ़ोन नंबर को दबाकर रखें → Copy। दुकान का नाम और इलाका भी नोट करें।" },
+    { title: "ZEP में सेव करें", text: "ZEP → Find clients → नंबर सेव करें खोलें। नंबर पेस्ट करें, दुकान का नाम लिखें, Save दबाएँ। अब ये आपका क्लाइंट है।" },
+    { title: "20 बार दोहराएँ", text: "लगभग 30 मिनट में 20 नंबर सेव करें, फिर कॉल शुरू करें। रोज़ 2–3 तरह के बिज़नेस आज़माएँ।" },
+    { title: "कॉल करें, फिर नतीजा दबाएँ", text: "Today's calls से कॉल करें। हर कॉल के बाद Interested, Call back, No answer या Not interested दबाएँ।" },
+    { title: "क्लाइंट ख़ुद रजिस्टर करें", text: "इंटरेस्टेड हैं? WhatsApp पर अपना डिज़ाइन लिंक भेजें। आपके लिंक से फ़ॉर्म भरते ही वो आपके नाम से अपने-आप सेव हो जाते हैं।" },
+  ],
+};
+
+/** A simple working day for sales. */
+export const DAILY_PLAN: Record<KitLang, { time: string; task: string }[]> = {
+  en: [
+    { time: "10:00 – 10:30", task: "Read announcements and tasks. Find and save 20 numbers on Google Maps." },
+    { time: "11:00 – 1:00", task: "Call everyone on Today's calls. Tap the result after every call." },
+    { time: "1:00 – 3:00", task: "Lunch. Shops are busy — send WhatsApp designs instead of calling." },
+    { time: "3:00 – 6:00", task: "Call-backs and follow-ups. Fill the website request for clients who chose a design." },
+    { time: "6:00 – 6:30", task: "Send payment links that are ready. Check your earnings." },
+  ],
+  hi: [
+    { time: "10:00 – 10:30", task: "घोषणाएँ और टास्क पढ़ें। Google Maps से 20 नंबर ढूँढकर सेव करें।" },
+    { time: "11:00 – 1:00", task: "Today's calls में सबको कॉल करें। हर कॉल के बाद नतीजा दबाएँ।" },
+    { time: "1:00 – 3:00", task: "लंच। दुकानें व्यस्त होती हैं — कॉल की जगह WhatsApp पर डिज़ाइन भेजें।" },
+    { time: "3:00 – 6:00", task: "कॉल-बैक और फ़ॉलो-अप। जिन्होंने डिज़ाइन चुना, उनकी वेबसाइट रिक्वेस्ट भरें।" },
+    { time: "6:00 – 6:30", task: "तैयार पेमेंट लिंक भेजें। अपनी कमाई देखें।" },
+  ],
+};

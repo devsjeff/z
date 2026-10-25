@@ -154,12 +154,12 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
             <StatCard
               label="Developer shares (25%)"
               value={formatMoney(sum.allocated.developer ?? 0)}
-              hint={sum.pending_completion.developer ? `${formatMoney(sum.pending_completion.developer)} waiting for project completion` : undefined}
+              hint={sum.pending_completion.developer ? `${formatMoney(sum.pending_completion.developer)} waiting for website approval` : undefined}
             />
             <StatCard
               label="Manager shares (15%)"
               value={formatMoney(sum.allocated.manager ?? 0)}
-              hint={sum.pending_completion.manager ? `${formatMoney(sum.pending_completion.manager)} waiting for project completion` : undefined}
+              hint={sum.pending_completion.manager ? `${formatMoney(sum.pending_completion.manager)} waiting for website approval` : undefined}
             />
             <StatCard
               label="Founder share (30% referred / 60% organic)"

@@ -31,6 +31,11 @@ import {
   Car,
   Sofa,
   PartyPopper,
+  CakeSlice,
+  Gem,
+  Landmark,
+  Shirt,
+  Sprout,
 } from "lucide-react";
 import { cn } from "cn";
 import type { z } from "zod";
@@ -119,6 +124,11 @@ const CATEGORY_ICONS: Record<BusinessCategory, React.ComponentType<{ className?:
   automobile: Car,
   interior_design: Sofa,
   event_planner: PartyPopper,
+  jewellery_shop: Gem,
+  sweets_bakery: CakeSlice,
+  boutique_tailor: Shirt,
+  agri_store: Sprout,
+  banquet_hall: Landmark,
   other: Store,
 };
 

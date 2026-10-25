@@ -77,8 +77,8 @@ export default async function EarningsPage() {
             : user.role === "founder"
               ? "Your 30% founder share on confirmed payments for new projects, plus any Sales referral commission. Refunds and disputes adjust the record automatically."
             : user.role === "developer"
-              ? "Your 25% share of confirmed customer payments on projects you build, credited when the project is completed. Refunds and disputes adjust it."
-              : "Your 15% share of confirmed customer payments on projects you manage (plus any referral commission), credited when the project is completed."
+              ? "Your 25% share of confirmed customer payments on projects you build, credited as soon as the manager approves the finished website, and topped up when the final payment arrives. Refunds and disputes adjust it."
+              : "Your 15% share of confirmed customer payments on projects you manage (plus any referral commission), credited as soon as the manager approves the finished website."
         }
       />
       {balance && <HeldNotice balance={balance} />}
@@ -86,9 +86,9 @@ export default async function EarningsPage() {
       {pendingShares.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Waiting for project completion</CardTitle>
+            <CardTitle>Waiting for the manager&apos;s approval</CardTitle>
             <CardDescription>
-              Your share of payments already confirmed on these projects. It is credited when the project is completed; refunds before then reduce it.
+              Your share of payments already confirmed on these projects. It is credited when the manager approves the finished website; refunds before then reduce it.
             </CardDescription>
           </CardHeader>
           <CardContent>

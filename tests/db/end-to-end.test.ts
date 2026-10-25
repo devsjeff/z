@@ -65,6 +65,16 @@ describe("end-to-end workflow", () => {
     });
     await t.rpc(dev, "transition_project", { p_project_id: projectId, p_to: "internal_review" });
     await t.rpc(manager, "transition_project", { p_project_id: projectId, p_to: "ready_for_delivery" });
+    // The manager approved the website: developer (25%) and manager (15%) shares
+    // of the booking are credited now, not at completion.
+    const early = await t.admin<{ kind: string; amount: number }>(
+      "select kind, sum(amount)::int as amount from earnings_ledger where project_id = $1 and kind in ('developer_share', 'manager_share') group by kind order by kind",
+      [projectId],
+    );
+    expect(early).toEqual([
+      { kind: "developer_share", amount: 120000 },
+      { kind: "manager_share", amount: 72000 },
+    ]);
     expect(await t.rpc(manager, "project_payment_clearance", { p_project_id: projectId })).toMatch(/final payment is still waiting/);
     await expectDbError(t.rpc(manager, "transition_project", { p_project_id: projectId, p_to: "delivered" }), /live website link/);
 
@@ -85,9 +95,9 @@ describe("end-to-end workflow", () => {
       { kind: "commission_earned", amount: 336000 },
     ]);
 
-    // 7b. At completion, developer (25%) and manager (15%) shares are credited; the founder also receives 30% per payment.
+    // 7b. The final payment tops the developer (25%) and manager (15%) shares up; the founder also receives 30% per payment.
     const shares = await t.admin<{ kind: string; beneficiary_id: string; amount: number }>(
-      "select kind, beneficiary_id, amount::int from earnings_ledger where project_id = $1 and kind in ('developer_share', 'manager_share') order by kind",
+      "select kind, beneficiary_id, sum(amount)::int as amount from earnings_ledger where project_id = $1 and kind in ('developer_share', 'manager_share') group by kind, beneficiary_id order by kind",
       [projectId],
     );
     expect(shares).toEqual([

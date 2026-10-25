@@ -49,6 +49,7 @@ describe("migrations", () => {
       "create_instant_order",
       "send_lead_follow_up_reminders",
       "send_daily_digest",
+      "prepare_booking_after_acceptance",
       "flag_referral_conflict",
       "queue_provider_payout",
       "apply_payout_event",

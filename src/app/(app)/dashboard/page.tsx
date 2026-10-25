@@ -37,11 +37,9 @@ import { DEVELOPER_QUICK_TODOS, TASK_AUDIENCE_LABELS, type TaskAudience } from "
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { getAppOrigin } from "@/lib/app-url";
 import { getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
 import { getJourneyCounts, getOpenProjects, type DashboardProject, type DashboardScope } from "@/lib/queries/dashboard";
 import { getCallList, getMyAnnouncements, getMyBadges, getMyNotes, getMyTasks, getTeamActivity, getTeamTasks, todayInIndia } from "@/lib/queries/workspace";
-import { CopyTextButton } from "@/components/copy-text-button";
 import { loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
 import { ActionList, FlowProjectList, JourneyStrip, PaymentMix, SectionSkeleton, type ActionItem } from "@/components/dashboard/flow";
@@ -51,8 +49,8 @@ import { AnnouncementStrip } from "@/components/workspace/announcements";
 import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
 import { CallList } from "@/components/workspace/call-list";
-import { QuickSaveCard } from "@/components/workspace/sales-kit";
-import { getOwnProfileRow, getSalesKit } from "@/lib/queries/sales-kit";
+import { QuickSaveCard, ShareLinkCard } from "@/components/workspace/sales-kit";
+import { getSalesKit } from "@/lib/queries/sales-kit";
 import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
 import { QuietStaffList } from "@/components/workspace/team-activity";
 import { DailyCheckCard } from "@/components/dashboard/daily-check";
@@ -154,11 +152,6 @@ const salesLeadCounts = cache(async (userId: string) => {
   return { newEnquiries, contacted, qualified, quotesSent, won };
 });
 
-const myReferralLink = cache(async (userId: string) => {
-  const code = (await getOwnProfileRow(userId))?.referral_code ?? null;
-  return code ? `${await getAppOrigin()}/?ref=${code}` : null;
-});
-
 function SalesDashboard({ user }: { user: CurrentUser }) {
   const scope: DashboardScope = `sales:${user.id}`;
   return (
@@ -179,7 +172,7 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
         <Announcements />
       </Suspense>
       <Suspense fallback={<SectionSkeleton rows={2} />}>
-        <SalesQuickSave userId={user.id} />
+        <SalesQuickSave userId={user.id} me={firstName(user)} />
       </Suspense>
       <Suspense fallback={<TilesSkeleton n={5} />}>
         <SalesTiles userId={user.id} />
@@ -213,7 +206,7 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
   );
 }
 
-async function SalesQuickSave({ userId }: { userId: string }) {
+async function SalesQuickSave({ userId, me }: { userId: string; me: string }) {
   const kit = await getSalesKit(userId);
   return (
     <Card className="border-2 border-primary/40 bg-primary/5">
@@ -226,7 +219,7 @@ async function SalesQuickSave({ userId }: { userId: string }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <QuickSaveCard defaultCity={kit.city} />
+        <QuickSaveCard defaultCity={kit.city} me={me} shareLink={kit.designsLink} />
       </CardContent>
     </Card>
   );
@@ -269,15 +262,15 @@ async function SalesCalls({ user }: { user: CurrentUser }) {
 
 async function SalesMoney({ user }: { user: CurrentUser }) {
   const supabase = await createClient();
-  const [balance, link, referred] = await Promise.all([
+  const [balance, kit, referred] = await Promise.all([
     loadMyBalance(supabase, user.id),
-    myReferralLink(user.id),
+    getSalesKit(user.id),
     count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("referred_by", user.id)),
   ]);
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {balance && <EarningsSummaryCard balance={balance} />}
-      {link && (
+      {kit.designsLink && (
         <Card className="border-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl font-black">
@@ -286,18 +279,7 @@ async function SalesMoney({ user }: { user: CurrentUser }) {
             <CardDescription>Send it to customers. Enquiries from it are yours. Customers never see anything about commission.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <code className="truncate rounded-xl border-2 bg-muted/40 px-3 py-3 text-sm">{link}</code>
-            <div className="grid grid-cols-2 gap-2">
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(`Get a website for your business: ${link}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25d366] font-extrabold text-[#062b14]"
-              >
-                <MessageCircle className="size-5" /> Send on WhatsApp
-              </a>
-              <CopyTextButton text={link} label="Copy link" successMessage="Link copied" />
-            </div>
+            <ShareLinkCard link={kit.designsLink} me={firstName(user)} />
             <p className="text-sm">
               Enquiries from your link: <strong className="text-lg">{referred}</strong>
             </p>

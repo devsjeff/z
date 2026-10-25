@@ -184,7 +184,7 @@ describe("commission ledger", () => {
     );
     expect((await t.query(sales, "select id from earnings_ledger where project_id = $1", [id])).length).toBe(1);
     expect(await t.query(otherSales, "select id from earnings_ledger where project_id = $1", [id])).toEqual([]);
-    expect(await t.query(dev, "select id from earnings_ledger")).toEqual([]);
+    expect(await t.query(dev, "select id from earnings_ledger where project_id = $1", [id])).toEqual([]);
     expect(await t.query(client, "select id from earnings_ledger")).toEqual([]);
     expect((await t.query(manager, "select id from earnings_ledger where project_id = $1", [id])).length).toBe(2);
   });

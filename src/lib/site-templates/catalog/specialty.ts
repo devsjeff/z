@@ -32,6 +32,24 @@ const specialties: Specialty[] = [
   { id: "books", business: "Bookshop", category: "retail_shop", icon: "book", line: "A good book is a great place to start.", intro: "A welcoming catalog for books, reading categories, new arrivals, store events and availability enquiries.", focus: ["Find your next read", "Browse by interest", "Ask about availability"], services: ["Fiction and nonfiction", "Learning and reference", "Reading events"], palette: ["#f7f3eb", "#ece5d7", "#2a2420", "#756b60", "#80533f", "#798451"], font: "serif" },
 ];
 
+
+// Version 2: each family gets its own Hindi tagline, specific highlight text
+// (instead of one generic sentence), sample opening hours and an order/visit
+// FAQ. All of it stays fictional sample content.
+const EXTRA: Record<string, { lineHi: string; points: [string, string, string]; hours: string }> = {
+  school: { lineHi: "सीखने की एक अच्छी जगह", points: ["Classes, timings and the school day explained simply for parents.", "Activities, sports and events shown with photos.", "Admission steps, documents and fees enquiry in one place."], hours: "Office: Mon – Sat, 9 am – 2 pm" },
+  spice: { lineHi: "घर जैसे मसाले, हर रसोई के लिए", points: ["Whole and ground spices listed with pack sizes.", "Blends for daily cooking and festivals.", "Order on WhatsApp and pick up from the shop."], hours: "Every day, 9 am – 9 pm" },
+  footwear: { lineHi: "हर दिन के लिए नया स्टाइल", points: ["Sizes for men, women and kids shown clearly.", "New arrivals and wedding-season collections.", "Ask for a size on WhatsApp before you visit."], hours: "Every day, 10 am – 9 pm" },
+  utensils: { lineHi: "हर घर के काम की चीज़ें", points: ["Steel, copper and non-stick ranges in one list.", "Gift sets for weddings and housewarming.", "Bulk orders for hotels and caterers."], hours: "Mon – Sat, 10 am – 8:30 pm" },
+  supermarket: { lineHi: "रोज़ की ख़रीदारी, आसान", points: ["Groceries, dairy and household items by category.", "Weekly offers board for the neighbourhood.", "Home delivery in nearby colonies (sample)."], hours: "Every day, 7 am – 10 pm" },
+  hardware: { lineHi: "काम का सही सामान", points: ["Tools, pipes, paint and electrical items by category.", "Bulk rates for contractors and builders.", "Check stock on WhatsApp before you come."], hours: "Mon – Sat, 9 am – 8 pm" },
+  chemical: { lineHi: "प्रोडक्ट की साफ़ जानकारी", points: ["Product categories with pack sizes.", "Documentation available on request.", "Trade enquiries answered by the sales desk."], hours: "Mon – Sat, 10 am – 6 pm" },
+  transport: { lineHi: "सफ़र की आसान योजना", points: ["Local, outstation and airport trips explained.", "Cars and buses for weddings and groups.", "Book with one WhatsApp message."], hours: "Bookings 24 × 7 (sample)" },
+  electronics: { lineHi: "घर और काम के लिए टेक्नोलॉजी", points: ["Mobiles, laptops and accessories by brand.", "Repairs and service desk details.", "EMI and exchange enquiries at the store (sample)."], hours: "Every day, 10:30 am – 9 pm" },
+  medical: { lineHi: "आपकी विज़िट के लिए ज़रूरी जानकारी", points: ["Clinic timings and what to bring for the visit.", "Services listed in simple words.", "Appointment requests by phone or WhatsApp."], hours: "Mon – Sat, 10 am – 1 pm and 5 – 8 pm" },
+  books: { lineHi: "अच्छी किताब, अच्छी शुरुआत", points: ["School books, competitive exam guides and novels.", "New arrivals shelf updated every week.", "Order a book on WhatsApp and collect it."], hours: "Mon – Sat, 10 am – 8 pm" },
+};
+
 const tiers: { tier: Exclude<WebsiteTier, "custom">; prefix: string; suffix: string; hero: SiteTemplate["hero"]; nav: SiteTemplate["nav"]; pages: string[]; features: string[] }[] = [
   { tier: "basic", prefix: "Basic", suffix: "Starter", hero: "card", nav: "bar", pages: ["Home", "Products / Services", "Contact"], features: ["Focused one-page sample", "Mobile-first layout", "Contact and enquiry details"] },
   { tier: "standard", prefix: "Standard", suffix: "Business", hero: "split", nav: "centered", pages: ["Home", "Products / Services", "About", "Gallery", "Contact"], features: ["Multi-page sample", "Product or service catalog", "Gallery and enquiry sections"] },
@@ -49,10 +67,12 @@ function sourceFor(category: TemplateCategory): SiteTemplate {
 export const SPECIALTY_TEMPLATES: SiteTemplate[] = specialties.flatMap((s, i) => tiers.map((tier, t) => {
   const base = sourceFor(s.category);
   const id = `${s.id}-${tier.tier}`;
+  const more = EXTRA[s.id];
   const sectionSets: SiteTemplate["sections"][] = [
     [
       { kind: "highlights", variant: "a", title: s.focus[0] },
       { kind: "services", variant: "b", title: s.focus[1] },
+      { kind: "schedule", variant: "a", title: "Opening hours", titleHi: "खुलने का समय" },
       { kind: "contact", variant: "a", title: s.focus[2] },
     ],
     [
@@ -93,7 +113,7 @@ export const SPECIALTY_TEMPLATES: SiteTemplate[] = specialties.flatMap((s, i) =>
   }));
   return {
     ...base,
-    id, slug: id, version: 1, name: `${s.business} — ${tier.suffix}`,
+    id, slug: id, version: 2, name: `${s.business} — ${tier.suffix}`,
     style: `${tier.prefix} ${s.business.toLowerCase()} · ${t === 0 ? "clear and practical" : t === 1 ? "balanced and welcoming" : "editorial and considered"}`,
     description: `${tier.features[0]} for ${s.business.toLowerCase()} businesses. ${s.intro}`,
     idealFor: `${s.business} businesses and ${s.id === "electronics" ? "mobile and computer shops" : s.id === "utensils" ? "furniture and home item stores" : s.id === "supermarket" ? "dairy and grocery stores" : s.id === "transport" ? "taxi operators and vehicle showrooms" : s.business.toLowerCase() + " services"}`,
@@ -113,18 +133,25 @@ export const SPECIALTY_TEMPLATES: SiteTemplate[] = specialties.flatMap((s, i) =>
       ...base.demo,
       businessName: `Sample ${s.business}`,
       tagline: s.line,
-      taglineHi: "आपके व्यवसाय के लिए एक सरल शुरुआत",
+      taglineHi: more.lineHi,
       intro: s.intro,
       primaryCta: "Ask a question",
-      highlights: s.focus.map((title, n) => ({ icon: n === 0 ? s.icon : n === 1 ? "star" as const : "check" as const, title, text: "Sample information shown for design preview. Confirm details with the business before publishing." })),
+      highlights: s.focus.map((title, n) => ({ icon: n === 0 ? s.icon : n === 1 ? "star" as const : "check" as const, title, text: more.points[n] })),
       about: { text: s.intro, points: ["Sample content for preview", "Business-provided information replaces this text", "No online checkout or booking is implied"] },
       services: sampleServices,
       plans: undefined,
       menu: undefined,
       team: undefined,
-      schedule: undefined,
+      schedule: [
+        { label: "Timings", value: more.hours },
+        { label: "Holidays", value: "Shown on this page (sample)" },
+      ],
       testimonials: undefined,
-      faqs: [{ q: "Are these business details real?", a: "No. This is sample content for preview. The business adds and confirms its own details." }, { q: "Can customers purchase or book here?", a: "This is a design preview. Any real ordering, payment or booking capability must be separately configured." }],
+      faqs: [
+        { q: "Can I ask on WhatsApp first?", a: "Yes. The website has a WhatsApp button so customers can ask before they visit." },
+        { q: "Are these business details real?", a: "No. This is sample content for preview. The business adds and confirms its own details." },
+        { q: "Can customers purchase or book here?", a: "This is a design preview. Any real ordering, payment or booking capability must be separately configured." },
+      ],
       gallery: s.focus.map((label, n) => ({ icon: n === 0 ? s.icon : n === 1 ? "image" as const : "store" as const, label: `Sample ${label.toLowerCase()}` })),
       area: "Sample business · Your City",
       hoursSummary: "Sample hours · confirm with the business",

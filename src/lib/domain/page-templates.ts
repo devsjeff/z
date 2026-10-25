@@ -14,6 +14,11 @@ export const BUSINESS_CATEGORIES = [
   "automobile",
   "interior_design",
   "event_planner",
+  "jewellery_shop",
+  "sweets_bakery",
+  "boutique_tailor",
+  "agri_store",
+  "banquet_hall",
   "other",
 ] as const;
 export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
@@ -33,6 +38,11 @@ export const CATEGORY_LABELS: Record<BusinessCategory, string> = {
   automobile: "Automobile / Garage",
   interior_design: "Interior design",
   event_planner: "Events / Wedding planner",
+  jewellery_shop: "Jewellery shop",
+  sweets_bakery: "Sweet shop / Bakery",
+  boutique_tailor: "Boutique / Tailor",
+  agri_store: "Seeds & fertiliser (Krishi Kendra)",
+  banquet_hall: "Marriage garden / Banquet hall",
   other: "Other business",
 };
 
@@ -52,6 +62,11 @@ export const CATEGORY_LABELS_HI: Record<BusinessCategory, string> = {
   automobile: "ऑटोमोबाइल / गैराज",
   interior_design: "इंटीरियर डिज़ाइन",
   event_planner: "इवेंट / वेडिंग प्लानर",
+  jewellery_shop: "ज्वेलरी शॉप / सर्राफ़",
+  sweets_bakery: "मिठाई / बेकरी",
+  boutique_tailor: "बुटीक / टेलर",
+  agri_store: "कृषि केंद्र / बीज-खाद",
+  banquet_hall: "मैरिज गार्डन / बैंक्वेट हॉल",
   other: "अन्य व्यवसाय",
 };
 
@@ -71,6 +86,11 @@ export const DEFAULT_PAGES: Record<BusinessCategory, string[]> = {
   automobile: ["Home", "About", "Services", "Vehicles / Offers", "Book a Service", "Contact"],
   interior_design: ["Home", "About", "Services", "Portfolio", "Process", "Contact"],
   event_planner: ["Home", "About", "Events We Plan", "Packages", "Gallery", "Contact"],
+  jewellery_shop: ["Home", "About", "Collections", "Bridal & Occasions", "Custom Orders", "Visit the Store", "Contact"],
+  sweets_bakery: ["Home", "About", "Sweets & Snacks", "Cakes", "Festival Boxes", "Bulk Orders", "Contact"],
+  boutique_tailor: ["Home", "About", "Stitching Services", "Collections", "How It Works", "Gallery", "Contact"],
+  agri_store: ["Home", "About", "Products", "Seasonal Guidance", "Brands", "Store Location", "Contact"],
+  banquet_hall: ["Home", "About", "Halls & Lawns", "Packages", "Gallery", "Book a Visit", "Contact"],
   other: ["Home", "About", "Services", "Gallery", "Contact"],
 };
 

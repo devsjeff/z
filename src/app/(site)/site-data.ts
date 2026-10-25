@@ -15,6 +15,11 @@ import {
   Store,
   UtensilsCrossed,
   Wrench,
+  CakeSlice,
+  Gem,
+  Landmark,
+  Shirt,
+  Sprout,
 } from "lucide-react";
 import type { BusinessCategory } from "@/lib/domain/page-templates";
 
@@ -34,6 +39,11 @@ export const CATEGORY_ICON: Partial<Record<BusinessCategory, LucideIcon>> & Reco
   automobile: Car,
   interior_design: Sofa,
   event_planner: PartyPopper,
+  jewellery_shop: Gem,
+  sweets_bakery: CakeSlice,
+  boutique_tailor: Shirt,
+  agri_store: Sprout,
+  banquet_hall: Landmark,
 };
 
 export function categoryIcon(category: string): LucideIcon {

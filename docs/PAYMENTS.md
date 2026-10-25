@@ -29,7 +29,7 @@
 
 ## Website orders and quotes
 
-- **Online checkout** records the complete agreed total, but requests only the booking amount first. It is `approved` immediately only for packages the founder marked "Pre-approve online payments" (`requested_by` / `approved_by` = the founder who approved that package price; audit `payment.preapproved`). Otherwise it waits for founder approval. The final balance is requested only after manager preview approval.
+- **Online checkout** records the complete agreed total, but requests only the booking amount first. It is `approved` immediately only for packages the founder marked "Pre-approve online payments" (`requested_by` / `approved_by` = the founder who approved that package price; audit `payment.preapproved`). Otherwise it waits for founder approval. The final balance is requested only after manager preview approval. When a client accepts a staff-approved quote online and the project is ready, `prepare_booking_after_acceptance` (service role) creates the booking request as approved by the rules and the website creates the link at once (audit `payment.booking_auto_approved`).
 - **Accepted quotes** use the same two stages. The database calculates the exact amount for each stage; staff cannot enter an arbitrary payment amount for new-plan projects. Booking requests retain the existing approval or package pre-approval rules. Final requests are automatically approved only after manager preview approval and database validation of the booking payment and remaining balance.
 - Projects created before the staged-payment migration are grandfathered to their previous payment behavior. Do not change their payment plan casually; check the accepted quote and payment history first.
 - The existing founder override remains available only for those grandfathered projects and is audit-logged. The two-stage plan has no handover override: verify the full provider-confirmed balance first.
@@ -104,7 +104,7 @@ Projects created after migration `20261113000100` freeze this split in Postgres:
 - **Taxes:** if the accepted quote includes GST, the tax part (taxable ÷ total) is excluded from the base and recorded as `tax` — it is owed to the government, not split.
 - **Payment gateway fees** are not deducted from shares; the company absorbs them.
 - **Rounding:** each share is rounded to the nearest paisa; the company reserve is the remainder, so allocations always equal the tax-exclusive amount collected.
-- **When each share is credited:** Sales and founder shares are recorded as soon as a payment is confirmed. Developer (25%) and manager (15%) are allocated per payment but credited to assigned people when the project is **completed**. Two assigned developers share equally. The manager share goes to `manager_id` only when that profile has the manager role.
+- **When each share is credited:** Sales and founder shares are recorded as soon as a payment is confirmed. Developer (25%) and manager (15%) are allocated per payment but credited to assigned people as soon as the manager **approves the preview** (`ready_for_delivery`), then topped up when the final payment is confirmed. Two assigned developers share equally. The manager share goes to `manager_id` only when that profile has the manager role.
 - **Direct clients** without a valid Sales referral do not generate Sales commission. New organic projects freeze the unused Sales 30% into the founder's share (60% total); referred projects retain the 30/30/15/25 split. Existing projects keep their saved terms. Referral attribution is fixed for each payment, so a later change cannot create commission on money already split.
 - **Unassigned roles:** a developer or manager share without an assigned beneficiary stays unclaimed in the company reserve. It is never paid to another person automatically.
 - **Founder record:** the founder recipient is snapshotted on the project. Each founder earning is linked to the verified payment and project in the append-only earnings ledger. Refunds and disputes create reversals, never edits.
@@ -125,7 +125,7 @@ On a payment's detail page, the founder can review the payment's allocation hist
 | A new-split founder amount is refunded or disputed | `commission_founder_reversed` for the matching amount |
 | The customer disputes the payment | `commission_reversed` for everything still earned (held) |
 | The dispute is won/closed | `commission_reinstated` / `commission_founder_reinstated` |
-| A new-split project is completed | `developer_share` / `manager_share` entries for the assigned people, based on the project-linked confirmed-payment allocations |
+| A new-split project's preview is approved (or it is delivered/completed) | `developer_share` / `manager_share` entries for the assigned people, based on the project-linked confirmed-payment allocations |
 | A project is completed and the founder has set a developer rule | `developer_earned` (see below) |
 | Founder correction (e.g. after an attribution change) | `adjustment` with a reason (≥ 10 characters), audited |
 

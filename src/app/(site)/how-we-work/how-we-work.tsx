@@ -3,7 +3,7 @@ import { ArrowRight, BriefcaseBusiness, Languages, MapPinned, PhoneCall, ShieldC
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { CALL_TIPS, PAYMENT_PROMISES, ROLE_GUIDES, WORK_FLOW, type GuideLang } from "@/lib/domain/role-guides";
-import { FIND_STEPS, mapsSearchUrl, PROSPECT_TYPES } from "@/lib/domain/sales-kit";
+import { DAILY_PLAN, MAPS_PLAYBOOK, mapsSearchUrl, PROSPECT_TYPES } from "@/lib/domain/sales-kit";
 
 const COPY = {
   en: {
@@ -17,6 +17,7 @@ const COPY = {
     types: "Where to look on Google Maps",
     typesText: "Tap a business type to open Google Maps near you.",
     tips: "Good calling habits",
+    day: "A sales person's day",
     roles: "Who does what",
     rolesText: "Each person sees only their own work in the dashboard, with big buttons for the next step.",
     safe: "Your payment is safe",
@@ -35,6 +36,7 @@ const COPY = {
     types: "Google Maps पर कहाँ ढूँढें",
     typesText: "बिज़नेस टाइप दबाएँ, आपके पास का Google Maps खुलेगा।",
     tips: "कॉल करने के अच्छे तरीक़े",
+    day: "सेल्स वाले का दिन",
     roles: "कौन क्या करता है",
     rolesText: "हर व्यक्ति डैशबोर्ड में सिर्फ़ अपना काम देखता है, अगले कदम के बड़े बटन के साथ।",
     safe: "आपका पेमेंट सुरक्षित है",
@@ -107,12 +109,13 @@ export function HowWeWork({ lang }: { lang: GuideLang }) {
           <p className="max-w-3xl text-white/70">{t.findText}</p>
         </div>
         <ol className="grid gap-3">
-          {FIND_STEPS[lang].map((s, i) => (
+          {MAPS_PLAYBOOK[lang].map((s, i) => (
             <li key={s.title} className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-primary text-base font-black text-primary">{i + 1}</span>
               <span className="grid gap-1">
                 <span className="text-base font-extrabold">{s.title}</span>
                 <span className="text-sm text-white/70">{s.text}</span>
+                {s.say && <code className="w-fit rounded-lg bg-white/10 px-2 py-1 text-sm font-bold text-primary">{s.say}</code>}
               </span>
             </li>
           ))}
@@ -154,6 +157,18 @@ export function HowWeWork({ lang }: { lang: GuideLang }) {
             </ul>
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="day" className="grid gap-4">
+        <h2 id="day" className="text-3xl font-black">{t.day}</h2>
+        <ul className="grid gap-2">
+          {DAILY_PLAN[lang].map((d) => (
+            <li key={d.time} className="grid gap-1 rounded-2xl border border-white/10 bg-[#1c1331] p-4 sm:grid-cols-[10rem_1fr] sm:gap-4">
+              <span className="font-black tabular-nums text-primary">{d.time}</span>
+              <span className="text-sm text-white/75">{d.task}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="roles" className="grid gap-6">

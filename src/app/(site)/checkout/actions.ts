@@ -179,5 +179,29 @@ export async function respondToQuoteAction(input: unknown): Promise<{ ok: true }
     console.error("[proposal] response failed", { code: error.code });
     return { ok: false, error: "We could not save your answer. Please try again." };
   }
+  if (parsed.data.accept) await prepareBookingLink(parsed.data.token);
   return { ok: true };
+}
+
+/**
+ * After an online acceptance: if the project is ready, the database approves
+ * the booking request by its rules and we create the secure link straight
+ * away, so the quote page shows "Pay booking" without waiting for staff.
+ * Failures never undo the acceptance; staff can still send the link.
+ */
+async function prepareBookingLink(token: string) {
+  try {
+    const admin = createAdminClient();
+    const { data: paymentId, error } = await admin.rpc("prepare_booking_after_acceptance", { p_token: token });
+    if (error) {
+      if (error.code !== "PGRST202") console.error("[proposal] booking not prepared", { code: error.code });
+      return;
+    }
+    if (typeof paymentId === "string") {
+      const link = await createLinkForPayment(paymentId, null);
+      if (!link.ok) console.error("[proposal] booking link could not be created", { payment: paymentId });
+    }
+  } catch (e) {
+    console.error("[proposal] booking preparation failed", { message: (e as Error).message.slice(0, 200) });
+  }
 }

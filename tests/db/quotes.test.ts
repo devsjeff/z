@@ -550,3 +550,44 @@ describe("instant purchase", () => {
     await expectDbError(instantOrder(slug, 100_000, { p_customer: customer }), /several requests/);
   });
 });
+
+describe("booking after online acceptance", () => {
+  it("creates an approved booking request when the client accepts, once, and only for the server", async () => {
+    const { id: packageId } = await createPackage({ mode: "quote" });
+    const projectId = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...intakePayload() });
+    await t.rpc(sales, "submit_project", { p_project_id: projectId });
+    const quoteId = await createQuote(manager, { p_project_id: projectId, p_package_id: packageId });
+    await t.rpc(manager, "approve_quote", { p_quote_id: quoteId });
+    const token = await t.rpc<string>(manager, "issue_quote_link", { p_quote_id: quoteId, p_days: 7 });
+
+    // Not accepted yet: nothing is prepared.
+    expect(await t.rpc("service", "prepare_booking_after_acceptance", { p_token: token })).toBeNull();
+    await t.rpc("anon", "respond_to_quote", { p_token: token, p_version: 1, p_accept: true, p_name: "Asha Rao" });
+
+    await expectDbError(t.rpc("anon", "prepare_booking_after_acceptance", { p_token: token }), /permission denied/);
+    await expectDbError(t.rpc(manager, "prepare_booking_after_acceptance", { p_token: token }), /permission denied/);
+    const paymentId = await t.rpc<string>("service", "prepare_booking_after_acceptance", { p_token: token });
+    const [{ total }] = await t.admin<{ total: string }>("select total from quote_versions where quote_id = $1", [quoteId]);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.project_booking_amount($1, $2::bigint) as booking", [projectId, total]);
+    const [row] = await t.admin<{ status: string; kind: string; amount: string; amount_paid: string }>(
+      "select status, kind, amount, amount_paid from payments where id = $1",
+      [paymentId],
+    );
+    expect([row.status, row.kind, Number(row.amount), Number(row.amount_paid)]).toEqual(["approved", "advance", Number(booking), 0]);
+    // A second call (page reload) never creates a second booking.
+    expect(await t.rpc("service", "prepare_booking_after_acceptance", { p_token: token })).toBeNull();
+    // The sales person hears about it.
+    const notes = await t.admin<{ title: string }>("select title from notifications where user_id = $1 order by created_at", [sales]);
+    expect(notes.map((n) => n.title)).toEqual(expect.arrayContaining(["Your client accepted the quote", "Booking link ready"]));
+  });
+
+  it("does nothing for an enquiry that has no project yet", async () => {
+    const { id: packageId } = await createPackage({ mode: "quote" });
+    const quoteId = await createQuote(manager, { p_lead_id: await createLead(), p_package_id: packageId });
+    await t.rpc(manager, "approve_quote", { p_quote_id: quoteId });
+    const token = await t.rpc<string>(manager, "issue_quote_link", { p_quote_id: quoteId, p_days: 7 });
+    await t.rpc("anon", "respond_to_quote", { p_token: token, p_version: 1, p_accept: true, p_name: "Meera Shah" });
+    expect(await t.rpc("service", "prepare_booking_after_acceptance", { p_token: token })).toBeNull();
+    expect(await t.admin("select id from payments where quote_id = $1", [quoteId])).toEqual([]);
+  });
+});

@@ -120,3 +120,41 @@ describe("role guides", () => {
     expect(text).not.toMatch(/commission|discount|कमीशन|डिस्काउंट|छूट(?!े)/i);
   });
 });
+
+describe("sales next step", () => {
+  it("walks a client from first call to payment", async () => {
+    const { salesNextStep } = await import("@/lib/domain/sales-kit");
+    expect(salesNextStep({ leadStatus: "new" })).toMatchObject({ key: "call", message: "intro" });
+    expect(salesNextStep({ leadStatus: "contacted" })).toMatchObject({ key: "send_designs", message: "designs" });
+    expect(salesNextStep({ leadStatus: "qualified" })).toMatchObject({ key: "fill_request", message: "designs" });
+    expect(salesNextStep({ leadStatus: "won", projectStatus: "draft" }).key).toBe("finish_brief");
+    expect(salesNextStep({ leadStatus: "won", projectStatus: "manager_review", paymentStage: "no_total" }).key).toBe("wait_price");
+    expect(salesNextStep({ leadStatus: "won", projectStatus: "awaiting_assignment", hasPayLink: true })).toMatchObject({ key: "send_payment", message: "payment" });
+    expect(salesNextStep({ leadStatus: "won", projectStatus: "assigned", paymentStage: "booking_paid" }).key).toBe("paid");
+    expect(salesNextStep({ leadStatus: "lost" }).key).toBe("closed");
+  });
+
+  it("puts the secure link into the payment message", () => {
+    expect(whatsappMessage("payment", { name: "Ravi", link: "https://rzp.io/i/abc" })).toContain("Secure ZEP link: https://rzp.io/i/abc");
+  });
+
+  it("explains the Google Maps routine word by word in both languages", async () => {
+    const { MAPS_PLAYBOOK, DAILY_PLAN } = await import("@/lib/domain/sales-kit");
+    expect(MAPS_PLAYBOOK.hi).toHaveLength(MAPS_PLAYBOOK.en.length);
+    expect(DAILY_PLAN.hi).toHaveLength(DAILY_PLAN.en.length);
+    expect(MAPS_PLAYBOOK.en.map((s) => s.text).join(" ")).toMatch(/Website/);
+    expect(MAPS_PLAYBOOK.en.some((s) => s.say?.includes(" in "))).toBe(true);
+  });
+});
+
+describe("tier-2/3 business categories", () => {
+  it("each have a simple, a standard and a premium design and a Maps search", async () => {
+    const { templatesForCategory } = await import("@/lib/site-templates/catalog");
+    for (const c of ["jewellery_shop", "sweets_bakery", "boutique_tailor", "agri_store", "banquet_hall"] as const) {
+      expect(BUSINESS_CATEGORIES).toContain(c);
+      const designs = templatesForCategory(c);
+      expect(designs.map((t) => t.tier).sort(), c).toEqual(["basic", "premium", "standard"]);
+      expect(PROSPECT_TYPES.some((p) => p.category === c), c).toBe(true);
+    }
+  });
+});

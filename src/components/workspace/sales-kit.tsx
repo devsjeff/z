@@ -9,12 +9,15 @@ import { Button } from "@/components/ui/button";
 import { CATEGORY_LABELS, type BusinessCategory } from "@/lib/domain/page-templates";
 import {
   CALL_SCRIPT,
+  DAILY_PLAN,
   FIND_STEPS,
+  MAPS_PLAYBOOK,
   MESSAGE_LABELS,
   OBJECTIONS,
   PROSPECT_TYPES,
   mapsSearchUrl,
   whatsappMessage,
+  whatsappUrl,
   type KitLang,
   type MessageKind,
 } from "@/lib/domain/sales-kit";
@@ -43,7 +46,7 @@ const STATUSES = [
 ] as const;
 
 /** Save one number in a few seconds: business, phone, optional note. */
-export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
+export function QuickSaveCard({ defaultCity = "", me = "", shareLink = null }: { defaultCity?: string; me?: string; shareLink?: string | null }) {
   const [business, setBusiness] = useState("");
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
@@ -52,10 +55,32 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<(typeof STATUSES)[number]["value"]>("not_called");
   const [more, setMore] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; name: string; phone: string; kind: MessageKind } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
 
   return (
+    <div className="grid gap-3">
+      {saved && (
+        <div role="status" className="grid gap-2 rounded-xl border-2 border-emerald-500/50 bg-emerald-500/10 p-3">
+          <p className="flex items-center gap-2 font-extrabold">
+            <Check className="size-5 text-emerald-500" /> {saved.name} saved · सेव हो गया
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={whatsappUrl(saved.phone, whatsappMessage(saved.kind, { me, link: shareLink }))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#25d366] px-3 text-sm font-extrabold text-[#062b14]"
+            >
+              <MessageCircle className="size-4" /> {MESSAGE_LABELS[saved.kind].en} on WhatsApp
+            </a>
+            <a href={`/leads/${saved.id}`} className="inline-flex min-h-11 items-center gap-1 rounded-xl border-2 px-3 text-sm font-bold">
+              Open client <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+        </div>
+      )}
     <form
       className="grid gap-3"
       onSubmit={(e) => {
@@ -64,6 +89,7 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
           const res = await quickSaveNumberAction({ business, owner, phone, category: category as BusinessCategory | "", city, note, status });
           if (res.ok) {
             toast.success(res.message ?? "Saved");
+            if (res.data) setSaved({ id: res.data.id, name: business.trim(), phone, kind: status === "interested" ? "designs" : "intro" });
             setBusiness("");
             setOwner("");
             setPhone("");
@@ -118,6 +144,35 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
         {pending ? <Loader2 className="animate-spin" /> : <Save />} Save number · नंबर सेव करें
       </Button>
     </form>
+    </div>
+  );
+}
+
+/**
+ * The sales person's own designs link. Anyone who sends the form through it
+ * is saved as their client automatically — no typing needed.
+ */
+export function ShareLinkCard({ link, me }: { link: string; me: string }) {
+  const text = whatsappMessage("designs", { me, link });
+  return (
+    <div className="grid gap-3">
+      <code className="truncate rounded-xl border-2 bg-muted/40 px-3 py-3 text-sm">{link}</code>
+      <div className="grid grid-cols-2 gap-2">
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25d366] font-extrabold text-[#062b14]"
+        >
+          <MessageCircle className="size-5" /> Share on WhatsApp
+        </a>
+        <CopyButton text={link} label="Copy link" />
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Clients who open this link and send the form are saved as <strong>your</strong> clients automatically, even if they pay later.
+        <span className="block">इस लिंक से फ़ॉर्म भरने वाला क्लाइंट अपने-आप आपके नाम से सेव होता है।</span>
+      </p>
+    </div>
   );
 }
 
@@ -299,5 +354,51 @@ export function FindSteps({ lang = "hi" }: { lang?: KitLang }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The full Google Maps routine word by word, plus a simple working day. Hindi first. */
+export function MapsPlaybook() {
+  const [lang, setLang] = useState<KitLang>("hi");
+  return (
+    <div className="grid gap-4" lang={lang}>
+      <div className="flex gap-2" role="tablist" aria-label="Language">
+        {(["hi", "en"] as const).map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="tab"
+            aria-selected={lang === l}
+            onClick={() => setLang(l)}
+            className={cn("min-h-11 rounded-full px-5 text-sm font-extrabold", lang === l ? "bg-primary text-primary-foreground" : "border-2")}
+          >
+            {l === "hi" ? "हिंदी" : "English"}
+          </button>
+        ))}
+      </div>
+      <ol className="grid gap-2">
+        {MAPS_PLAYBOOK[lang].map((s, i) => (
+          <li key={s.title} className="flex gap-3 rounded-xl border-2 bg-card p-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-black text-primary-foreground">{i + 1}</span>
+            <span className="grid gap-1">
+              <span className="text-base font-extrabold">{s.title}</span>
+              <span className="text-sm text-muted-foreground">{s.text}</span>
+              {s.say && <code className="w-fit rounded-lg bg-muted px-2 py-1 text-sm font-bold">{s.say}</code>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="grid gap-2">
+        <p className="text-base font-extrabold">{lang === "hi" ? "आपका दिन" : "Your working day"}</p>
+        <ul className="grid gap-1.5">
+          {DAILY_PLAN[lang].map((d) => (
+            <li key={d.time} className="grid gap-0.5 rounded-xl bg-muted/40 p-3 sm:grid-cols-[9rem_1fr] sm:gap-3">
+              <span className="text-sm font-black tabular-nums text-primary">{d.time}</span>
+              <span className="text-sm">{d.task}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }

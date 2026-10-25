@@ -6,6 +6,7 @@ import { PREMIUM_TEMPLATES } from "./catalog/premium";
 import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
 import { LATEST_TEMPLATES } from "./catalog/latest";
 import { SPECIALTY_TEMPLATES } from "./catalog/specialty";
+import { TIER_TWO_TEMPLATES } from "./catalog/tier-two";
 import type { SectionConfig, SectionKind, SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
 import { templateTier } from "./tiers";
 export { templateTier };
@@ -71,6 +72,7 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...INDIA_PREMIUM_TEMPLATES,
   ...LATEST_TEMPLATES,
   ...SPECIALTY_TEMPLATES,
+  ...TIER_TWO_TEMPLATES,
 ].map((template) => ({
   ...template,
   // The refreshed visual system and expanded page structure are a new design

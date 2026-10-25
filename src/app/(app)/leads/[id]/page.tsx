@@ -19,6 +19,8 @@ import { ToneBadge } from "@/components/status-badges";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
 import { ConvertLeadButton, LeadActivityForm, LeadFollowUpForm, LeadOwnerForm, LeadStatusForm } from "../lead-controls";
 import { QuotesCard } from "../../quotes/quotes-card";
+import { SalesNextStep } from "@/components/leads/sales-next-step";
+import { getSalesKit } from "@/lib/queries/sales-kit";
 import {
   ACTIVITY_LABELS,
   LEAD_STATUS_LABELS,
@@ -69,6 +71,18 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const paymentStages = paymentStageResult.data as Record<string, string> | null;
   const paymentStageValue = linkedProject ? paymentStages?.[linkedProject.id] : undefined;
   const paymentStage = isPaymentStage(paymentStageValue) ? paymentStageValue : null;
+  // Sales: the client's active secure payment link (if any) and their own designs link.
+  const salesView = user.role === "sales";
+  const [payLink, kit] = salesView
+    ? await Promise.all([
+        linkedProject
+          ? supabase
+              .rpc("get_project_payment_summaries", { p_project_id: linkedProject.id })
+              .then(({ data }) => ((data ?? []) as { kind: string; payment_link_url: string | null }[]).find((p) => p.payment_link_url)?.payment_link_url ?? null)
+          : Promise.resolve(null),
+        getSalesKit(user.id),
+      ])
+    : [null, null];
 
   const manager = can(user.role, "leads.manage");
   const canWork = manager || lead.assigned_to === user.id || (!lead.assigned_to && (lead.referred_by === user.id || lead.created_by === user.id));
@@ -103,7 +117,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               <ConvertLeadButton
                 leadId={lead.id}
                 templateId={template ? template.id : null}
-                label={lead.request_type === "discussion" ? "Start project after call" : "Convert to project"}
+                label={lead.request_type === "discussion" ? "Start project after call" : salesView ? "Fill website request" : "Convert to project"}
               />
             )
           )
@@ -124,6 +138,17 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         </Card>
       )}
 
+      {salesView && canWork && (
+        <SalesNextStep
+          lead={lead}
+          projectId={linkedProject?.id ?? null}
+          projectStatus={linkedProject?.status ?? null}
+          paymentStage={paymentStage}
+          payLink={payLink}
+          designsLink={kit?.designsLink ?? null}
+          me={user.fullName.split(" ")[0]}
+        />
+      )}
       <PipelineSteps status={lead.status} labels={statusLabels} />
       {linkedProject && (
         <Card className="border-primary/25">

@@ -115,6 +115,8 @@ Payment links are created server-side from the approved payment record. Public c
 
 `earnings_ledger` is an **append-only** record (a trigger blocks update/delete, even for the service role). Entries are written by database triggers, never by the browser:
 
+On a payment's detail page, the founder can review the payment's allocation history, project earnings, and linked staff payouts, including payout status, masked destination, and transfer references. Open a payout to view its verified destination details. Weekly maintenance does not delete payment, allocation, earnings, payout, provider-event, or audit history; these records are retained for reconciliation.
+
 | Event | Entry |
 |---|---|
 | A new-split payment is confirmed via `apply_payment_event` | `commission_earned` for the attributed Sales person and `commission_founder_earned` for the founder snapshot, each linked to that payment and project. Unique indexes and provider-event idempotency prevent duplicate entries. |

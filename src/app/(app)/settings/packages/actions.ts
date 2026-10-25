@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { parseMajorToSubunits } from "@/lib/domain/money";
@@ -98,5 +99,7 @@ export async function savePackageAction(packageId: string | null, input: unknown
     },
   });
   if (error) return fail(dbErrorMessage(error, "save_service_package"));
+  revalidateTag("public-packages", { expire: 0 });
+  for (const path of ["/", "/pricing", "/designs", "/services-overview", "/careers", "/checkout/[slug]"]) revalidatePath(path);
   return ok({ id: data as string }, packageId ? "Package saved" : "Package created");
 }

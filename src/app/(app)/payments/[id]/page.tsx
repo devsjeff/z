@@ -23,6 +23,7 @@ import {
   SimulateButtons,
   SubmitRefundButton,
 } from "../payment-controls";
+import { PaymentMoneyTrail } from "./payment-money-trail";
 
 export const metadata: Metadata = { title: "Payment" };
 
@@ -84,6 +85,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="grid min-w-0 content-start gap-6">
+          {user.role === "founder" && payment.project && <PaymentMoneyTrail paymentId={payment.id} projectId={payment.project.id} />}
           <Card>
             <CardHeader>
               <CardTitle>Details</CardTitle>

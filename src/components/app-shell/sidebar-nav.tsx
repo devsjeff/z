@@ -166,7 +166,6 @@ function NavLink({ item, active, onNavigate, count = 0, big = false }: { item: N
   return (
     <Link
       href={item.href}
-      prefetch={false}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(

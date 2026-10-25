@@ -79,7 +79,11 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
   const [previewing, setPreviewing] = useState<SiteTemplate | null>(null);
   const category = props.mode === "pick" ? props.category : browseCategory;
   const activeTier = props.mode === "pick" ? props.packageTier : browseTier;
+  const filterKey = `${query}\u0000${category}\u0000${look}\u0000${activeTier}`;
+  const [visibleState, setVisibleState] = useState({ filterKey, count: 12 });
   const results = useMemo(() => searchTemplates(query, category, look).filter((t) => !activeTier || templateTier(t) === activeTier), [query, category, look, activeTier]);
+  const visibleCount = visibleState.filterKey === filterKey ? visibleState.count : 12;
+  const visibleResults = results.slice(0, visibleCount);
   const canDownload = (template: SiteTemplate) => props.mode === "browse" && (props.canDownloadAll === true || props.downloadableTemplateIds?.includes(template.id) === true);
 
   return (
@@ -156,7 +160,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         {props.mode === "browse" && activeTier === "custom" && (
           <CustomBrowseCard canSelect={props.canSelect} returnProjectId={props.returnProjectId} />
         )}
-        {results.map((t) => {
+        {visibleResults.map((t) => {
           const selected = props.mode === "pick" && props.designMode === "template" && props.selectedId === t.id;
           const tier = templateTier(t);
           const suggestedPackage = WEBSITE_PACKAGES.find((item) => item.mode !== "quote" && item.designTiers.includes(tier));
@@ -266,6 +270,14 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
           );
         })}
       </div>
+
+      {visibleCount < results.length && (
+        <div className="flex justify-center">
+          <Button type="button" variant="outline" onClick={() => setVisibleState({ filterKey, count: Math.min(visibleCount + 12, results.length) })}>
+            Show {Math.min(12, results.length - visibleCount)} more designs
+          </Button>
+        </div>
+      )}
 
       {results.length === 0 && (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">

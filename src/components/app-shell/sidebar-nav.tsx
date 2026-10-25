@@ -31,6 +31,8 @@ import {
   ListChecks,
   Megaphone,
   Activity,
+  MapPinned,
+  Compass,
 } from "lucide-react";
 import { cn } from "cn";
 import { badgeFor, type NavIcon, type NavItem } from "./nav-items";
@@ -61,6 +63,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   tasks: ListChecks,
   announcements: Megaphone,
   activity: Activity,
+  find: MapPinned,
+  guide: Compass,
 };
 
 export function navIcon(icon: NavIcon): LucideIcon {
@@ -166,6 +170,9 @@ function NavLink({ item, active, onNavigate, count = 0, big = false }: { item: N
   return (
     <Link
       href={item.href}
+      // Prefetch only the everyday pages at the top. Prefetching the whole menu
+      // costs a server round trip per link on every page view.
+      prefetch={item.section === "Overview" ? "auto" : false}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(

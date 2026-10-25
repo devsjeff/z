@@ -25,7 +25,9 @@ export type NavIcon =
   | "calls"
   | "tasks"
   | "announcements"
-  | "activity";
+  | "activity"
+  | "find"
+  | "guide";
 
 export interface NavItem {
   href: string;
@@ -46,6 +48,7 @@ export const NAV_ITEMS: NavItemDef[] = [
   // Overview items are always visible at the top of the menu.
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: ALL, section: "Overview" },
   { href: "/calls", label: "Today's calls", icon: "calls", roles: ["sales"], section: "Overview", badge: "calls_due" },
+  { href: "/find-clients", label: "Find clients", icon: "find", roles: ["sales"], section: "Overview" },
   { href: "/tasks", label: "My tasks", icon: "tasks", roles: ALL, section: "Overview", badge: "tasks" },
   { href: "/announcements", label: "Announcements", icon: "announcements", roles: ALL, section: "Overview", badge: "announcements" },
   { href: "/projects", label: "All projects", icon: "projects", roles: ["founder", "manager", "developer"], section: "Projects", badge: (r) => (r === "developer" ? "changes" : "to_assign") },
@@ -98,8 +101,8 @@ export const MOBILE_TABS: Record<Exclude<Role, "client">, TabItem[]> = {
     { href: "/dashboard", label: "Home", icon: "dashboard" },
     { href: "/calls", label: "Calls", icon: "calls", badge: "calls_due" },
     { href: "/leads", label: "Clients", icon: "leads", badge: "leads_new" },
+    { href: "/find-clients", label: "Find", icon: "find" },
     { href: "/tasks", label: "Tasks", icon: "tasks", badge: "tasks" },
-    { href: "/leads/new", label: "Add", icon: "new" },
   ],
   developer: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },

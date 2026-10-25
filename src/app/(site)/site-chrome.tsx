@@ -49,7 +49,7 @@ export function SiteHeader() {
             <Menu className="size-5" />
           </summary>
           <div className="absolute right-0 mt-2 grid w-60 gap-1 rounded-2xl border border-white/10 bg-[#1c1331] p-2 shadow-2xl">
-            {[...LINKS, { href: "/login", label: "Login" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
+            {[...LINKS, { href: "/how-we-work", label: "How we work" }, { href: "/login", label: "Login" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
               <Link key={l.href + l.label} href={l.href} className="rounded-xl px-3 py-2.5 text-sm text-white/85 hover:bg-white/10">
                 {l.label}
               </Link>
@@ -78,6 +78,9 @@ export function SiteFooter() {
               {l.label}
             </Link>
           ))}
+          <Link href="/how-we-work" className="text-white/60 hover:text-white">
+            How we work
+          </Link>
           <Link href="/login" className="text-white/60 hover:text-white">
             Client & team login
           </Link>

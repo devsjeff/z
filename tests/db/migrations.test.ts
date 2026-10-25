@@ -48,6 +48,7 @@ describe("migrations", () => {
       "submit_public_lead",
       "create_instant_order",
       "send_lead_follow_up_reminders",
+      "send_daily_digest",
       "flag_referral_conflict",
       "queue_provider_payout",
       "apply_payout_event",

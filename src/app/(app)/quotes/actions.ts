@@ -117,7 +117,7 @@ const paymentSchema = z.object({
   description: z.string().trim().max(500),
 });
 
-/** Sends a payment request for an accepted quote to the founder for approval. */
+/** Requests payment for an accepted quote; the link is created at once when the rules approve it. */
 export async function requestQuotePaymentAction(quoteId: string, input: unknown): Promise<ActionResult> {
   const auth = await actionUser("payment.request");
   if (auth.error) return auth.error;
@@ -136,17 +136,19 @@ export async function requestQuotePaymentAction(quoteId: string, input: unknown)
     p_description: parsed.data.description || null,
   });
   if (error) return fail(dbErrorMessage(error, "request_quote_payment"));
-  if (parsed.data.kind === "final" && paymentId) {
+  if (paymentId) {
+    // Approved by the database rules (accepted, staff-approved quote): create the link now.
     const { data: payment } = await supabase.from("payments").select("id, kind, status").eq("id", paymentId).maybeSingle();
-    if (payment?.kind === "final" && payment.status === "approved") {
+    if (payment?.status === "approved") {
+      const what = payment.kind === "final" ? "final payment" : "booking payment";
       const link = await createLinkForPayment(payment.id, auth.user.id);
       if (!link.ok) {
         revalidatePath(`/payments/${payment.id}`);
-        return fail(`The final payment is approved, but its link could not be created: ${link.error} Retry it from the payment details.`);
+        return fail(`The ${what} is approved, but its link could not be created: ${link.error} Retry it from the payment details.`);
       }
       revalidatePath(`/payments/${payment.id}`);
       revalidatePath("/payments");
-      return ok(undefined, "Final payment link created");
+      return ok(undefined, payment.kind === "final" ? "Final payment link created" : "Booking payment link created");
     }
   }
   revalidatePath("/payments");

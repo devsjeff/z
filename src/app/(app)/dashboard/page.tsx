@@ -14,11 +14,13 @@ import {
   Inbox,
   LayoutTemplate,
   Link2,
+  MapPinned,
   ListChecks,
   MessageCircle,
   NotebookPen,
   PhoneCall,
   Rocket,
+  Save,
   ShieldCheck,
   Undo2,
   UserX,
@@ -49,8 +51,12 @@ import { AnnouncementStrip } from "@/components/workspace/announcements";
 import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
 import { CallList } from "@/components/workspace/call-list";
+import { QuickSaveCard } from "@/components/workspace/sales-kit";
+import { getOwnProfileRow, getSalesKit } from "@/lib/queries/sales-kit";
 import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
 import { QuietStaffList } from "@/components/workspace/team-activity";
+import { DailyCheckCard } from "@/components/dashboard/daily-check";
+import { getDailyCheck } from "@/lib/queries/daily-check";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -149,9 +155,7 @@ const salesLeadCounts = cache(async (userId: string) => {
 });
 
 const myReferralLink = cache(async (userId: string) => {
-  const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-  const code = (data as { referral_code?: string | null } | null)?.referral_code ?? null;
+  const code = (await getOwnProfileRow(userId))?.referral_code ?? null;
   return code ? `${await getAppOrigin()}/?ref=${code}` : null;
 });
 
@@ -159,26 +163,24 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
   const scope: DashboardScope = `sales:${user.id}`;
   return (
     <>
-      <Greeting name={firstName(user)} line="Call your clients, tap what happened, and add new ones.">
+      <Greeting name={firstName(user)} line="Find businesses, save their number, call, and tap what happened. · नंबर सेव करें, कॉल करें, जो हुआ वो दबाएँ।">
+        <Button asChild size="lg" className="min-h-12 rounded-xl px-5 text-base font-extrabold">
+          <Link href="/find-clients">
+            <MapPinned /> Find clients
+          </Link>
+        </Button>
+        <Button asChild size="lg" variant="outline" className="min-h-12 rounded-xl border-2 px-5 text-base font-bold">
+          <Link href="/leads/new">
+            <Rocket /> Full lead form
+          </Link>
+        </Button>
       </Greeting>
       <Suspense fallback={null}>
         <Announcements />
       </Suspense>
-      <Card className="border-2 border-primary/30 bg-primary/5">
-        <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid gap-1">
-            <h2 className="text-xl font-black">Make a lead</h2>
-            <p className="max-w-2xl text-sm text-muted-foreground">
-              Choose a full website request or record someone who wants a call. Your referral stays linked either way; project work starts only after the booking payment is verified.
-            </p>
-          </div>
-          <Button asChild size="lg" className="min-h-12 shrink-0 rounded-xl px-5 font-bold">
-            <Link href="/leads/new">
-              <Rocket /> Make a lead
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+      <Suspense fallback={<SectionSkeleton rows={2} />}>
+        <SalesQuickSave userId={user.id} />
+      </Suspense>
       <Suspense fallback={<TilesSkeleton n={5} />}>
         <SalesTiles userId={user.id} />
       </Suspense>
@@ -211,6 +213,25 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
   );
 }
 
+async function SalesQuickSave({ userId }: { userId: string }) {
+  const kit = await getSalesKit(userId);
+  return (
+    <Card className="border-2 border-primary/40 bg-primary/5">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-xl font-black">
+          <Save className="size-6 text-primary" /> Save a number · नंबर सेव करें
+        </CardTitle>
+        <CardDescription>
+          Found a business on Google Maps or met someone? Save the name and phone here — it goes to your call list and stays credited to you. Work starts only after the client pays ZEP through the secure link.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <QuickSaveCard defaultCity={kit.city} />
+      </CardContent>
+    </Card>
+  );
+}
+
 async function SalesTiles({ userId }: { userId: string }) {
   const [badges, leads] = await Promise.all([getMyBadges(), salesLeadCounts(userId)]);
   const tiles: Tile[] = [
@@ -225,22 +246,22 @@ async function SalesTiles({ userId }: { userId: string }) {
 function SalesQuick() {
   const actions: QuickAction[] = [
     { label: "Client history", href: "/leads?status=all&owner=me", icon: Inbox },
-    { label: "Interested clients", href: "/leads?status=qualified&owner=me", icon: CheckCircle2 },
     { label: "Follow-ups", href: "/leads?due=upcoming&owner=me", icon: CalendarClock },
     { label: "Website designs", href: "/templates", icon: LayoutTemplate },
+    { label: "What to say", href: "/find-clients", icon: MessageCircle },
   ];
   return <QuickActions actions={actions} />;
 }
 
 async function SalesCalls({ user }: { user: CurrentUser }) {
-  const data = await getCallList(user.id);
+  const [data, kit] = await Promise.all([getCallList(user.id), getSalesKit(user.id)]);
   return (
     <>
       <SectionTitle icon={PhoneCall} title="Today's calls" count={data?.due.length ?? 0} href="/calls" hint="Call, then tap what happened. The client moves on automatically." />
       {data === null ? (
         <p className="text-sm text-muted-foreground">The call list needs the latest database update.</p>
       ) : (
-        <CallList leads={data.due} callsToday={data.callsToday} later={data.later} limit={6} />
+        <CallList leads={data.due} callsToday={data.callsToday} later={data.later} limit={6} me={firstName(user)} shareLink={kit.designsLink} />
       )}
     </>
   );
@@ -476,7 +497,7 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
   const founder = user.role === "founder";
   return (
     <>
-      <Greeting name={firstName(user)} line={founder ? "Your approvals first, then the team and every project." : "What needs you today, the team, and every project."}>
+      <Greeting name={firstName(user)} line={founder ? "Do the 5-minute check below. Everything else is detail." : "Do the daily check first, then the team and every project."}>
         <PeopleSearch />
         <Suspense fallback={null}>
           <ManagerComposers founder={founder} />
@@ -484,6 +505,9 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
       </Greeting>
       <Suspense fallback={null}>
         <Announcements />
+      </Suspense>
+      <Suspense fallback={<SectionSkeleton rows={4} />}>
+        <DailyCheckSection founder={founder} />
       </Suspense>
       <Suspense fallback={<TilesSkeleton n={8} />}>
         <ManagerTiles founder={founder} />
@@ -533,6 +557,11 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
       </Suspense>
     </>
   );
+}
+
+async function DailyCheckSection({ founder }: { founder: boolean }) {
+  const check = await getDailyCheck();
+  return check ? <DailyCheckCard check={check} founder={founder} /> : null;
 }
 
 async function ManagerComposers({ founder }: { founder: boolean }) {

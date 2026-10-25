@@ -59,7 +59,7 @@ test.describe("public ZEP website (no Supabase required)", () => {
     await expect(page.getByRole("heading", { name: "Sales Executive" }).first()).toBeVisible();
     await expect(page.getByText("Commission-based").first()).toBeVisible();
     await expect(page.getByText("Fixed payment per website").first()).toBeVisible();
-    await expect(page.getByText(/no fixed monthly salary/i).first()).toBeVisible();
+    await expect(page.getByText(/not a fixed monthly salary/i).first()).toBeVisible();
     await expect(page.getByText(/React/).first()).toBeVisible();
     await expect(page.getByLabel("Full name")).toBeVisible();
     await expect(page.getByLabel("Email address")).toBeVisible();
@@ -73,7 +73,7 @@ test.describe("public ZEP website (no Supabase required)", () => {
   });
 
   test("every public page opens without a login", async ({ page }) => {
-    for (const path of ["/about", "/services", "/work", "/contact", "/careers", "/privacy", "/terms", "/refund-policy", "/services-overview"]) {
+    for (const path of ["/about", "/services", "/work", "/contact", "/careers", "/how-we-work", "/how-we-work/hi", "/privacy", "/terms", "/refund-policy", "/services-overview"]) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(200);
       await expect(page, path).not.toHaveURL(/\/login/);

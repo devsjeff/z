@@ -42,7 +42,8 @@ describe("navigation regressions", () => {
 
   it("does not prefetch every private dashboard page from the always-visible sidebar", () => {
     const sidebar = readFileSync(path.join(SRC, "components/app-shell/sidebar-nav.tsx"), "utf8");
-    expect(sidebar).toContain("prefetch={false}");
+    // Only the few "Overview" pages (dashboard, calls, tasks…) are prefetched.
+    expect(sidebar).toContain('prefetch={item.section === "Overview" ? "auto" : false}');
   });
 
   it("labels fictional prices without presenting them as one confusing range", () => {

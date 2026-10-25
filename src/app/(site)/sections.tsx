@@ -8,6 +8,7 @@ import { TemplateThumbnail } from "@/components/site-templates/template-thumbnai
 import { CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import { SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { latestTemplates } from "@/lib/site-templates/tiers";
+import type { TemplateCategory } from "@/lib/site-templates/types";
 import { ABOUT_IMAGES, FACTS, FACTS_NOTE, FAQS, PROCESS, SERVICES, siteContact, SUPPORT_OPTIONS, TEAM, TECH, WHY_US } from "./content";
 import { QuoteForm } from "./quote-form";
 import { PackageCards } from "./package-cards";
@@ -207,8 +208,12 @@ export function ProjectsSection() {
   );
 }
 
+/** The business types most of our clients run; the rest are one tap away in /designs. */
+const SHOWCASE_CATEGORIES: TemplateCategory[] = ["restaurant", "gym_fitness", "hospital_clinic", "salon_spa", "coaching_education", "retail_shop"];
+
 export function ShowcaseSection() {
-  const showcase = TEMPLATE_CATEGORIES.map((c) => latestTemplates(SITE_TEMPLATES.filter((t) => t.category === c), 1)[0])
+  // Six previews keep the home page light on phones (each one is a rendered design).
+  const showcase = SHOWCASE_CATEGORIES.map((c) => latestTemplates(SITE_TEMPLATES.filter((t) => t.category === c), 1)[0])
     .filter((t) => t !== undefined);
   return (
     <Section id="designs" tone="deep">

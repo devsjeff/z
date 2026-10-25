@@ -27,6 +27,7 @@ const PUBLIC_PATHS = [
   "/checkout",
   "/proposal",
   "/careers",
+  "/how-we-work",
   // Metadata routes
   "/robots.txt",
   "/sitemap.xml",

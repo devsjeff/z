@@ -11,6 +11,8 @@ const PAGES: { path: string; priority: number; changeFrequency: "weekly" | "mont
   { path: "/about", priority: 0.7, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.8, changeFrequency: "yearly" },
   { path: "/support-centre", priority: 0.5, changeFrequency: "monthly" },
+  { path: "/how-we-work", priority: 0.5, changeFrequency: "monthly" },
+  { path: "/how-we-work/hi", priority: 0.4, changeFrequency: "monthly" },
   { path: "/services-overview", priority: 0.4, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.2, changeFrequency: "yearly" },
   { path: "/terms", priority: 0.2, changeFrequency: "yearly" },

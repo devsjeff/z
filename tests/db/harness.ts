@@ -200,7 +200,9 @@ export async function payProject(t: TestDb, projectId: string, manager: string, 
   if (existing?.status === "awaiting_approval") {
     await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
   } else if (!final) {
-    await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
+    // Bookings that follow an approved, accepted quote are approved by the rules.
+    const [row] = await t.admin<{ status: string }>("select status from payments where id = $1", [id]);
+    if (row.status === "awaiting_approval") await t.rpc(founder, "review_payment_request", { p_payment_id: id, p_approve: true, p_note: null });
   }
   const linkId = existing?.razorpay_payment_link_id ?? `plink_${crypto.randomUUID().slice(0, 12)}`;
   if (!existing?.razorpay_payment_link_id) {

@@ -213,11 +213,12 @@ describe("quotes", () => {
       await expectDbError(createQuote(who, { p_lead_id: leadId, p_package_id: packageId }), /permission/i);
     }
     await expectDbError(t.rpc("anon", "create_quote", { p_lead_id: leadId }), /permission denied|does not exist/);
-    await expectDbError(createQuote(manager, { p_lead_id: leadId, p_package_id: packageId, p_adjustment: -10_000 }), /reason for the discount/);
+    // Prices are locked: no discount or surcharge can be typed into a quote.
+    await expectDbError(createQuote(manager, { p_lead_id: leadId, p_package_id: packageId, p_adjustment: -10_000 }), /reason for the discount|prices are fixed/i);
     await expectDbError(createQuote(manager, { p_lead_id: leadId, p_package_id: packageId, p_addons: "{made-up}" }), /add-ons is not available/);
     await expectDbError(
-      createQuote(manager, { p_lead_id: leadId, p_package_id: packageId, p_adjustment: -99_000_000, p_adjustment_reason: "too much" }),
-      /larger than the price/,
+      createQuote(manager, { p_lead_id: leadId, p_package_id: packageId, p_adjustment: -100_000, p_adjustment_reason: "Festival offer" }),
+      /prices are fixed/i,
     );
 
     const quoteId = await createQuote(manager, {
@@ -225,16 +226,14 @@ describe("quotes", () => {
       p_package_id: packageId,
       p_extra_pages: 2,
       p_addons: "{logo}",
-      p_adjustment: -100_000,
-      p_adjustment_reason: "Festival offer",
     });
     const [v] = await t.admin<{ total: string; created_by: string; adjustment_reason: string; approved_by: string | null }>(
       "select total, created_by, adjustment_reason, approved_by from quote_versions where quote_id = $1",
       [quoteId],
     );
-    const pre = 1_499_900 + 2 * 150_000 + 299_999 - 100_000;
+    const pre = 1_499_900 + 2 * 150_000 + 299_999;
     expect(Number(v.total)).toBe(pre + Math.floor((pre * 1800 + 5000) / 10000));
-    expect(v).toMatchObject({ created_by: manager, adjustment_reason: "Festival offer", approved_by: null });
+    expect(v).toMatchObject({ created_by: manager, approved_by: null });
 
     // No direct writes, ever.
     for (const who of [founder, manager]) {
@@ -288,8 +287,8 @@ describe("quotes", () => {
       /Explain why/,
     );
     const v2 = await t.rpc<number>(founder, "revise_quote", {
-      p_quote_id: quoteId, p_package_id: packageId, p_extra_pages: 1, p_addons: "{}", p_adjustment: -50_000,
-      p_adjustment_reason: "Repeat customer", p_terms: "", p_valid_until: validUntil(), p_change_reason: "Customer asked for one more page",
+      p_quote_id: quoteId, p_package_id: packageId, p_extra_pages: 1, p_addons: "{}", p_adjustment: 0,
+      p_adjustment_reason: null, p_terms: "", p_valid_until: validUntil(), p_change_reason: "Customer asked for one more page",
     });
     expect(v2).toBe(2);
     await expectDbError(t.rpc("anon", "get_public_quote", { p_token: token1 }), /invalid or has expired/);
@@ -337,17 +336,15 @@ describe("quotes", () => {
     const quoteId = await createQuote(manager, {
       p_lead_id: await createLead(),
       p_package_id: packageId,
-      p_adjustment: -1_000,
-      p_adjustment_reason: "SECRET-REASON",
       p_internal_note: "SECRET-NOTE",
     });
     await t.rpc(manager, "approve_quote", { p_quote_id: quoteId });
     const token = await t.rpc<string>(manager, "issue_quote_link", { p_quote_id: quoteId, p_days: 3 });
     const view = await t.rpc<Record<string, unknown>>("anon", "get_public_quote", { p_token: token });
     const text = JSON.stringify(view);
-    expect(text).not.toMatch(/SECRET-REASON|SECRET-NOTE|internal_note|created_by|approved_by/);
+    expect(text).not.toMatch(/SECRET-NOTE|internal_note|created_by|approved_by/);
     expect(text).not.toContain(manager);
-    expect(view.lines).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "adjustment", description: "Discount", amount: -1_000 })]));
+    expect(view.lines).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: "adjustment" })]));
 
     for (const bad of ["", "abc", token.slice(0, 63), "f".repeat(64), token.toUpperCase()]) {
       await expectDbError(t.rpc("anon", "get_public_quote", { p_token: bad }), /invalid or has expired/);
@@ -403,7 +400,11 @@ describe("quotes", () => {
       "select id, status, amount, amount_paid, quote_id from payments where quote_id = $1 order by amount",
       [quoteId],
     );
-    expect(rows.map((r) => [r.id, r.status, Number(r.amount), Number(r.amount_paid)])).toEqual([[advance, "awaiting_approval", booking, 0]]);
+    // The quote was staff-approved and accepted, so the booking is approved by
+    // the rules (no second founder approval) — but it is still unpaid.
+    expect(rows.map((r) => [r.id, r.status, Number(r.amount), Number(r.amount_paid)])).toEqual([[advance, "approved", booking, 0]]);
+    const [audit] = await t.admin<{ action: string }>("select action from audit_logs where entity_id = $1 and action like 'payment.%'", [advance]);
+    expect(audit.action).toBe("payment.booking_auto_approved");
     const view = await t.rpc<{ payment: { paid: boolean; pay_url: string | null } }>("anon", "get_public_quote", { p_token: token });
     expect(view.payment).toMatchObject({ paid: false, pay_url: null });
   });

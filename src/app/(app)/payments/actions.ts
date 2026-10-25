@@ -35,19 +35,22 @@ export async function requestPaymentAction(projectId: string, input: unknown): P
     p_notify_customer: parsed.data.notifyCustomer,
   });
   if (error) return fail(dbErrorMessage(error, "request_payment"));
-  if (parsed.data.kind === "final" && paymentId) {
+  if (paymentId) {
+    // Final payments, and bookings that follow an approved quote, are approved
+    // by the database rules: create the customer's link straight away.
     const { data: payment } = await supabase.from("payments").select("id, kind, status").eq("id", paymentId).maybeSingle();
-    if (payment?.kind === "final" && payment.status === "approved") {
+    if (payment?.status === "approved") {
+      const what = payment.kind === "final" ? "final payment" : "booking payment";
       const link = await createLinkForPayment(payment.id, auth.user.id);
       if (!link.ok) {
         revalidatePath(`/projects/${projectId}`);
         revalidatePath(`/payments/${payment.id}`);
-        return fail(`The final payment is approved, but its link could not be created: ${link.error} Retry it from the payment details.`);
+        return fail(`The ${what} is approved, but its link could not be created: ${link.error} Retry it from the payment details.`);
       }
       revalidatePath(`/projects/${projectId}`);
       revalidatePath(`/payments/${payment.id}`);
       revalidatePath("/payments");
-      return ok(undefined, "Final payment link created");
+      return ok(undefined, payment.kind === "final" ? "Final payment link created" : "Booking payment link created");
     }
   }
   revalidatePath(`/projects/${projectId}`);

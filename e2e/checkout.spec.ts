@@ -18,14 +18,11 @@ test.describe("packages, checkout and quote links (no Supabase required)", () =>
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/invalid or has expired|could not open/);
   });
 
-  test("checkout is paused and a package enquiry remains available", async ({ page }) => {
+  test("an unknown package offers a quote instead of checkout", async ({ page }) => {
     await page.goto("/checkout/no-such-package");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Online checkout is unavailable");
-    await expect(page.getByRole("link", { name: "Request a written quote" })).toHaveAttribute(
-      "href",
-      "/contact?service=website&package=no-such-package#form",
-    );
-    await expect(page.getByRole("link", { name: "See website packages" })).toHaveAttribute("href", "/pricing");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This package is not available online");
+    await expect(page.getByRole("link", { name: "Get a free quote" }).first()).toHaveAttribute("href", "/contact?package=no-such-package#form");
+    await expect(page.getByRole("link", { name: "See packages" })).toHaveAttribute("href", "/pricing");
   });
 
   test("the site menu links to pricing", async ({ page }) => {

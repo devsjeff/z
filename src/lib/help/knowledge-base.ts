@@ -124,6 +124,24 @@ export const HELP_ENTRIES: HelpEntry[] = [
     link: { href: "/templates", label: "Open website templates" },
   },
   {
+    id: "find-clients",
+    question: "How do I find new businesses to call?",
+    answer:
+      "Open “Find clients”. Tap a business type (gym, salon, clinic, restaurant…) and Google Maps opens with that search in your city. Choose businesses with no website or an old one, then type the name and number in “Save a number”, or paste a whole list at once. The same page has a short call script, answers to common replies and ready WhatsApp messages. · Find clients खोलें, Google Maps से नंबर लें, सेव करें और स्क्रिप्ट से कॉल करें।",
+    keywords: ["find", "google maps", "maps", "numbers", "new numbers", "prospects", "where to find", "script", "what to say", "cold call", "dhundhe", "kaise dhundhe"],
+    roles: ["sales", "manager", "founder"],
+    related: ["daily-routine", "sales-calls"],
+    link: { href: "/find-clients", label: "Open Find clients" },
+  },
+  {
+    id: "daily-routine",
+    question: "What should I do every day?",
+    answer:
+      "The first card on Help & FAQ is your daily routine and where to do each thing, in English and Hindi. In short — sales: save numbers, call, tap what happened; managers: do the daily check, give enquiries an owner, assign paid projects; developers: open Work, post updates, share previews; founder: the 5-minute check on Home. · हर दिन क्या करना है, Help पेज के सबसे ऊपर लिखा है।",
+    keywords: ["every day", "daily", "routine", "what to do", "kya karna", "where to start", "guide", "how to use the dashboard"],
+    link: { href: "/help#guide", label: "See your daily guide" },
+  },
+  {
     id: "templates-customer-link",
     question: "Can I send a design link to the client?",
     answer:

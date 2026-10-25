@@ -9,9 +9,10 @@ function todayInIndia(now = new Date()) {
 }
 
 /**
- * Daily enquiry follow-up reminders, called by Vercel Cron (see vercel.json)
- * with "Authorization: Bearer $CRON_SECRET". The database sends each owner one
- * notification per enquiry per day, so repeated calls are harmless.
+ * Daily enquiry follow-up reminders and the morning summary, called by Vercel
+ * Cron (see vercel.json) with "Authorization: Bearer $CRON_SECRET". The
+ * database sends each person at most one of each per day, so repeated calls
+ * are harmless.
  */
 export async function GET(request: NextRequest) {
   const env = getServerEnv();
@@ -22,10 +23,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const today = todayInIndia();
-  const { data, error } = await createAdminClient().rpc("send_lead_follow_up_reminders", { p_today: today });
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("send_lead_follow_up_reminders", { p_today: today });
   if (error) {
     console.error("[cron/lead-reminders] failed", { code: error.code, message: error.message.slice(0, 300) });
     return NextResponse.json({ error: "Reminders failed — see server logs" }, { status: 500 });
   }
-  return NextResponse.json({ date: today, reminders: data ?? 0 });
+  // Morning summary: founder/managers get what needs them, sales get today's calls.
+  // Older databases without the function simply skip it.
+  const digest = await admin.rpc("send_daily_digest", { p_today: today });
+  if (digest.error) console.error("[cron/lead-reminders] daily digest failed", { code: digest.error.code });
+  return NextResponse.json({ date: today, reminders: data ?? 0, digests: digest.error ? 0 : (digest.data ?? 0) });
 }

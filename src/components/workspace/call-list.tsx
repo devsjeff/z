@@ -23,6 +23,7 @@ import { CATEGORY_LABELS, type BusinessCategory } from "@/lib/domain/page-templa
 import { CALL_OUTCOME_HELP, CALL_OUTCOME_LABELS, type CallOutcome } from "@/lib/domain/workspace";
 import { categoryIcon } from "@/app/(site)/site-data";
 import { recordCallAction } from "@/app/(app)/workspace/actions";
+import { MESSAGE_LABELS, suggestedMessage, whatsappMessage, whatsappUrl } from "@/lib/domain/sales-kit";
 
 export interface CallItem {
   id: string;
@@ -54,9 +55,10 @@ function time(iso: string) {
   return new Intl.DateTimeFormat("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 }
 
-function waLink(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`;
+/** WhatsApp with the message that fits this client's stage already typed in. */
+function waLink(lead: CallItem, kit: { me?: string; shareLink?: string | null }) {
+  const kind = suggestedMessage(lead.status, lead.last_outcome);
+  return { href: whatsappUrl(lead.phone, whatsappMessage(kind, { name: lead.name, me: kit.me, link: kit.shareLink })), label: MESSAGE_LABELS[kind].en };
 }
 
 /** Quick call-back choices, as ISO times. */
@@ -86,10 +88,16 @@ export function CallList({
   callsToday,
   later,
   limit,
+  me,
+  shareLink,
 }: {
   leads: CallItem[];
   callsToday: number;
   later: number;
+  /** First name of the sales person, used in WhatsApp messages. */
+  me?: string;
+  /** Their design-gallery link with referral, used in the "Send designs" message. */
+  shareLink?: string | null;
   /** Show only the first N (dashboard). */
   limit?: number;
 }) {
@@ -162,6 +170,8 @@ export function CallList({
             <li key={l.id} className="min-w-0">
               <CallCard
                 lead={l}
+                me={me}
+                shareLink={shareLink}
                 onDone={() => {
                   setDoneIds((d) => [...d, l.id]);
                   setDoneCount((c) => c + 1);
@@ -199,7 +209,8 @@ function FilterChip({ active, onClick, label, count, icon: Icon }: { active: boo
   );
 }
 
-function CallCard({ lead, onDone }: { lead: CallItem; onDone: () => void }) {
+function CallCard({ lead, onDone, me, shareLink }: { lead: CallItem; onDone: () => void; me?: string; shareLink?: string | null }) {
+  const wa = waLink(lead, { me, shareLink });
   const [picking, setPicking] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -250,12 +261,16 @@ function CallCard({ lead, onDone }: { lead: CallItem; onDone: () => void }) {
           <Phone className="size-5" aria-hidden /> Call
         </a>
         <a
-          href={waLink(lead.phone)}
+          href={wa.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#25d366] px-3 text-base font-extrabold text-[#062b14] hover:brightness-110"
+          title={`Opens WhatsApp with “${wa.label}” ready to send`}
+          className="flex min-h-14 flex-col items-center justify-center rounded-xl bg-[#25d366] px-3 text-base leading-tight font-extrabold text-[#062b14] hover:brightness-110"
         >
-          <MessageCircle className="size-5" aria-hidden /> WhatsApp
+          <span className="flex items-center gap-2">
+            <MessageCircle className="size-5" aria-hidden /> WhatsApp
+          </span>
+          <span className="text-[11px] font-bold opacity-80">{wa.label}</span>
         </a>
       </div>
       <p className="-mt-1 text-center text-sm font-semibold tabular-nums text-muted-foreground">{lead.phone}</p>

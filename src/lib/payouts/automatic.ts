@@ -107,8 +107,8 @@ export interface PayoutRunReport {
 }
 
 /**
- * Reconcile, then create and send automatic payouts for everyone eligible
- * (verified UPI, past the refund hold and cooling-off, above the minimum).
+ * Reconcile, prepare new payout requests for review, then send only automatic
+ * payouts previously approved by a manager or founder.
  * Safe to run repeatedly: one open payout per person, one live payout per
  * ledger entry, idempotent RazorpayX requests.
  */
@@ -121,8 +121,16 @@ export async function runPayoutJob(admin: SupabaseClient): Promise<PayoutRunRepo
 
   const { data: ids, error } = await admin.rpc("prepare_automatic_payouts");
   if (error) throw new Error(`prepare_automatic_payouts failed (${error.code ?? "db"})`);
-  for (const id of (ids ?? []) as string[]) {
-    report.created++;
+  report.created = ((ids ?? []) as string[]).length;
+  const { data: approved, error: approvedError } = await admin
+    .from("payouts")
+    .select("id")
+    .eq("automatic", true)
+    .eq("status", "approved")
+    .eq("founder_hold", false)
+    .limit(100);
+  if (approvedError) throw new Error(`Could not load approved automatic payouts (${approvedError.code ?? "db"})`);
+  for (const { id } of approved ?? []) {
     const { data: job, error: queueError } = await admin.rpc("queue_provider_payout", { p_payout_id: id, p_actor: null });
     if (queueError) {
       report.failed++;

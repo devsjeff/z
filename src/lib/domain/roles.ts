@@ -89,6 +89,7 @@ export const CAPABILITIES = {
   "earnings.view": ["sales", "developer", "manager", "founder"],
   "payouts.manage": ["manager", "founder"],
   "payouts.approve": ["founder"],
+  "payouts.review": ["manager", "founder"],
   // Team workspace: tasks for others, announcements, who has gone quiet.
   "tasks.assign": ["manager", "founder"],
   "announcements.post": ["manager", "founder"],

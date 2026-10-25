@@ -48,6 +48,6 @@ describe("navigation regressions", () => {
   it("labels fictional prices without presenting them as one confusing range", () => {
     const gallery = readFileSync(path.join(SRC, "components/site-templates/template-gallery.tsx"), "utf8");
     expect(gallery).not.toContain("samplePriceRange");
-    expect(gallery).toContain("Your business prices and website project quote are confirmed with you separately.");
+    expect(gallery).toContain("Prices inside the design are fictional sample business prices, separate from this website package.");
   });
 });

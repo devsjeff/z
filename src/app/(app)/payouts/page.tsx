@@ -37,6 +37,8 @@ interface PayoutRow {
   automatic: boolean;
   needs_reconciliation: boolean;
   closed_reason: string | null;
+  founder_hold: boolean;
+  founder_hold_reason: string | null;
   created_at: string;
   paid_on: string | null;
   beneficiary: { full_name: string } | null;
@@ -77,7 +79,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
 
   let list = supabase
     .from("payouts")
-    .select("id, reference, amount, status, method, automatic, needs_reconciliation, closed_reason, created_at, paid_on, beneficiary:profiles!payouts_beneficiary_id_fkey(full_name)")
+    .select("id, reference, amount, status, method, automatic, needs_reconciliation, closed_reason, founder_hold, founder_hold_reason, created_at, paid_on, beneficiary:profiles!payouts_beneficiary_id_fkey(full_name)")
     .order("created_at", { ascending: false })
     .limit(100);
   if (isPayoutStatus(status)) list = list.eq("status", status);
@@ -126,7 +128,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
     <div className="grid gap-6">
       <PageHeader
         title="Staff payouts"
-        description="New projects allocate confirmed, tax-exclusive payments 30% to the referring Sales member, 30% to the founder, 15% to the assigned manager and 25% to assigned developers. Older projects keep their original terms; refunds and disputes adjust the ledger."
+        description="Confirmed, tax-exclusive payments follow the project’s saved terms. Referred projects use Sales 30%, founder 30%, manager 15%, developer 25%; new organic projects assign the unused Sales share to the founder. Refunds and disputes adjust the ledger."
         actions={
           isFounder && (
             <div className="flex flex-wrap gap-2">
@@ -160,7 +162,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
               hint={sum.pending_completion.manager ? `${formatMoney(sum.pending_completion.manager)} waiting for project completion` : undefined}
             />
             <StatCard
-              label="Founder share (30%)"
+              label="Founder share (30% referred / 60% organic)"
               value={formatMoney(sum.allocated.founder ?? 0)}
               hint="Recorded to the founder assigned when the project was created"
             />
@@ -179,7 +181,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           </div>
           <p className="text-muted-foreground text-xs">
             Available RazorpayX balance is not read by the portal — check it in the RazorpayX dashboard before large payouts. Mode:{" "}
-            {providerOn ? (sum.automatic ? "RazorpayX, automatic once a day" : "RazorpayX, founder-approved") : `manual transfers (PAYOUTS_MODE=${env.payoutsMode})`}.
+            {providerOn ? (sum.automatic ? "RazorpayX, reviewed requests processed once a day" : "RazorpayX, reviewed before transfer") : `manual transfers (PAYOUTS_MODE=${env.payoutsMode})`}.
           </p>
         </section>
       )}
@@ -334,7 +336,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                       </p>
                       <p className="text-muted-foreground text-xs">
                         {r.paid_on ? `Sent ${formatDate(r.paid_on)}` : `Prepared ${formatDate(r.created_at)}`} · {r.method === "razorpayx" ? "RazorpayX" : "Manual transfer"}
-                        {r.automatic ? " · automatic" : ""}
+                        {r.automatic ? " · automatic" : ""}{r.founder_hold ? " · founder hold" : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -349,7 +351,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
         </CardContent>
       </Card>
 
-      {waiting > 0 && !isFounder && <p className="text-muted-foreground text-sm">{waiting} payout(s) are waiting for the founder to approve.</p>}
+      {waiting > 0 && !isFounder && <p className="text-muted-foreground text-sm">{waiting} payout(s) are waiting for manager or founder review.</p>}
 
       {isFounder && (
         <Card>

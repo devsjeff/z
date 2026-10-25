@@ -17,11 +17,11 @@ export async function createPayoutAction(beneficiaryId: string, note?: string | 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_payout", { p_beneficiary_id: beneficiaryId, p_note: note?.trim().slice(0, 1000) || null });
   if (error) return fail(dbErrorMessage(error, "create_payout"));
-  return ok({ id: data as string }, "Payout prepared for founder approval");
+  return ok({ id: data as string }, "Payout prepared for manager or founder review");
 }
 
 export async function reviewPayoutAction(payoutId: string, approve: boolean, note?: string | null): Promise<ActionResult> {
-  const auth = await actionUser("payouts.approve");
+  const auth = await actionUser("payouts.review");
   if (auth.error) return auth.error;
   if (!uuid.safeParse(payoutId).success) return fail("Invalid request.");
   if (!approve && !reason(5).safeParse(note ?? "").success) return fail("Give a reason for rejecting this payout.");
@@ -29,6 +29,21 @@ export async function reviewPayoutAction(payoutId: string, approve: boolean, not
   const { error } = await supabase.rpc("review_payout", { p_payout_id: payoutId, p_approve: approve, p_reason: note?.trim() || null });
   if (error) return fail(dbErrorMessage(error, "review_payout"));
   return ok(undefined, approve ? "Payout approved" : "Payout rejected");
+}
+
+export async function setFounderPayoutHoldAction(payoutId: string, hold: boolean, note?: string | null): Promise<ActionResult> {
+  const auth = await actionUser("payouts.approve");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(payoutId).success || typeof hold !== "boolean") return fail("Invalid request.");
+  if (hold && !reason(5).safeParse(note ?? "").success) return fail("Explain why this payout is being held.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_payout_founder_hold", {
+    p_payout_id: payoutId,
+    p_hold: hold,
+    p_reason: hold ? note?.trim() ?? null : null,
+  });
+  if (error) return fail(dbErrorMessage(error, "set_payout_founder_hold"));
+  return ok(undefined, hold ? "Founder hold placed" : "Founder hold released");
 }
 
 const manualSchema = z.object({

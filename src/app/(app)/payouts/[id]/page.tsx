@@ -14,6 +14,7 @@ import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import {
   ClosePayoutButton,
+  FounderPayoutHoldButton,
   ProviderPayoutButtons,
   RecordManualPayoutButton,
   ReviewPayoutButtons,
@@ -37,6 +38,8 @@ interface PayoutDetail {
   reconciliation_note: string | null;
   paid_on: string | null;
   closed_reason: string | null;
+  founder_hold: boolean;
+  founder_hold_reason: string | null;
   approved_at: string | null;
   created_at: string;
   beneficiary: { full_name: string } | null;
@@ -73,6 +76,7 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
   if (!payout) notFound();
 
   const isFounder = can(user.role, "payouts.approve");
+  const canReview = can(user.role, "payouts.review");
   const [items, account] = await Promise.all([
     supabase
       .from("payout_items")
@@ -110,6 +114,7 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
           <dl className="grid gap-3">
             <DetailRow label="Prepared">{`${formatDateTime(payout.created_at)} by ${payout.requester?.full_name ?? "the automatic payout job"}`}</DetailRow>
             {payout.approved_at && <DetailRow label="Approved">{`${formatDateTime(payout.approved_at)} by ${payout.approver?.full_name ?? "—"}`}</DetailRow>}
+            {payout.founder_hold && <DetailRow label="Founder hold">{payout.founder_hold_reason ?? "Held by the founder. Only the founder can release it."}</DetailRow>}
             {payout.paid_on && <DetailRow label="Sent on">{formatDate(payout.paid_on)}</DetailRow>}
             {payout.external_reference && <DetailRow label="Transfer reference">{payout.external_reference}</DetailRow>}
             {payout.provider_payout_id && <DetailRow label="RazorpayX payout">{payout.provider_payout_id}</DetailRow>}
@@ -124,20 +129,21 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
             {payout.note && <DetailRow label="Note">{payout.note}</DetailRow>}
             {payout.closed_reason && <DetailRow label="Reason">{payout.closed_reason}</DetailRow>}
           </dl>
-          {isFounder ? (
+          {isFounder || canReview ? (
             <div className="flex flex-wrap gap-2">
-              {acts.review && <ReviewPayoutButtons payoutId={payout.id} />}
-              {acts.recordManual && <RecordManualPayoutButton payoutId={payout.id} amount={payout.amount} />}
-              {providerOn && (acts.sendProvider || acts.checkProvider) && (
+              {canReview && acts.review && !payout.founder_hold && <ReviewPayoutButtons payoutId={payout.id} />}
+              {isFounder && ["pending_review", "approved"].includes(payout.status) && <FounderPayoutHoldButton payoutId={payout.id} held={payout.founder_hold} />}
+              {isFounder && acts.recordManual && !payout.founder_hold && <RecordManualPayoutButton payoutId={payout.id} amount={payout.amount} />}
+              {isFounder && providerOn && (acts.sendProvider || acts.checkProvider) && !payout.founder_hold && (
                 <ProviderPayoutButtons payoutId={payout.id} canSend={acts.sendProvider && Boolean(fundAccount?.razorpayx_fund_account_id) && fundAccount?.status === "verified"} canCheck={acts.checkProvider} />
               )}
-              {acts.cancel && <ClosePayoutButton payoutId={payout.id} status="cancelled" />}
-              {acts.dispute && <ClosePayoutButton payoutId={payout.id} status="disputed" />}
-              {acts.resolveDispute && <ClosePayoutButton payoutId={payout.id} status="paid" />}
-              {acts.reverse && <ClosePayoutButton payoutId={payout.id} status="reversed" />}
+              {isFounder && acts.cancel && <ClosePayoutButton payoutId={payout.id} status="cancelled" />}
+              {isFounder && acts.dispute && <ClosePayoutButton payoutId={payout.id} status="disputed" />}
+              {isFounder && acts.resolveDispute && <ClosePayoutButton payoutId={payout.id} status="paid" />}
+              {isFounder && acts.reverse && <ClosePayoutButton payoutId={payout.id} status="reversed" />}
             </div>
           ) : (
-            payout.status === "pending_review" && <p className="text-muted-foreground text-sm">Waiting for the founder to approve.</p>
+            payout.status === "pending_review" && <p className="text-muted-foreground text-sm">Waiting for a manager or founder to review.</p>
           )}
         </CardContent>
       </Card>

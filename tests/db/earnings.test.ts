@@ -123,15 +123,17 @@ describe("commission ledger", () => {
     await t.rpc("service", "apply_payment_event", event({ p_link_id: linkId, p_amount: 1 })); // amount mismatch
     expect(await entries(id)).toEqual([]);
 
-    const direct = await newProject();
-    await t.rpc(founder, "set_project_acquisition", {
-      p_project_id: direct, p_acquisition: "direct", p_agent_id: null, p_reason: "Customer walked in directly",
-    });
+    const direct = await newProject(manager);
     await payProject(t, direct, manager, founder);
     expect((await entries(direct)).filter((r) => r.kind === "commission_founder_earned")).toMatchObject([
-      { amount: 144000, rate_percent: "30.00", base_amount: 480000, beneficiary_id: founder },
+      { amount: 288000, rate_percent: "60.00", base_amount: 480000, beneficiary_id: founder },
     ]);
     expect((await entries(direct)).filter((r) => r.kind === "commission_earned")).toEqual([]);
+    expect(await t.admin("select role, sum(amount)::int as amount from payment_allocations where project_id = $1 group by role order by role", [direct])).toEqual([
+      { role: "developer", amount: 120000 },
+      { role: "founder", amount: 288000 },
+      { role: "manager", amount: 72000 },
+    ]);
   });
 
   it("reverses commission on refunds and holds it during disputes", async () => {
@@ -249,19 +251,19 @@ describe("payouts", () => {
     expect(balances).toEqual([{ beneficiary_id: otherSales, ready: 144000 }]);
   });
 
-  it("needs founder approval and a unique transfer reference, and never pays an entry twice", async () => {
+  it("allows manager review, keeps transfer authority with the founder, and never pays an entry twice", async () => {
     const payoutId = await t.rpc<string>(manager, "create_payout", { p_beneficiary_id: otherSales, p_note: "October" });
     const [p] = await t.admin<{ amount: number; status: string }>("select amount::int, status from payouts where id = $1", [payoutId]);
     expect(p).toEqual({ amount: 144000, status: "pending_review" });
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: otherSales }), /already has a payout in progress/);
 
-    await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true }), /permission/);
+    await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: false }), /reason/);
     await expectDbError(t.rpc(otherSales, "review_payout", { p_payout_id: payoutId, p_approve: true }), /permission/);
     await expectDbError(
       t.rpc(founder, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTR12345", p_paid_on: new Date().toISOString().slice(0, 10) }),
       /approved manual payout/,
     );
-    await t.rpc(founder, "review_payout", { p_payout_id: payoutId, p_approve: true });
+    await t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true });
     await expectDbError(
       t.rpc(manager, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTR12345", p_paid_on: new Date().toISOString().slice(0, 10) }),
       /permission/,
@@ -283,6 +285,19 @@ describe("payouts", () => {
     const [bal] = await t.query<{ ready: number; paid: number }>(founder, "select ready::int, paid::int from get_payout_balances() where beneficiary_id = $1", [otherSales]);
     expect(bal).toEqual({ ready: -30000, paid: 144000 });
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: otherSales }), /Nothing is ready/);
+  });
+
+  it("enforces founder-only holds that a manager cannot release or approve through", async () => {
+    const projectId = await newProject();
+    await payProject(t, projectId, manager, founder);
+    const payoutId = await t.rpc<string>(manager, "create_payout", { p_beneficiary_id: sales, p_note: "Hold test" });
+    await t.rpc(founder, "set_payout_founder_hold", { p_payout_id: payoutId, p_hold: true, p_reason: "Check payment records" });
+    await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true }), /founder.*release/);
+    await expectDbError(t.rpc(manager, "set_payout_founder_hold", { p_payout_id: payoutId, p_hold: false }), /permission/);
+    await expectDbError(t.rpc(founder, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTR12345", p_paid_on: new Date().toISOString().slice(0, 10) }), /held by the founder/);
+    await t.rpc(founder, "set_payout_founder_hold", { p_payout_id: payoutId, p_hold: false });
+    await t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true });
+    await t.rpc(founder, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTRHOLD01", p_paid_on: new Date().toISOString().slice(0, 10) });
   });
 
   it("releases earnings when a payout is rejected, cancelled or reversed, and refuses reused references", async () => {

@@ -105,7 +105,7 @@ Projects created after migration `20261113000100` freeze this split in Postgres:
 - **Payment gateway fees** are not deducted from shares; the company absorbs them.
 - **Rounding:** each share is rounded to the nearest paisa; the company reserve is the remainder, so allocations always equal the tax-exclusive amount collected.
 - **When each share is credited:** Sales and founder shares are recorded as soon as a payment is confirmed. Developer (25%) and manager (15%) are allocated per payment but credited to assigned people when the project is **completed**. Two assigned developers share equally. The manager share goes to `manager_id` only when that profile has the manager role.
-- **Direct clients** without a valid Sales referral do not generate Sales commission. Their unassigned 30% Sales portion stays in the company reserve. The founder still receives the separately recorded 30%. Referral attribution is fixed for each payment, so a later change cannot create commission on money already split.
+- **Direct clients** without a valid Sales referral do not generate Sales commission. New organic projects freeze the unused Sales 30% into the founder's share (60% total); referred projects retain the 30/30/15/25 split. Existing projects keep their saved terms. Referral attribution is fixed for each payment, so a later change cannot create commission on money already split.
 - **Unassigned roles:** a developer or manager share without an assigned beneficiary stays unclaimed in the company reserve. It is never paid to another person automatically.
 - **Founder record:** the founder recipient is snapshotted on the project. Each founder earning is linked to the verified payment and project in the append-only earnings ledger. Refunds and disputes create reversals, never edits.
 
@@ -149,7 +149,7 @@ Off by default. Requires all of: `PAYOUTS_MODE=razorpayx` with RazorpayX keys an
 
 1. Razorpay Checkout → verified webhook → `apply_payment_event` records the payment once.
 2. Triggers write the allocation and the ledger entries (above), exactly once per change.
-3. Once a day (`/api/cron/payouts`, Vercel Cron, `CRON_SECRET`) — or when the founder presses *Run automatic payouts now* — the job:
+3. Once a day (`/api/cron/payouts`, Vercel Cron, `CRON_SECRET`) — or when the founder presses *Run automatic payouts now* — the job prepares eligible requests for manager/founder review and sends only approved payouts. A founder hold blocks a payout even after approval:
    - reconciles every unfinished RazorpayX payout first (by payout id, or by our reference),
    - creates one automatic payout per eligible person: verified UPI ID, past cooling-off, money past the refund hold, at least the minimum amount (`payout_min_amount`, default ₹100), no payout already open,
    - sends each with `POST /v1/payouts` (mode `UPI`, `X-Payout-Idempotency` = our payout reference).
@@ -171,7 +171,7 @@ side exits: cancelled (before money moves), failed / reversed (provider or bank)
 ```
 
 - *Prepare payout* reserves every entry that is ready for one person. Entries younger than the **refund hold** (`payout_hold_days`, default 7) wait; negative entries always count. An entry can be in only one live payout (unique index), so nothing is paid twice. One open payout per person.
-- Only the **founder** approves, rejects (reason required), records a transfer, cancels or marks disputed/reversed. Managers cannot approve, and nobody below founder can prepare a payout for themselves.
+- A **manager or founder** can approve or reject a pending payout (a reason is required to reject). Managers cannot approve their own payout. Only the **founder** can record a manual transfer, cancel or mark a payout disputed/reversed, control payout settings, and place or release a founder hold. A founder hold blocks manager review and all payment paths; managers cannot remove it.
 - A transfer reference (UTR) can be recorded on only one payout, only for approved manual payouts, with a date within the last 60 days.
 - Rejected, cancelled, failed and reversed payouts release their entries back to the balance. A refund that arrives after a payout creates a negative entry that is deducted from the next payout.
 - Staff see only their own entries and payouts (*My earnings*); the founder and managers see everyone (*Staff payouts*); clients see nothing. Every state change is audited.

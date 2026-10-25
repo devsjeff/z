@@ -166,7 +166,7 @@ export default async function EarningsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Payouts</CardTitle>
-          <CardDescription>Prepared by a manager or the founder, approved by the founder, then transferred.</CardDescription>
+          <CardDescription>Prepared by a manager or the founder, reviewed by a manager or the founder, then transferred by the founder.</CardDescription>
         </CardHeader>
         <CardContent>
           {payoutRows.length === 0 ? (

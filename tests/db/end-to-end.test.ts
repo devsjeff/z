@@ -109,10 +109,9 @@ describe("end-to-end workflow", () => {
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: sales }), /Payout held: No UPI ID added/);
     await verifyUpi(t, sales, founder);
 
-    // 9. Manager prepares, founder approves and records the transfer.
+    // 9. Manager prepares and approves; only the founder records the transfer.
     const payoutId = await t.rpc<string>(manager, "create_payout", { p_beneficiary_id: sales, p_note: "Kiran Bakery" });
-    await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true }), /permission/);
-    await t.rpc(founder, "review_payout", { p_payout_id: payoutId, p_approve: true });
+    await t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true });
     await t.rpc(founder, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTR-E2E-0001", p_paid_on: new Date().toISOString().slice(0, 10) });
 
     const [balance] = await t.query<{ ready: number; paid: number }>(sales, "select ready::int, paid::int from get_payout_balances()");

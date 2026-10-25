@@ -167,12 +167,12 @@ describe("commission split 30 / 30 / 15 / 25", () => {
     expect(await t.query(sales, "select id from projects where id = $1", [order.project_id])).toEqual([]);
     expect(await t.query(otherSales, "select id from leads where project_id = $1", [order.project_id])).toEqual([]);
 
-    // Booking paid through the provider: no Sales referral commission is created; the founder's 30% is recorded.
+    // Booking paid through the provider: no Sales commission is created; the founder receives the unused Sales share.
     const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
     await t.rpc("service", "attach_payment_link", { p_payment_id: order.payment_id, p_mode: "test", p_link_id: linkId, p_link_url: "https://rzp.io/i/d", p_expires_at: null, p_actor: founder });
     await t.rpc("service", "apply_payment_event", event({ p_link_id: linkId, p_amount: 120000 }));
-    expect(await allocations(order.project_id)).toEqual({ developer: 30000, manager: 18000, founder: 36000, company: 36000 });
-    expect((await credited(order.project_id)).commission_founder_earned).toBe(36000);
+    expect(await allocations(order.project_id)).toEqual({ developer: 30000, manager: 18000, founder: 72000 });
+    expect((await credited(order.project_id)).commission_founder_earned).toBe(72000);
     // The founder / managers assign the developer.
     await expectDbError(t.rpc(sales, "assign_project_team", { p_project_id: order.project_id, p_developer_ids: `{${dev}}`, p_note: null }), /permission|not found/);
     await t.rpc(manager, "assign_project_team", { p_project_id: order.project_id, p_developer_ids: `{${dev}}`, p_note: null });
@@ -336,8 +336,13 @@ describe("automatic payouts", () => {
       [agent],
     );
     expect(ids).toContain(p.id);
-    expect(p).toMatchObject({ status: "approved", automatic: true, amount: 45000, requested_by: null }); // 30% of the INR 1,500 booking
+    expect(p).toMatchObject({ status: "pending_review", automatic: true, amount: 45000, requested_by: null }); // 30% of the INR 1,500 booking
     payoutRef = p.reference;
+
+    await t.rpc(manager, "review_payout", { p_payout_id: p.id, p_approve: true });
+    await t.rpc(founder, "set_payout_founder_hold", { p_payout_id: p.id, p_hold: true, p_reason: "Check payout first" });
+    await expectDbError(t.rpc("service", "queue_provider_payout", { p_payout_id: p.id, p_actor: null }), /held by the founder/);
+    await t.rpc(founder, "set_payout_founder_hold", { p_payout_id: p.id, p_hold: false });
 
     // Running the job again creates nothing new.
     const again = await t.rpc<string[]>("service", "prepare_automatic_payouts");

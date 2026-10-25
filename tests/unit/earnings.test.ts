@@ -22,9 +22,11 @@ describe("payout vocabulary", () => {
     expect(payoutActions("paid", "manual")).toMatchObject({ dispute: true, reverse: true });
   });
 
-  it("only lets the founder approve payouts", () => {
+  it("lets managers and the founder review payouts while founder-only controls stay restricted", () => {
     expect(can("founder", "payouts.approve")).toBe(true);
     expect(can("manager", "payouts.approve")).toBe(false);
+    expect(can("founder", "payouts.review")).toBe(true);
+    expect(can("manager", "payouts.review")).toBe(true);
     expect(can("manager", "payouts.manage")).toBe(true);
     expect(can("sales", "payouts.manage")).toBe(false);
     expect(can("sales", "earnings.view")).toBe(true);

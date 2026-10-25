@@ -29,13 +29,17 @@ import { RazorpayXError } from "@/lib/payouts/razorpayx";
 
 type Call = { fn: string; args: Record<string, unknown> };
 
-function fakeAdmin(open: Record<string, unknown>[] = [], account: Record<string, unknown> | null = null) {
+function fakeAdmin(open: Record<string, unknown>[] = [], account: Record<string, unknown> | null = null, approved: Record<string, unknown>[] = []) {
   const calls: Call[] = [];
   const query = (rows: unknown) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "in", "limit"]) q[m] = () => q;
+    let reconciling = false;
+    for (const m of ["select", "eq", "in", "limit"]) q[m] = (_column?: string, value?: unknown) => {
+      if (m === "in" && Array.isArray(value) && value.includes("queued")) reconciling = true;
+      return q;
+    };
     q.maybeSingle = async () => ({ data: account });
-    q.then = (resolve: (v: unknown) => unknown) => resolve({ data: rows });
+    q.then = (resolve: (v: unknown) => unknown) => resolve({ data: reconciling ? rows : approved });
     return q;
   };
   const admin = {
@@ -136,7 +140,7 @@ describe("the daily job", () => {
 
   it("reconciles first, then creates, queues and sends eligible payouts", async () => {
     rx.createPayout.mockResolvedValue({ id: "pout_3", status: "processing" });
-    const admin = fakeAdmin();
+    const admin = fakeAdmin([], null, [{ id: "p1" }]);
     expect(await runPayoutJob(admin)).toEqual({ reconciled: 0, resent: 0, created: 1, sent: 1, failed: 0 });
     expect(admin.calls.map((c) => c.fn)).toEqual(["prepare_automatic_payouts", "queue_provider_payout", "apply_payout_event"]);
     expect(admin.calls[1].args).toEqual({ p_payout_id: "p1", p_actor: null });

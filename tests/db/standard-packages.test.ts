@@ -26,8 +26,8 @@ describe("standard website packages", () => {
         delivery_days: p.deliveryDays,
         mode: p.mode ?? "instant",
         is_active: true,
-        // Every online order still needs founder approval before a payment link.
-        checkout_preapproved: false,
+        // Approved fixed instant packages allow direct booking; quote-only is not pre-approved.
+        checkout_preapproved: p.mode !== "quote",
       });
       expect(row.features, p.slug).toEqual(p.features);
     }
@@ -53,7 +53,7 @@ describe("standard website packages", () => {
     expect(founder).toBeTruthy();
   });
 
-  it("takes a Premium Custom order with a custom design, waiting for founder payment approval", async () => {
+  it("takes a Premium Custom order with a custom design and enables the approved booking link", async () => {
     const order = await t.rpc<{ project_id: string; payment_id: string; payment_status: string; total: number }>("service", "create_instant_order", {
       p_package_slug: "premium-custom",
       p_extra_pages: 0,
@@ -64,13 +64,13 @@ describe("standard website packages", () => {
       p_referral_code: null,
       p_ip_hash: null,
     });
-    expect(order).toMatchObject({ payment_status: "awaiting_approval" });
+    expect(order).toMatchObject({ payment_status: "approved" });
     expect(Number(order.total)).toBe(1600000);
     const [project] = await t.admin<{ design_mode: string; template_id: string | null; status: string }>("select design_mode, template_id, status from projects where id = $1", [order.project_id]);
     expect(project).toMatchObject({ design_mode: "custom", template_id: null, status: "submitted" });
     const [payment] = await t.admin<{ status: string; amount_paid: string }>("select status, amount_paid::text from payments where id = $1", [order.payment_id]);
     // Ordering never marks anything paid.
-    expect(payment).toEqual({ status: "awaiting_approval", amount_paid: "0" });
+    expect(payment).toEqual({ status: "approved", amount_paid: "0" });
   });
 });
 

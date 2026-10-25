@@ -22,6 +22,7 @@ import {
   runPayoutsNowAction,
   sendProviderPayoutAction,
   setPayoutsPausedAction,
+  setFounderPayoutHoldAction,
   updatePayoutRulesAction,
   validateDestinationAction,
 } from "./actions";
@@ -32,7 +33,7 @@ export function PreparePayoutButton({ beneficiaryId, name, amount }: { beneficia
     <ActionDialog
       trigger={<Button size="sm">Prepare payout</Button>}
       title={`Prepare a payout for ${name}`}
-      description={`Everything ready for ${name} (${formatMoney(amount)}) is reserved in one payout. The founder approves it before any money moves.`}
+      description={`Everything ready for ${name} (${formatMoney(amount)}) is reserved in one payout. A manager or founder reviews it before any money moves.`}
       confirmLabel="Send for approval"
       noteLabel="Note"
       refreshAfter={false}
@@ -51,7 +52,7 @@ export function ReviewPayoutButtons({ payoutId }: { payoutId: string }) {
       <ActionDialog
         trigger={<Button size="sm">Approve</Button>}
         title="Approve this payout"
-        description="Check the entries below. After approval you send the money and record the transfer reference."
+        description="Check the entries below. After approval, the founder can record a manual transfer or an approved automatic payout can be sent by the scheduled job."
         confirmLabel="Approve"
         onConfirm={() => reviewPayoutAction(payoutId, true)}
       />
@@ -70,6 +71,21 @@ export function ReviewPayoutButtons({ payoutId }: { payoutId: string }) {
         onConfirm={(note) => reviewPayoutAction(payoutId, false, note)}
       />
     </div>
+  );
+}
+
+export function FounderPayoutHoldButton({ payoutId, held }: { payoutId: string; held: boolean }) {
+  return (
+    <ActionDialog
+      trigger={<Button size="sm" variant={held ? "default" : "destructive"}>{held ? "Release founder hold" : "Place founder hold"}</Button>}
+      title={held ? "Release this payout hold" : "Hold this payout"}
+      description={held ? "Only the founder can release this hold. Normal review and payment safeguards still apply." : "This stops approval and prevents manual or RazorpayX transfer. Only the founder can release the hold."}
+      confirmLabel={held ? "Release hold" : "Place hold"}
+      destructive={!held}
+      noteLabel={held ? "Release note" : "Reason for hold"}
+      noteRequired={!held}
+      onConfirm={(note) => setFounderPayoutHoldAction(payoutId, !held, note)}
+    />
   );
 }
 
@@ -284,8 +300,7 @@ export function PayoutRulesForm({
       <label className="flex items-start gap-3 text-sm">
         <Checkbox checked={auto} onCheckedChange={(v) => setAuto(v === true)} aria-label="Automatic payouts" />
         <span>
-          <strong>Automatic payouts.</strong> Once a day, everyone with a verified UPI ID and money past the refund hold is paid through
-          RazorpayX without a manual approval. Needs PAYOUTS_MODE=razorpayx on the server. Off means every payout waits for your approval.
+          <strong>Automatic payouts after approval.</strong> The daily job prepares requests and sends only payouts already approved by a manager or founder. A founder hold always blocks transfer. Needs PAYOUTS_MODE=razorpayx on the server.
         </span>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">

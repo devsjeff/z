@@ -611,7 +611,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "payouts-how",
     question: "How do staff payouts work?",
     answer:
-      "Staff payouts lists each person's balance from the earnings ledger. A manager or the founder presses Prepare payout, which reserves everything ready for that person. Only the founder approves it, sends the money (bank/UPI) and records the transaction reference (UTR), which can be used only once. Rejected, cancelled or returned payouts put the earnings back on the balance. Refunds after a payout are taken from the next one. RazorpayX can be switched on later; until then every payout is manual.",
+      "Staff payouts lists each person's balance from the earnings ledger. A manager or the founder presses Prepare payout, which reserves everything ready for that person. A manager or founder reviews it; only the founder can put or release a hold and initiate or record a transfer. Rejected, cancelled or returned payouts put the earnings back on the balance. Refunds after a payout are taken from the next one. Automatic RazorpayX requests also wait for review before transfer.",
     keywords: ["payout", "pay staff", "pay agent", "commission payout", "utr", "razorpayx", "approve payout", "transfer"],
     roles: ["founder", "manager"],
     link: { href: "/payouts", label: "Staff payouts" },

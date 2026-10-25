@@ -47,7 +47,7 @@ export const PAYOUT_STATUSES = [
 export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 
 export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
-  pending_review: "Waiting for founder approval",
+  pending_review: "Waiting for manager or founder review",
   approved: "Approved — not sent yet",
   queued: "Sent to RazorpayX",
   processing: "Processing at the bank",

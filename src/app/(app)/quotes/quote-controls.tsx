@@ -17,7 +17,7 @@ export function ApproveQuoteButton({ quoteId }: { quoteId: string }) {
   const { pending, run } = useServerAction();
   return (
     <Button disabled={pending} onClick={() => run(() => approveQuoteAction(quoteId))}>
-      {pending ? <Loader2 className="animate-spin" /> : <BadgeCheck />} Approve price
+      {pending ? <Loader2 className="animate-spin" /> : <BadgeCheck />} Approve quote
     </Button>
   );
 }

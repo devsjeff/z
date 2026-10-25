@@ -139,7 +139,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
               {editable && (
                 <Button variant="outline" asChild>
                   <Link href={`/quotes/${quote.id}/revise`}>
-                    <Pencil /> Change price / revise
+                    <Pencil /> Change package / options
                   </Link>
                 </Button>
               )}
@@ -178,7 +178,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
           <Card>
             <CardHeader>
               <CardTitle>Price history</CardTitle>
-              <CardDescription>Every version with who set the price and why. Versions never change once saved.</CardDescription>
+              <CardDescription>Every package and option change is recorded. Saved versions cannot be edited.</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>

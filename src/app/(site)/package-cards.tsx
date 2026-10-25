@@ -28,8 +28,8 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
               <p className="text-sm text-white/65">{p.positioning}</p>
             </div>
             <div>
-              <p className="text-xs tracking-wider text-white/50 uppercase">Starting at</p>
-              <p className="text-2xl font-black text-primary tabular-nums">{p.displayPrice === null ? "Ask for current price" : formatPackagePrice(p.displayPrice)}</p>
+              <p className="text-xs tracking-wider text-white/50 uppercase">{p.mode === "quote" ? "Package price" : "Fixed package price"}</p>
+              <p className="text-2xl font-black text-primary tabular-nums">{p.displayPrice === null ? "Price temporarily unavailable" : formatPackagePrice(p.displayPrice)}</p>
             </div>
             <p className="text-xs text-white/55">
               <strong className="text-white/75">Best for:</strong> {p.idealFor}
@@ -79,7 +79,7 @@ export function PackageCards({ packages, compact = false }: { packages: DisplayP
         </Button>
       </div>
       <p className="flex items-start justify-center gap-2 text-center text-xs text-white/50">
-        <Info className="mt-0.5 size-3.5 shrink-0" /> Starting prices only; the written quote confirms project scope, total and taxes. {TERMS_TEXT.gst}
+        <Info className="mt-0.5 size-3.5 shrink-0" /> Fixed package prices include the listed scope; priced extras are shown before confirmation. Full-stack scope is confirmed in writing. {TERMS_TEXT.gst}
       </p>
     </div>
   );

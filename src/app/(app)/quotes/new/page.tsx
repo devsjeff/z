@@ -70,7 +70,7 @@ export default async function NewQuotePage({ searchParams }: PageProps<"/quotes/
               packages={packages}
               leadId={isUuid(projectId) ? null : (leadId ?? null)}
               projectId={isUuid(projectId) ? projectId : null}
-              initial={{ packageId: preselect, extraPages: 0, addons: [], adjustment: 0, adjustmentReason: "", terms: "", validUntil }}
+              initial={{ packageId: preselect, extraPages: 0, addons: [], terms: "", validUntil }}
             />
           </CardContent>
         </Card>

@@ -659,7 +659,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "quotes-how",
     question: "How do I send a quote to a customer?",
     answer:
-      "Open the enquiry or project and choose “Prepare quote”. Pick a package, extra pages and add-ons; a discount or extra charge needs a reason, which is recorded with your name. A manager or the founder approves the price, then “Create customer link” gives a private link that expires — send it by WhatsApp or email. The customer can accept or decline there. Changing the price creates a new version (with a reason) and the old link stops working. Once accepted the quote is locked; use “Request payment” to send a normal payment request for founder approval. Accepting a quote is never treated as a payment.",
+      "Open the enquiry or project and choose “Prepare quote”. Select a package, extra pages and listed add-ons; package prices are fixed and totals are calculated by the server. A manager or the founder approves the quote, then “Create customer link” gives a private link that expires — send it by WhatsApp or email. The customer can accept or decline there. Changing the package or options creates a new version with a reason, and the old link stops working. Once accepted the quote is locked; use “Request payment” to send a normal payment request for founder approval. Accepting a quote is never treated as a payment.",
     keywords: ["quote", "quotation", "proposal", "estimate", "send price", "customer link", "accept", "version", "revise"],
     roles: ["founder", "manager"],
     related: ["packages-manage", "online-orders"],

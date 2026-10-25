@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 };
 
-// Starting prices come from the configured package records; refresh every 5 minutes.
+// Package prices come from the configured package records; refresh every 5 minutes.
 export const revalidate = 300;
 
 type Row = { label: string; values: (boolean | string)[] };
@@ -24,7 +24,7 @@ export default async function PricingPage() {
   const has = (slug: string) => packages.findIndex((p) => p.slug === slug);
   const yes = (...slugs: string[]) => packages.map((p) => slugs.includes(p.slug));
   const rows: Row[] = [
-    { label: "Starting price", values: packages.map((p) => p.displayPrice === null ? "Ask for current price" : formatPackagePrice(p.displayPrice)) },
+    { label: "Package price", values: packages.map((p) => p.displayPrice === null ? "Price temporarily unavailable" : formatPackagePrice(p.displayPrice)) },
     { label: "Pages included", values: packages.map((p) => `Up to ${p.includedPages}`) },
     { label: "Mobile-friendly design", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom", "fullstack-backend") },
     { label: "Call, WhatsApp & Google Maps", values: yes("basic-html", "website-hosting", "nextjs-seo", "premium-custom", "fullstack-backend") },
@@ -45,7 +45,7 @@ export default async function PricingPage() {
             Website packages for <Hl>your business</Hl>
           </>
         }
-        text="Compare starting prices, browse sample designs and tell us what you need. We will confirm the scope and total in a written quote."
+        text="Compare fixed package prices, browse sample designs and see what is included. Full-stack work is scoped in a written quote."
       />
 
       <div className="mx-auto mt-8 max-w-6xl rounded-2xl border border-amber-300/30 bg-amber-300/[.06] px-5 py-4 text-sm text-amber-50/90" role="status">
@@ -57,7 +57,7 @@ export default async function PricingPage() {
       </section>
 
       <Section tone="deep">
-        <SectionHeading eyebrow="Compare" title="Which package is right for me?" text="Not sure? Tell us about your business and the pages you need. We will recommend a suitable starting point." />
+        <SectionHeading eyebrow="Compare" title="Which package is right for me?" text="Package prices are fixed. Extra pages and add-ons use their displayed prices; full-stack work is confirmed in a written scope." />
         <div className="overflow-x-auto rounded-3xl border border-white/10 bg-[#1c1331]">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Package comparison</caption>
@@ -86,7 +86,7 @@ export default async function PricingPage() {
                       ) : v === false ? (
                         <Minus className="size-5 text-white/30" aria-label="Not included" />
                       ) : (
-                        <span className={r.label === "Starting price" ? "text-lg font-black text-primary" : "text-white/80"}>{v}</span>
+                        <span className={r.label === "Package price" ? "text-lg font-black text-primary" : "text-white/80"}>{v}</span>
                       )}
                     </td>
                   ))}

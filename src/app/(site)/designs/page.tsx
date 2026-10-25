@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { TemplateThumbnail } from "@/components/site-templates/template-thumbnail";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, isCategory } from "@/lib/domain/page-templates";
-import { DESIGN_TIER_LABELS, DESIGN_TIERS, formatPackagePrice, getWebsitePackage, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
+import { DESIGN_TIER_LABELS, DESIGN_TIERS, formatPackagePrice, getTemplatePackage, getWebsitePackage, type DesignTier } from "@/lib/domain/website-packages";
 import { searchTemplates, SITE_TEMPLATES, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { latestTemplates, STYLE_LABELS, STYLE_TAGS, templateStyles, templateTier, type StyleTag } from "@/lib/site-templates/tiers";
 import type { SiteTemplate } from "@/lib/site-templates/types";
@@ -31,7 +31,7 @@ function one(v: string | string[] | undefined) {
 
 /** Cheapest package whose recommended tiers include this design's tier. */
 function packageFor(t: SiteTemplate) {
-  return WEBSITE_PACKAGES.find((p) => p.designTiers.includes(templateTier(t))) ?? WEBSITE_PACKAGES[0];
+  return getTemplatePackage(templateTier(t));
 }
 
 export default async function DesignsPage({ searchParams }: PageProps<"/designs">) {
@@ -241,15 +241,15 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                     </p>
                     <div className="rounded-xl border border-[#c6f432]/35 bg-[#c6f432]/[.08] px-4 py-3">
                       <p className="text-xs font-semibold tracking-wide text-white/65 uppercase">
-                        {livePrice?.mode === "quote" ? "Custom package starting price" : "Fixed website package price"}
+                        {livePrice?.mode === "quote" ? "Scope-based package price" : "Fixed package price"}
                       </p>
                       <p className="mt-1 text-lg font-extrabold text-[#d8ff69]">
                         {livePrice?.displayPrice !== null && livePrice?.displayPrice !== undefined
                           ? `${livePrice.mode === "quote" ? "From " : ""}${formatPackagePrice(livePrice.displayPrice)}`
-                          : "Ask for the current price"}
+                          : "Price temporarily unavailable"}
                       </p>
                       <p className="text-xs text-white/65">
-                        {suggestedPackage.name} · {livePrice?.mode === "quote" ? "Written scope and total approved before payment" : "30% booking payment, balance after approved preview"}
+                        {suggestedPackage.name} · {livePrice?.mode === "quote" ? "Written scope confirmed before payment" : "Listed scope and price are fixed; 30% booking payment, balance after approved preview"}
                       </p>
                     </div>
                     <ul className="flex flex-wrap gap-1.5">

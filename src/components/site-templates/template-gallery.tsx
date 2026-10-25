@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, CATEGORY_LABELS_HI, type BusinessCategory } from "@/lib/domain/page-templates";
 import { demoPath, searchTemplates, TEMPLATE_CATEGORIES } from "@/lib/site-templates/catalog";
 import { templateTier } from "@/lib/site-templates/tiers";
-import { formatPackagePrice, WEBSITE_PACKAGES, type DesignTier } from "@/lib/domain/website-packages";
+import { formatPackagePrice, getTemplatePackage, type DesignTier } from "@/lib/domain/website-packages";
 import { VISUAL_LOOKS, VISUAL_LOOK_LABELS, type SiteTemplate, type VisualLook } from "@/lib/site-templates/types";
 
 type WebsiteTier = DesignTier | "custom";
@@ -163,7 +163,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         {visibleResults.map((t) => {
           const selected = props.mode === "pick" && props.designMode === "template" && props.selectedId === t.id;
           const tier = templateTier(t);
-          const suggestedPackage = WEBSITE_PACKAGES.find((item) => item.mode !== "quote" && item.designTiers.includes(tier));
+          const suggestedPackage = getTemplatePackage(tier);
           return (
             <article
               key={t.id}
@@ -204,13 +204,13 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                   ) : <span className="font-medium text-foreground">Single-page preview · Starter-friendly</span>}
                 </p>
                 <div className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
-                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Website package price</p>
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Fixed package price</p>
                   <p className="mt-1 text-lg font-extrabold">
                     {suggestedPackage && props.packagePrices?.[suggestedPackage.slug] != null
                       ? formatPackagePrice(props.packagePrices[suggestedPackage.slug]!)
-                      : "Ask for the current price"}
+                      : "Price temporarily unavailable"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{suggestedPackage?.name ?? "Custom website"} · booking payment is 30%; remaining balance is due after preview approval.</p>
+                  <p className="text-xs text-muted-foreground">{suggestedPackage.name} · 30% booking payment; remaining balance after preview approval.</p>
                   <p className="mt-1 text-xs text-muted-foreground">Prices inside the design are fictional sample business prices, separate from this website package.</p>
                 </div>
                 <ul className="flex flex-wrap gap-1.5 pt-1">

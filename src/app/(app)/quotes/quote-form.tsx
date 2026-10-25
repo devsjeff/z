@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/forms/native-select";
-import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
+import { formatMoney } from "@/lib/domain/money";
 import { calculatePrice, formatGstRate, PACKAGE_MODE_LABELS, type PriceBreakdown } from "@/lib/domain/pricing";
 import type { ServicePackageRow } from "@/lib/domain/quotes";
 import { createQuoteAction, reviseQuoteAction } from "./actions";
@@ -18,8 +18,6 @@ export interface QuoteFormInitial {
   packageId: string;
   extraPages: number;
   addons: string[];
-  adjustment: number;
-  adjustmentReason: string;
   terms: string;
   validUntil: string;
 }
@@ -74,11 +72,6 @@ export function QuoteForm({
   const [packageId, setPackageId] = useState(initial.packageId);
   const [extraPages, setExtraPages] = useState(String(initial.extraPages));
   const [addons, setAddons] = useState<string[]>(initial.addons);
-  const [adjustmentKind, setAdjustmentKind] = useState<"none" | "discount" | "charge">(
-    initial.adjustment < 0 ? "discount" : initial.adjustment > 0 ? "charge" : "none",
-  );
-  const [adjustmentAmount, setAdjustmentAmount] = useState(initial.adjustment ? subunitsToMajorString(Math.abs(initial.adjustment)) : "");
-  const [adjustmentReason, setAdjustmentReason] = useState(initial.adjustmentReason);
   const [terms, setTerms] = useState(initial.terms);
   const [validUntil, setValidUntil] = useState(initial.validUntil);
   const [internalNote, setInternalNote] = useState("");
@@ -89,10 +82,9 @@ export function QuoteForm({
   let previewError: string | null = null;
   if (pkg) {
     try {
-      const adj = adjustmentKind === "none" ? 0 : (parseMajorToSubunits(adjustmentAmount) ?? 0) * (adjustmentKind === "discount" ? -1 : 1);
       preview = calculatePrice(
         { ...pkg, base_price: Number(pkg.base_price), extra_page_price: Number(pkg.extra_page_price) },
-        { extraPages: Number(extraPages) || 0, addons: addons.filter((a) => pkg.addons.some((x) => x.code === a)), adjustment: adj },
+        { extraPages: Number(extraPages) || 0, addons: addons.filter((a) => pkg.addons.some((x) => x.code === a)), adjustment: 0 },
       );
     } catch (e) {
       previewError = (e as Error).message;
@@ -106,9 +98,6 @@ export function QuoteForm({
       packageId,
       extraPages: Number(extraPages) || 0,
       addons: pkg ? addons.filter((a) => pkg.addons.some((x) => x.code === a)) : [],
-      adjustmentKind,
-      adjustmentAmount,
-      adjustmentReason,
       terms,
       validUntil,
     };
@@ -172,30 +161,9 @@ export function QuoteForm({
             ))}
           </fieldset>
         )}
-        <div className="grid gap-3 rounded-xl border p-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="q-adj-kind">Price adjustment</Label>
-              <NativeSelect id="q-adj-kind" value={adjustmentKind} onChange={(e) => setAdjustmentKind(e.target.value as typeof adjustmentKind)} className="w-44">
-                <option value="none">None</option>
-                <option value="discount">Discount</option>
-                <option value="charge">Extra charge</option>
-              </NativeSelect>
-            </div>
-            {adjustmentKind !== "none" && (
-              <div className="grid gap-1.5">
-                <Label htmlFor="q-adj-amount">Amount (₹, before GST)</Label>
-                <Input id="q-adj-amount" inputMode="decimal" value={adjustmentAmount} onChange={(e) => setAdjustmentAmount(e.target.value)} className="w-40" />
-              </div>
-            )}
-          </div>
-          {adjustmentKind !== "none" && (
-            <div className="grid gap-1.5">
-              <Label htmlFor="q-adj-reason">Why? (internal — recorded with your name)</Label>
-              <Input id="q-adj-reason" value={adjustmentReason} onChange={(e) => setAdjustmentReason(e.target.value)} maxLength={500} required />
-            </div>
-          )}
-        </div>
+        <p className="rounded-xl border bg-muted/30 p-3 text-sm text-muted-foreground">
+          Package prices are fixed. Any extra pages or add-ons use their listed prices and are calculated by the server.
+        </p>
         <div className="grid gap-1.5">
           <Label htmlFor="q-valid">Valid until</Label>
           <Input id="q-valid" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="w-48" required />

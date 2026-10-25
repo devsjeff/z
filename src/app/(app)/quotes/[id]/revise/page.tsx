@@ -43,8 +43,6 @@ export default async function ReviseQuotePage({ params }: PageProps<"/quotes/[id
               packageId: packages.some((p) => p.id === version.package_id) ? version.package_id : "",
               extraPages: version.extra_pages,
               addons: version.addon_codes ?? [],
-              adjustment: Number(version.adjustment),
-              adjustmentReason: version.adjustment_reason ?? "",
               terms: version.terms ?? "",
               validUntil: version.valid_until >= today ? version.valid_until : fallbackValid,
             }}

@@ -12,28 +12,14 @@ import { quoteLinkPath, QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
 
 const uuid = z.uuid();
 
-/**
- * The browser sends only WHAT is quoted (package, extra pages, add-on codes)
- * and an optional discount/extra charge with its reason. Every amount is
- * computed by the database from the package record.
- */
+/** The browser sends the selected package and priced options; amounts come from the database. */
 const pricingSchema = z.object({
   packageId: z.uuid({ error: "Choose a package." }),
   extraPages: z.number().int().min(0).max(100),
   addons: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{1,39}$/)).max(20),
-  adjustmentKind: z.enum(["none", "discount", "charge"]),
-  adjustmentAmount: z.string().max(20),
-  adjustmentReason: z.string().trim().max(500),
   terms: z.string().trim().max(4000),
   validUntil: z.iso.date({ error: "Choose a valid-until date." }),
 });
-
-function adjustmentPaise(kind: "none" | "discount" | "charge", amount: string): number | null {
-  if (kind === "none") return 0;
-  const paise = parseMajorToSubunits(amount);
-  if (paise === null) return null;
-  return kind === "discount" ? -paise : paise;
-}
 
 const createSchema = pricingSchema.extend({
   leadId: z.uuid().nullable(),
@@ -48,8 +34,6 @@ export async function createQuoteAction(input: unknown): Promise<ActionResult<{ 
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const v = parsed.data;
   if (!v.leadId && !v.projectId) return fail("A quote must belong to an enquiry or a project.");
-  const adjustment = adjustmentPaise(v.adjustmentKind, v.adjustmentAmount);
-  if (adjustment === null) return fail("Enter a valid adjustment amount in rupees.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_quote", {
     p_lead_id: v.leadId,
@@ -57,8 +41,8 @@ export async function createQuoteAction(input: unknown): Promise<ActionResult<{ 
     p_package_id: v.packageId,
     p_extra_pages: v.extraPages,
     p_addons: v.addons,
-    p_adjustment: adjustment,
-    p_adjustment_reason: v.adjustmentReason || null,
+    p_adjustment: 0,
+    p_adjustment_reason: null,
     p_terms: v.terms,
     p_valid_until: v.validUntil,
     p_internal_note: v.internalNote,
@@ -78,16 +62,14 @@ export async function reviseQuoteAction(quoteId: string, input: unknown): Promis
   if (!uuid.safeParse(quoteId).success) return fail("Invalid quote.");
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const v = parsed.data;
-  const adjustment = adjustmentPaise(v.adjustmentKind, v.adjustmentAmount);
-  if (adjustment === null) return fail("Enter a valid adjustment amount in rupees.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("revise_quote", {
     p_quote_id: quoteId,
     p_package_id: v.packageId,
     p_extra_pages: v.extraPages,
     p_addons: v.addons,
-    p_adjustment: adjustment,
-    p_adjustment_reason: v.adjustmentReason || null,
+    p_adjustment: 0,
+    p_adjustment_reason: null,
     p_terms: v.terms,
     p_valid_until: v.validUntil,
     p_change_reason: v.changeReason,

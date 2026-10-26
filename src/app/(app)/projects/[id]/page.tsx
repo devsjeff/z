@@ -650,10 +650,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                         <div className="grid gap-2 pt-1">
                           <p className="text-xs text-muted-foreground">ZEP payment page — share only this link. It names ZEP and tells the client never to pay a person or a QR code.</p>
                           <CopyLinkButton url={zepPayPage(appOrigin, p.id)} />
-                          {whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), finalPayment: p.kind === "final" })) && (
+                          {whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), amount: formatMoney(p.amount, p.currency), projectReference: project.reference, portalLink: appOrigin ? `${appOrigin}/login` : null, finalPayment: p.kind === "final" })) && (
                             <Button variant="outline" size="sm" asChild className="w-fit">
                               <a
-                                href={whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), finalPayment: p.kind === "final" }))!}
+                                href={whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), amount: formatMoney(p.amount, p.currency), projectReference: project.reference, portalLink: appOrigin ? `${appOrigin}/login` : null, finalPayment: p.kind === "final" }))!}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >

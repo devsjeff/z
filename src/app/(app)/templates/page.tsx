@@ -35,18 +35,20 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
       .not("template_id", "is", null);
     downloadableTemplateIds = [...new Set((data ?? []).map((row) => row.template_id).filter((id): id is string => Boolean(id)))];
   }
-  const backHref = project ? `/projects/${project.id}/edit` : startProject ? "/leads/new?intent=project" : canSelect ? "/projects/new" : null;
+  const backHref = project ? `/projects/${project.id}/edit` : startProject ? "/dashboard" : canSelect ? "/projects/new" : null;
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Website templates"
-        description="Show clients real design options on your phone or laptop. Every design uses fictional sample content, so the customer link is safe to share."
+        description={startProject && user.role === "sales"
+          ? "Choose a design the customer has agreed to buy. The fixed package price is shown on each design."
+          : "Show clients real design options on your phone or laptop. Every design uses fictional sample content, so the customer link is safe to share."}
         actions={
           backHref && (
             <Button variant="outline" asChild>
-              <Link href={backHref}>
-                <ArrowLeft /> Back to requirements
+                <Link href={backHref}>
+                <ArrowLeft /> {startProject ? "Back to dashboard" : "Back to requirements"}
               </Link>
             </Button>
           )
@@ -62,6 +64,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/templa
         initialCategory={category && isCategory(category) && category !== "other" ? category : ""}
         canSelect={canSelect}
         salesLeadMode={user.role === "sales"}
+        salesOrderMode={user.role === "sales" && startProject}
         returnProjectId={project?.id ?? null}
         canDownloadAll={canDownloadAll}
         downloadableTemplateIds={downloadableTemplateIds}

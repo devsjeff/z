@@ -51,7 +51,7 @@ export default async function FindClientsPage() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-2 border-primary/40">
+        <Card id="save-contact" className="scroll-mt-24 border-2 border-primary/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl font-black">
               <Save className="size-6 text-primary" /> 2. Save a number · नंबर सेव करें

@@ -47,13 +47,15 @@ function Field({ id, label, optional, error, children }: { id: string; label: st
   );
 }
 
-export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate, startProjectAfterCreate = false, discussionOnly = false }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null; startProjectAfterCreate?: boolean; discussionOnly?: boolean }) {
+export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTemplate, initialTemplatePackageName, initialTemplatePrice, startProjectAfterCreate = false, discussionOnly = false }: { today: string; owners: { id: string; full_name: string }[]; canChooseOwner: boolean; isSales: boolean; initialTemplate: Pick<SiteTemplate, "id" | "name" | "slug" | "category"> | null; initialTemplatePackageName: string | null; initialTemplatePrice: string | null; startProjectAfterCreate?: boolean; discussionOnly?: boolean }) {
   const [v, setV] = useState(() => ({
     ...EMPTY,
     ...(initialTemplate ? { templateId: initialTemplate.id, category: initialTemplate.category } : {}),
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dups, setDups] = useState<{ key: string; rows: LeadDuplicate[] } | null>(null);
+  const [readyToOrder, setReadyToOrder] = useState(false);
+  const [readyError, setReadyError] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
   const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
@@ -71,8 +73,18 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        if (isSales && startProjectAfterCreate && !readyToOrder) {
+          setReadyError("Please confirm the customer agreed to the fixed price before continuing.");
+          document.getElementById("ready-to-order")?.focus();
+          return;
+        }
+        if (isSales && startProjectAfterCreate && !initialTemplatePrice) {
+          toast.error("The fixed package price is unavailable. Ask a Manager or Founder before starting this order.");
+          return;
+        }
+        setReadyError("");
         start(async () => {
-          const r = await createLeadAction({ ...v, requestType: discussionOnly ? "discussion" : "project" });
+          const r = await createLeadAction({ ...v, status: startProjectAfterCreate && isSales ? "qualified" : v.status, requestType: discussionOnly ? "discussion" : "project" });
           if (!r.ok) {
             setErrors(r.fieldErrors ?? {});
             toast.error(r.error);
@@ -85,7 +97,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
               router.push(`/leads/${r.data.id}`);
               return;
             }
-            toast.success("Client and referral saved. Add the full brief and files next.");
+            toast.success("Customer saved. Complete the website brief and files to create the secure payment link.");
             router.push(`/projects/${converted.data.projectId}/edit${v.templateId ? `?template=${encodeURIComponent(v.templateId)}` : ""}`);
             return;
           }
@@ -101,8 +113,8 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
     >
       {startProjectAfterCreate ? (
         <div className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
-          <p className="font-semibold">One guided flow: client → design → brief → files → manager review.</p>
-          <p className="text-muted-foreground">After this step, the project form opens with these client details already filled in. Choose the design there, add the brief and optional media, then send it to management. You remain the referring sales agent; developer access stays locked until booking payment is verified.</p>
+          <p className="font-semibold">This is for a customer who has agreed to place a website order.</p>
+          <p className="text-muted-foreground">The design and its fixed package price are selected above. Next, add their details and finish the website brief. ZEP creates the official payment link after the brief is submitted; work is forwarded to management only after the booking payment is confirmed.</p>
         </div>
       ) : discussionOnly ? (
         <div className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
@@ -115,6 +127,44 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
           <p className="text-muted-foreground">Saving a contact does not start a project or charge anyone. When they want a website, choose a design first; for a custom request, select “Something else” and note what they need.</p>
         </div>
       )}
+      {initialTemplate && v.templateId === initialTemplate.id && (
+        <div className="grid gap-3 rounded-xl border-2 border-primary/40 bg-primary/5 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="grid gap-1">
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Selected website design</p>
+              <p className="font-bold">{initialTemplate.name} · {CATEGORY_LABELS[initialTemplate.category]}</p>
+              {initialTemplatePrice ? (
+                <p className="text-sm">{initialTemplatePackageName ?? "Fixed package"}: <strong>{initialTemplatePrice}</strong> <span className="text-muted-foreground">· set by ZEP, not editable here</span></p>
+              ) : (
+                <p className="text-sm font-medium text-amber-700 dark:text-amber-300">The current package price is unavailable. Do not share a payment link until the price is shown.</p>
+              )}
+              <p className="text-sm text-muted-foreground">This is a sample design. Your customer’s real details and photos are added in the next step.</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link href={`/templates/${initialTemplate.slug}`} className="text-sm font-bold text-primary hover:underline">View sample</Link>
+              {startProjectAfterCreate && <Link href="/templates?startProject=1" className="text-sm font-bold text-primary hover:underline">Change design</Link>}
+            </div>
+          </div>
+        </div>
+      )}
+      {isSales && startProjectAfterCreate && (
+        <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
+          <input
+            id="ready-to-order"
+            type="checkbox"
+            required
+            checked={readyToOrder}
+            aria-describedby={readyError ? "ready-to-order-error" : undefined}
+            onChange={(event) => {
+              setReadyToOrder(event.target.checked);
+              if (event.target.checked) setReadyError("");
+            }}
+            className="mt-0.5 size-5 accent-primary"
+          />
+          <span>I have confirmed the customer is ready to order at the fixed price shown above.</span>
+        </label>
+      )}
+      {readyError && <p id="ready-to-order-error" role="alert" className="text-sm font-medium text-destructive">{readyError}</p>}
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="name" label="Customer name" error={errors.name}>
           <Input id="name" value={v.name} onChange={set("name")} maxLength={120} required autoComplete="off" />
@@ -171,7 +221,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
         )}
         </>}
       </div>
-      {isSales && !discussionOnly && (
+      {isSales && !discussionOnly && !startProjectAfterCreate && (
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Where are they now?</legend>
           <p className="text-xs text-muted-foreground">Choose a simple status. The follow-up reminder below is optional.</p>
@@ -200,19 +250,6 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
             ))}
           </RadioGroup>
         </fieldset>
-      )}
-      {initialTemplate && v.templateId === initialTemplate.id && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
-          <div>
-            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Selected design</p>
-            <p className="font-bold">{initialTemplate.name} · {CATEGORY_LABELS[initialTemplate.category]}</p>
-            <p className="text-sm text-muted-foreground">This records the design they liked. It does not publish a client website.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link href={`/templates/${initialTemplate.slug}`} className="text-sm font-bold text-primary hover:underline">View design</Link>
-            {startProjectAfterCreate && <Link href="/templates?startProject=1" className="text-sm font-bold text-primary hover:underline">Change design</Link>}
-          </div>
-        </div>
       )}
       <Field id="message" label={discussionOnly ? "Additional information" : isSales ? "Notes for later" : "Notes"} optional error={errors.message}>
         <Textarea id="message" rows={4} value={v.message} onChange={set("message")} maxLength={2000} placeholder={discussionOnly ? "A good time to call or what they would like to discuss…" : isSales ? "What they need, when to call, or anything to remember…" : "Pages, features, budget range, how they heard about us…"} />
@@ -245,8 +282,8 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
       )}
 
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {startProjectAfterCreate ? "Save client and continue" : discussionOnly ? "Send call request" : isSales ? "Save contact" : "Add enquiry"}
+        <Button type="submit" disabled={pending || (isSales && startProjectAfterCreate && (!readyToOrder || !initialTemplatePrice))}>
+          {pending ? <Loader2 className="animate-spin" /> : <Plus />} {startProjectAfterCreate ? "Save details and continue" : discussionOnly ? "Send call request" : isSales ? "Save contact" : "Add enquiry"}
         </Button>
         <Button type="button" variant="ghost" asChild>
           <Link href="/leads">Cancel</Link>

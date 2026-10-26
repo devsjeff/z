@@ -48,6 +48,7 @@ type BrowseProps = {
   initialCategory?: BusinessCategory | "";
   canSelect: boolean;
   salesLeadMode?: boolean;
+  salesOrderMode?: boolean;
   returnProjectId?: string | null;
   canDownloadAll?: boolean;
   downloadableTemplateIds?: string[];
@@ -88,6 +89,21 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
 
   return (
     <div className="grid gap-4">
+      {props.mode === "browse" && props.salesOrderMode && (
+        <section className="grid gap-3 rounded-2xl border-2 border-primary/50 bg-primary/5 p-4 sm:p-5" aria-labelledby="sales-order-guide">
+          <div>
+            <h2 id="sales-order-guide" className="text-lg font-black">Customer ready to order?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pick the design and fixed package price you discussed. You will add the customer details and website brief next, then share the official ZEP payment link. Do not collect money yourself.
+            </p>
+          </div>
+          <ol className="grid gap-2 text-sm sm:grid-cols-3">
+            <li className="rounded-xl border bg-background/70 p-3"><strong>1. Choose a design</strong><br /><span className="text-muted-foreground">Share the sample first if needed.</span></li>
+            <li className="rounded-xl border bg-background/70 p-3"><strong>2. Add customer details</strong><br /><span className="text-muted-foreground">Complete the website brief after.</span></li>
+            <li className="rounded-xl border bg-background/70 p-3"><strong>3. Share payment link</strong><br /><span className="text-muted-foreground">Work starts after booking is confirmed.</span></li>
+          </ol>
+        </section>
+      )}
       <div className="grid gap-3">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -249,7 +265,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                       )}
                       {props.salesLeadMode && (
                         <Button size="lg" asChild>
-                          <Link href={`/leads/new?intent=project&template=${encodeURIComponent(t.id)}`}>Start project with this design</Link>
+                          <Link href={`/leads/new?intent=project&template=${encodeURIComponent(t.id)}`}>{props.salesOrderMode ? "Use this design for the order" : "Start website order"}</Link>
                         </Button>
                       )}
                       <Button variant="ghost" size="lg" onClick={() => copyCustomerLink(t.slug, props.mode === "browse" ? props.shareCode : null)} aria-label={`Copy customer preview link for ${t.name}`}>
@@ -339,7 +355,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                     )}
                     {props.mode === "browse" && props.salesLeadMode && (
                       <Button size="sm" asChild>
-                        <Link href={`/leads/new?template=${encodeURIComponent(previewing.id)}`}>Add client with this design</Link>
+                        <Link href={`/leads/new?intent=project&template=${encodeURIComponent(previewing.id)}`}>{props.salesOrderMode ? "Use this design for the order" : "Start website order"}</Link>
                       </Button>
                     )}
                   </>

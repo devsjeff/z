@@ -20,7 +20,6 @@ import {
   NotebookPen,
   PhoneCall,
   Rocket,
-  Save,
   ShieldCheck,
   Undo2,
   UserX,
@@ -49,7 +48,7 @@ import { AnnouncementStrip } from "@/components/workspace/announcements";
 import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
 import { CallList } from "@/components/workspace/call-list";
-import { QuickSaveCard, ShareLinkCard } from "@/components/workspace/sales-kit";
+import { ShareLinkCard } from "@/components/workspace/sales-kit";
 import { ClientTracker, type TrackedClient } from "@/components/workspace/client-tracker";
 import { getSalesKit } from "@/lib/queries/sales-kit";
 import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
@@ -156,10 +155,10 @@ const salesLeadCounts = cache(async (userId: string) => {
 function SalesDashboard({ user }: { user: CurrentUser }) {
   return (
     <>
-      <Greeting name={firstName(user)} line="Find businesses, save their number, call, and tap what happened. · नंबर सेव करें, कॉल करें, जो हुआ वो दबाएँ।">
+      <Greeting name={firstName(user)} line="Find a business, share designs, and start an order only when the customer is ready. · ग्राहक तैयार हो तभी ऑर्डर शुरू करें।">
         <Button asChild size="lg" className="min-h-12 rounded-xl px-5 text-base font-extrabold">
-          <Link href="/leads/new">
-            <Rocket /> Create a lead
+          <Link href="/templates?startProject=1">
+            <LayoutTemplate /> Choose design & start order
           </Link>
         </Button>
         <Button asChild size="lg" variant="outline" className="min-h-12 rounded-xl border-2 px-5 text-base font-bold">
@@ -167,12 +166,12 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
             <MapPinned /> Find businesses
           </Link>
         </Button>
+        <Button asChild size="lg" variant="ghost" className="min-h-12 rounded-xl px-4 text-sm font-bold">
+          <Link href="/find-clients#save-contact">Save a contact</Link>
+        </Button>
       </Greeting>
       <Suspense fallback={null}>
         <Announcements />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton rows={2} />}>
-        <SalesQuickSave userId={user.id} />
       </Suspense>
       <Suspense fallback={<TilesSkeleton n={4} />}>
         <SalesTiles userId={user.id} />
@@ -203,25 +202,6 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
   );
 }
 
-async function SalesQuickSave({ userId }: { userId: string }) {
-  const kit = await getSalesKit(userId);
-  return (
-    <Card className="border-2 border-primary/40 bg-primary/5">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-xl font-black">
-          <Save className="size-6 text-primary" /> Add a business contact
-        </CardTitle>
-        <CardDescription>
-          Add the name and phone. If you already called, choose the result. Routine call notes stay in your Sales client book; management is notified only when you ask them to call.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <QuickSaveCard defaultCity={kit.city} />
-      </CardContent>
-    </Card>
-  );
-}
-
 async function SalesTiles({ userId }: { userId: string }) {
   const [badges, leads, projects] = await Promise.all([
     getMyBadges(),
@@ -240,10 +220,10 @@ async function SalesTiles({ userId }: { userId: string }) {
 
 function SalesQuick() {
   const actions: QuickAction[] = [
-    { label: "Client history", href: "/leads?status=all&owner=me", icon: Inbox },
+    { label: "My client book", href: "/leads?status=all&owner=me", icon: Inbox },
     { label: "Follow-ups", href: "/leads?due=upcoming&owner=me", icon: CalendarClock },
-    { label: "Website designs", href: "/templates", icon: LayoutTemplate },
-    { label: "Sales training", href: "/training", icon: MessageCircle },
+    { label: "Calls", href: "/calls", icon: PhoneCall },
+    { label: "Help", href: "/help", icon: MessageCircle },
   ];
   return <QuickActions actions={actions} />;
 }

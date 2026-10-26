@@ -107,10 +107,15 @@ export const MESSAGE_LABELS: Record<MessageKind, { en: string; hi: string }> = {
  * the client can read whichever they prefer. Payments always go to ZEP's
  * secure link — never to a person.
  */
-export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: string; link?: string | null; finalPayment?: boolean }): string {
+export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: string; link?: string | null; finalPayment?: boolean; amount?: string; projectReference?: string; portalLink?: string | null }): string {
   const hi = v.name ? `Namaste ${v.name} ji,` : "Namaste,";
   const me = v.me ? `${v.me} from ZEP Tech Solution` : "ZEP Tech Solution";
   const link = v.link ? `\n${v.link}` : "";
+  const amount = v.amount ? `\nAmount due: ${v.amount}` : "";
+  const reference = v.projectReference ? `\nProject reference: ${v.projectReference}` : "";
+  const portal = v.portalLink
+    ? `\nIf your ZEP client account is active, sign in with the email and password provided by ZEP to track progress: ${v.portalLink}\nNeed account access? Reply here and our team can help.`
+    : "";
   switch (kind) {
     case "intro":
       return `${hi}\nI'm ${me}. We make mobile-friendly websites for local businesses so customers find you on Google. Can I send you some sample designs?\n\nमैं ZEP Tech Solution से हूँ। हम लोकल बिज़नेस के लिए वेबसाइट बनाते हैं ताकि ग्राहक आपको Google पर ढूँढ सकें। क्या मैं कुछ सैंपल डिज़ाइन भेजूँ?`;
@@ -120,9 +125,9 @@ export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: stri
       return `${hi}\nJust checking — did you get time to see the website designs? Happy to answer any question.\n\nक्या आपने वेबसाइट डिज़ाइन देखे? कोई सवाल हो तो पूछिए।`;
     case "payment":
       if (v.finalPayment) {
-        return `${hi}\nThe website preview is approved. Please pay the remaining balance through this secure ZEP payment page. We will hand over the website after the payment provider confirms it.${v.link ? `\nSecure ZEP link: ${v.link}` : ""}\n\nआपकी वेबसाइट का प्रीव्यू मंज़ूर हो गया है। कृपया बाकी पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद वेबसाइट सौंपी जाएगी।`;
+        return `${hi}\nThe website preview is approved. Please pay the remaining balance through ZEP’s secure payment page.${amount}${reference}\nSecure ZEP link: ${v.link ?? ""}${portal}\nWe will hand over the website after the payment provider confirms it.\n\nआपकी वेबसाइट का प्रीव्यू मंज़ूर हो गया है। कृपया बाकी पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद वेबसाइट सौंपी जाएगी।`;
       }
-      return `${hi}\nYour website work starts after the booking payment. Please pay only through the secure ZEP payment link you received — never to a personal account.${v.link ? `\nSecure ZEP link: ${v.link}` : ""}\n\nबुकिंग पेमेंट के बाद आपकी वेबसाइट का काम शुरू होगा। कृपया सिर्फ़ ZEP के सुरक्षित पेमेंट लिंक से पेमेंट करें — किसी निजी खाते में नहीं।`;
+      return `${hi}\nYour order is ready. Please pay the booking amount only through ZEP’s secure payment page.${amount}${reference}\nSecure ZEP link: ${v.link ?? ""}\nAfter the payment provider confirms your booking, management receives the order and arranges the work. Never pay a person or a personal account.${portal}\n\nबुकिंग पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद हमारी टीम काम की व्यवस्था करेगी।`;
   }
 }
 

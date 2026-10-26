@@ -10,18 +10,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/page-header";
 import { NewLeadForm } from "./new-lead-form";
 import { getTemplate } from "@/lib/site-templates/catalog";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
+import { formatPackagePrice, getTemplatePackage } from "@/lib/domain/website-packages";
+import { templateTier } from "@/lib/site-templates/tiers";
 
-export const metadata: Metadata = { title: "Add client" };
+export const metadata: Metadata = { title: "Start a website order" };
 
 export default async function NewLeadPage({ searchParams }: PageProps<"/leads/new">) {
   const params = await searchParams;
   const templateParam = params.template;
   const selectedTemplate = getTemplate(typeof templateParam === "string" ? templateParam : null);
   const user = await requireCapability("leads.view");
-  const projectIntent = params.intent === "project" && can(user.role, "project.create");
+  const projectIntent = can(user.role, "project.create") && (params.intent === "project" || (user.role === "sales" && Boolean(selectedTemplate)));
   const discussionIntent = params.intent === "discussion" && user.role === "sales";
   const showSalesChoices = user.role === "sales" && !projectIntent && !discussionIntent && !selectedTemplate;
+  const needsDesignFirst = user.role === "sales" && projectIntent && !selectedTemplate;
   const manager = can(user.role, "leads.manage");
+  const templatePackage = selectedTemplate ? getTemplatePackage(templateTier(selectedTemplate)) : null;
+  const displayPackages = templatePackage ? await getDisplayPackages() : [];
+  const displayPackage = templatePackage ? displayPackages.find((item) => item.slug === templatePackage.slug) : null;
+  const initialTemplatePrice = displayPackage?.displayPrice == null ? null : formatPackagePrice(displayPackage.displayPrice);
   const supabase = await createClient();
   const { data: owners } = manager
     ? await supabase.from("profiles").select("id, full_name").eq("is_active", true).in("role", ["sales", "manager", "founder"]).neq("id", user.id).order("full_name")
@@ -31,10 +39,12 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
     <div className="grid max-w-3xl gap-6">
       <PageHeader
         back={{ href: "/leads", label: user.role === "sales" ? "Client book" : "Enquiries" }}
-        title={projectIntent ? "Create a project lead" : discussionIntent ? "Client wants to discuss" : showSalesChoices ? "Make a lead" : user.role === "sales" ? "Add a contact" : "Add enquiry"}
+        title={needsDesignFirst ? "Choose a website design" : projectIntent ? "Start a website order" : discussionIntent ? "Client wants to discuss" : showSalesChoices ? "Make a lead" : user.role === "sales" ? "Add a contact" : "Add enquiry"}
         description={
-          projectIntent
-            ? "Add the client’s contact details, then continue to choose a design, complete the brief and attach optional photos or files. Your referral is saved with the request."
+          needsDesignFirst
+            ? "Choose the design and fixed price the customer agreed to. You will enter their details after selecting it."
+            : projectIntent
+            ? "The design is selected. Add the customer’s details, then complete the website brief and attach optional photos or files. The official payment link is created after the brief is submitted."
             : discussionIntent
             ? "Save just their name and number. The manager or founder will contact them; your referral remains linked if they later start a project."
             : showSalesChoices
@@ -49,12 +59,12 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
           <Card className="border-2 border-primary/35 bg-primary/5">
             <CardHeader>
               <Rocket className="size-6 text-primary" />
-              <CardTitle>New website project</CardTitle>
-              <CardDescription>For a customer ready to plan a website. Add their details, choose a design, then add the brief and optional logo, photos or files.</CardDescription>
+              <CardTitle>Customer is ready to order</CardTitle>
+              <CardDescription>Choose a design with its fixed price first. Then enter the customer details and website requirements to create the secure ZEP payment link.</CardDescription>
             </CardHeader>
             <CardContent>
               <Button asChild className="w-full">
-                <Link href="/leads/new?intent=project">Create project lead <ArrowRight /></Link>
+                <Link href="/templates?startProject=1">Choose a design <ArrowRight /></Link>
               </Button>
             </CardContent>
           </Card>
@@ -71,6 +81,19 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
             </CardContent>
           </Card>
         </div>
+      ) : needsDesignFirst ? (
+        <Card className="border-2 border-primary/40 bg-primary/5">
+          <CardHeader>
+            <Rocket className="size-6 text-primary" />
+            <CardTitle>Choose the design before adding the customer</CardTitle>
+            <CardDescription>Only start an order after the customer agrees to the fixed package price. No money is collected here; the customer pays through ZEP’s secure payment page.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full sm:w-auto">
+              <Link href="/templates?startProject=1">Browse and choose a design <ArrowRight /></Link>
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <Card>
           <CardContent className="pt-6">
@@ -80,6 +103,8 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
               canChooseOwner={manager}
               isSales={user.role === "sales"}
               initialTemplate={selectedTemplate ?? null}
+              initialTemplatePackageName={displayPackage?.name ?? templatePackage?.name ?? null}
+              initialTemplatePrice={initialTemplatePrice}
               startProjectAfterCreate={projectIntent}
               discussionOnly={discussionIntent}
             />

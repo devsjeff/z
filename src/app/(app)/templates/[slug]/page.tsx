@@ -15,6 +15,9 @@ import { readParam } from "@/components/pagination";
 import { PreviewFrame } from "@/components/site-templates/preview-frame";
 import { CopyDemoLinkButton } from "@/components/site-templates/template-actions";
 import { createClient } from "@/lib/supabase/server";
+import { getDisplayPackages } from "@/lib/queries/display-packages";
+import { formatPackagePrice, getTemplatePackage } from "@/lib/domain/website-packages";
+import { templateTier } from "@/lib/site-templates/tiers";
 
 export async function generateMetadata({ params }: PageProps<"/templates/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -28,6 +31,9 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
   if (!template) notFound();
   const project = await returnableProject(readParam((await searchParams).project), user);
   const canSelect = can(user.role, "project.create");
+  const pricePackage = getTemplatePackage(templateTier(template));
+  const packages = await getDisplayPackages();
+  const activePackage = packages.find((item) => item.slug === pricePackage.slug);
   let canDownloadSource = user.role === "founder";
   if (user.role === "developer") {
     const supabase = await createClient();
@@ -58,14 +64,14 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
                 </Link>
               </Button>
             )}
-            {canSelect && (
+            {canSelect && user.role !== "sales" && (
               <Button asChild>
                 <Link href={selectHref}>Select template</Link>
               </Button>
             )}
             {user.role === "sales" && (
               <Button asChild>
-                <Link href={`/leads/new?template=${encodeURIComponent(template.id)}`}>Create enquiry with this design</Link>
+                <Link href={`/leads/new?intent=project&template=${encodeURIComponent(template.id)}`}>Make order with this design</Link>
               </Button>
             )}
           </>
@@ -99,6 +105,8 @@ export default async function TemplatePreviewPage({ params, searchParams }: Page
               <DetailRow label="Description">{template.description}</DetailRow>
               <DetailRow label="Best for">{template.idealFor}</DetailRow>
               <DetailRow label="Sample layout">{template.pageMode === "multi" ? `${template.pages.length} separate pages · ${template.pages.join(" · ")}` : "Single-page starter sample"}</DetailRow>
+              <DetailRow label="Fixed website price">{activePackage?.displayPrice == null ? "Temporarily unavailable" : `${pricePackage.name} · ${formatPackagePrice(activePackage.displayPrice)}`}</DetailRow>
+              <DetailRow label="Booking payment">{activePackage?.displayPrice == null ? "Ask the team to confirm availability" : `30% · ${formatPackagePrice(Math.round(activePackage.displayPrice * 30 / 100))}`}</DetailRow>
               <DetailRow label="Version">v{template.version}</DetailRow>
             </dl>
           </CardContent>

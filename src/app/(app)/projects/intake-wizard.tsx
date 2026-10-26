@@ -201,8 +201,20 @@ export function IntakeWizard({
   packagePrices?: Record<string, number | null>;
 }) {
   const router = useRouter();
-  const steps = mode === "correct" ? STEPS.filter((s) => s.title !== "Files") : STEPS;
-  const [step, setStep] = useState(0);
+  const initialTemplate = initialValues.designMode === "template" ? getTemplate(initialValues.templateId) : undefined;
+  const initialPriceSlug = initialValues.designMode === "custom"
+    ? "premium-custom"
+    : initialTemplate
+      ? getTemplatePackage(templateTier(initialTemplate)).slug
+      : null;
+  const startAtDetails = salesMode && mode === "edit-draft" && Boolean(initialValues.designMode)
+    && initialPriceSlug !== null && packagePrices[initialPriceSlug] != null;
+  const steps = mode === "correct"
+    ? STEPS.filter((s) => s.title !== "Files")
+    : salesMode
+      ? STEPS.filter((s) => s.title !== "Pages")
+      : STEPS;
+  const [step, setStep] = useState(startAtDetails ? 2 : 0);
   const [projectId, setProjectId] = useState<string | null>(initialProjectId);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [assets, setAssets] = useState(existingAssets);
@@ -655,6 +667,17 @@ export function IntakeWizard({
               ) : values.designMode === "custom" ? (
                 <p className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm font-medium">Custom design selected — fixed package covers a bespoke design up to 10 pages.</p>
               ) : null}
+              {salesMode && selectedTemplate && (
+                <div className="sticky top-16 z-20 -mx-2 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-background/95 p-3 shadow-lg backdrop-blur sm:mx-0 sm:px-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{selectedTemplate.name}</p>
+                    <p className="text-xs text-muted-foreground">{selectedPackagePrice != null ? formatPackagePrice(selectedPackagePrice) : "Fixed price unavailable"}</p>
+                  </div>
+                  <Button type="button" size="sm" onClick={next} disabled={selectedPackagePrice == null}>
+                    Continue to details
+                  </Button>
+                </div>
+              )}
               <FieldError message={errors.packageName?.message ?? errors.designMode?.message ?? errors.templateId?.message} />
               {!values.category ? (
                 <p className="text-sm text-muted-foreground">Choose a business category on the first step to see matching designs.</p>
@@ -926,10 +949,12 @@ export function IntakeWizard({
                         : "Not chosen yet"}
                 </p>
               </ReviewSection>
-              <ReviewSection title={`Pages (${pageCount})`} onEdit={() => goTo(2)}>
-                <p className="text-sm sm:col-span-2">{values.pages.map((p) => p.name).join(" · ") || "—"}</p>
-              </ReviewSection>
-              <ReviewSection title="Details" onEdit={() => goTo(3)}>
+              {!salesMode && (
+                <ReviewSection title={`Pages (${pageCount})`} onEdit={() => goTo(steps.findIndex((s) => s.title === "Pages"))}>
+                  <p className="text-sm sm:col-span-2">{values.pages.map((p) => p.name).join(" · ") || "—"}</p>
+                </ReviewSection>
+              )}
+              <ReviewSection title="Details" onEdit={() => goTo(steps.findIndex((s) => s.title === "Details"))}>
                 <ReviewItem label="Deadline">{formatDate(values.deadline)}</ReviewItem>
                 <ReviewItem label="Priority">{PRIORITY_LABELS[values.priority]}</ReviewItem>
                 <ReviewItem label="Package">{values.packageName || "—"}</ReviewItem>
@@ -938,7 +963,7 @@ export function IntakeWizard({
                 <ReviewItem label="Notes">{values.requirements ? `${values.requirements.slice(0, 120)}${values.requirements.length > 120 ? "…" : ""}` : "—"}</ReviewItem>
               </ReviewSection>
               {mode !== "correct" && (
-                <ReviewSection title="Files" onEdit={() => goTo(4)}>
+                <ReviewSection title="Files" onEdit={() => goTo(steps.findIndex((s) => s.title === "Files"))}>
                   <p className="text-sm sm:col-span-2">
                     {assets.length} uploaded{files.length ? `, ${files.length} waiting to upload` : ""}
                   </p>

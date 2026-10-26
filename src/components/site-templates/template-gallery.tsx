@@ -243,7 +243,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                         <Eye /> Preview
                       </Button>
                       <Button type="button" size="lg" variant={selected ? "secondary" : "default"} onClick={() => props.onSelectTemplate(t)}>
-                        {selected ? "Selected" : "Select template"}
+                        {selected ? "Design selected" : "Use this design"}
                       </Button>
                     </>
                   ) : (
@@ -258,14 +258,14 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                           <Download /> Source
                         </a>
                       </Button>}
-                      {props.canSelect && (
+                      {props.canSelect && !props.salesLeadMode && (
                         <Button size="lg" asChild>
                           <Link href={selectHref(t.id, props.returnProjectId)}>Select template</Link>
                         </Button>
                       )}
                       {props.salesLeadMode && (
                         <Button size="lg" asChild>
-                          <Link href={`/leads/new?intent=project&template=${encodeURIComponent(t.id)}`}>{props.salesOrderMode ? "Use this design for the order" : "Start website order"}</Link>
+                          <Link href={`/leads/new?intent=project&template=${encodeURIComponent(t.id)}`}>{props.salesOrderMode ? "Make order" : "Start order"}</Link>
                         </Button>
                       )}
                       <Button variant="ghost" size="lg" onClick={() => copyCustomerLink(t.slug, props.mode === "browse" ? props.shareCode : null)} aria-label={`Copy customer preview link for ${t.name}`}>
@@ -347,7 +347,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                         <Check /> Select this design
                       </Button>
                     ) : (
-                      props.canSelect && (
+                      props.canSelect && !props.salesLeadMode && (
                         <Button size="sm" asChild>
                           <Link href={selectHref(previewing.id, props.returnProjectId)}>Select template</Link>
                         </Button>
@@ -355,7 +355,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                     )}
                     {props.mode === "browse" && props.salesLeadMode && (
                       <Button size="sm" asChild>
-                        <Link href={`/leads/new?intent=project&template=${encodeURIComponent(previewing.id)}`}>{props.salesOrderMode ? "Use this design for the order" : "Start website order"}</Link>
+                        <Link href={`/leads/new?intent=project&template=${encodeURIComponent(previewing.id)}`}>{props.salesOrderMode ? "Make order" : "Start order"}</Link>
                       </Button>
                     )}
                   </>

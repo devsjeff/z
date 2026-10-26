@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, MapPin, Menu, MessageCircle, Phone } from "lucide-react";
+import { Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { ZepLogo } from "@/components/brand/zep-logo";
 import { Button } from "@/components/ui/button";
 import { COMPANY, SERVICES, siteContact } from "./content";
@@ -44,12 +44,16 @@ export function SiteHeader() {
         <Button asChild className="ml-auto hidden h-11 rounded-full px-6 text-sm tracking-wide uppercase sm:inline-flex lg:ml-0">
           <Link href="/contact">Get started</Link>
         </Button>
-        <details className="group relative ml-auto sm:ml-0 lg:hidden">
-          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/15 text-white marker:hidden" aria-label="Menu">
-            <Menu className="size-5" />
+        <Button asChild variant="outline" className="ml-auto h-10 shrink-0 rounded-full px-3 text-sm lg:hidden">
+          <Link href="/login">Login</Link>
+        </Button>
+        <details className="group relative lg:hidden">
+          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/15 text-white marker:hidden" aria-label="Open or close menu">
+            <Menu className="size-5 group-open:hidden" />
+            <X className="hidden size-5 group-open:block" />
           </summary>
           <div className="absolute right-0 mt-2 grid w-60 gap-1 rounded-2xl border border-white/10 bg-[#1c1331] p-2 shadow-2xl">
-            {[...LINKS, { href: "/how-we-work", label: "How we work" }, { href: "/login", label: "Login" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
+            {[...LINKS, { href: "/how-we-work", label: "How we work" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
               <Link key={l.href + l.label} href={l.href} className="rounded-xl px-3 py-2.5 text-sm text-white/85 hover:bg-white/10">
                 {l.label}
               </Link>

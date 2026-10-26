@@ -16,7 +16,6 @@ import {
   Link2,
   MapPinned,
   ListChecks,
-  MessageCircle,
   NotebookPen,
   PhoneCall,
   Rocket,
@@ -43,7 +42,7 @@ import { loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
 import { ActionList, FlowProjectList, JourneyStrip, PaymentMix, SectionSkeleton, type ActionItem } from "@/components/dashboard/flow";
 import type { QuickViewEntry } from "@/components/dashboard/quick-view";
-import { BigTiles, Greeting, PeopleSearch, QuickActions, SectionTitle, type QuickAction, type Tile } from "@/components/workspace/blocks";
+import { BigTiles, Greeting, PeopleSearch, QuickActions, SectionTitle, type Tile } from "@/components/workspace/blocks";
 import { AnnouncementStrip } from "@/components/workspace/announcements";
 import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
@@ -158,7 +157,7 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
       <Greeting name={firstName(user)} line="Find a business, share designs, and start an order only when the customer is ready. · ग्राहक तैयार हो तभी ऑर्डर शुरू करें।">
         <Button asChild size="lg" className="min-h-12 rounded-xl px-5 text-base font-extrabold">
           <Link href="/templates?startProject=1">
-            <LayoutTemplate /> Choose design & start order
+            <LayoutTemplate /> New website order
           </Link>
         </Button>
         <Button asChild size="lg" variant="outline" className="min-h-12 rounded-xl border-2 px-5 text-base font-bold">
@@ -166,18 +165,12 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
             <MapPinned /> Find businesses
           </Link>
         </Button>
-        <Button asChild size="lg" variant="ghost" className="min-h-12 rounded-xl px-4 text-sm font-bold">
-          <Link href="/find-clients#save-contact">Save a contact</Link>
-        </Button>
       </Greeting>
       <Suspense fallback={null}>
         <Announcements />
       </Suspense>
-      <Suspense fallback={<TilesSkeleton n={4} />}>
+      <Suspense fallback={<TilesSkeleton n={3} />}>
         <SalesTiles userId={user.id} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <SalesQuick />
       </Suspense>
       <section className="grid gap-4">
         <Suspense fallback={<SectionSkeleton rows={3} tall />}>
@@ -213,19 +206,8 @@ async function SalesTiles({ userId }: { userId: string }) {
     { label: "Calls to make", count: badges.calls_due ?? 0, href: "/calls", icon: PhoneCall, tone: "red", hint: "Due today or late" },
     { label: "Interested", count: leads.qualified, href: "/leads?status=qualified&owner=me", icon: CheckCircle2, tone: "green", hint: "Want to hear more" },
     { label: "Booking payment due", count: paymentDue, href: "/projects", icon: HandCoins, tone: "amber", hint: "Open the project and send a reminder" },
-    { label: "My tasks", count: badges.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet", hint: "From your manager" },
   ];
-  return <BigTiles tiles={tiles} className="xl:grid-cols-4" />;
-}
-
-function SalesQuick() {
-  const actions: QuickAction[] = [
-    { label: "My client book", href: "/leads?status=all&owner=me", icon: Inbox },
-    { label: "Follow-ups", href: "/leads?due=upcoming&owner=me", icon: CalendarClock },
-    { label: "Calls", href: "/calls", icon: PhoneCall },
-    { label: "Help", href: "/help", icon: MessageCircle },
-  ];
-  return <QuickActions actions={actions} />;
+  return <BigTiles tiles={tiles} className="xl:grid-cols-3" />;
 }
 
 async function SalesCalls({ user }: { user: CurrentUser }) {

@@ -41,6 +41,34 @@ beforeAll(async () => {
 });
 
 describe("saving and reopening a template selection", () => {
+  it("allows a Sales order draft to start without a price, then prices it from the selected design", async () => {
+    const leadId = await t.rpc<string>(sales, "create_lead", {
+      p_lead: {
+        name: "Ready Customer",
+        phone: "98111 22777",
+        business_name: "Ready Gym",
+        category: "gym_fitness",
+        service: "website",
+        request_type: "project",
+        template_id: gymDark.id,
+      },
+    });
+    const projectId = await t.rpc<string>(sales, "convert_lead_to_project", { p_lead_id: leadId });
+    const [draft] = await t.admin<{ design_mode: string | null; quote_amount: number | null }>(
+      "select design_mode, quote_amount from projects where id = $1",
+      [projectId],
+    );
+    expect(draft).toEqual({ design_mode: null, quote_amount: null });
+
+    await t.rpc(sales, "save_project_draft", { p_project_id: projectId, ...withTemplate(gymDark) });
+    const [priced] = await t.admin<{ design_mode: string; template_id: string; package_name: string; quote_amount: number }>(
+      "select design_mode, template_id, package_name, quote_amount from projects where id = $1",
+      [projectId],
+    );
+    expect(priced).toMatchObject({ design_mode: "template", template_id: gymDark.id, package_name: "Standard" });
+    expect(Number(priced.quote_amount)).toBeGreaterThan(0);
+  });
+
   it("persists id, version and snapshot, and keeps them when the draft is re-saved", async () => {
     const id = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...withTemplate() });
     const [row] = await designOf(sales, id);

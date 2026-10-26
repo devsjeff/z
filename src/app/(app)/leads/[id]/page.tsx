@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DetailRow, PageHeader } from "@/components/page-header";
 import { ToneBadge } from "@/components/status-badges";
 import { DbUpdateNotice, isMissingSchema } from "@/components/db-update-notice";
-import { ConvertLeadButton, LeadActivityForm, LeadFollowUpForm, LeadOwnerForm, LeadStatusForm } from "../lead-controls";
+import { ConvertLeadButton, LeadActivityForm, LeadFollowUpForm, LeadOwnerForm, LeadStatusForm, RequestManagementCallButton } from "../lead-controls";
 import { QuotesCard } from "../../quotes/quotes-card";
 import { SalesNextStep } from "@/components/leads/sales-next-step";
 import { getSalesKit } from "@/lib/queries/sales-kit";
@@ -113,7 +113,11 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         }
         description={`${lead.reference} · saved ${formatDateTime(lead.created_at)}`}
         actions={
-          lead.project_id ? (
+          <div className="flex flex-wrap gap-2">
+          {salesView && canWork && !closed && !lead.project_id && lead.request_type !== "discussion" && (
+            <RequestManagementCallButton leadId={lead.id} />
+          )}
+          {lead.project_id ? (
             <Button asChild>
               <Link href={`/projects/${lead.project_id}`}>Open project</Link>
             </Button>
@@ -125,7 +129,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 label={lead.request_type === "discussion" ? "Start project after call" : salesView ? "Fill website request" : "Convert to project"}
               />
             )
-          )
+          )}
+          </div>
         }
       />
 
@@ -169,7 +174,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-2xl text-sm text-muted-foreground">
               {linkedProject.status === "draft"
-                ? "Finish the client brief and attach any files. The manager confirms the quote and booking link; developer access stays locked until payment is verified."
+                ? "Finish the client details and choose a design. Its saved package price is fixed; a secure booking link is created from that price. Management sees the project after the payment provider confirms the booking."
                 : paymentStage === "link_sent"
                   ? "The official payment link is with the client. Work remains locked until Razorpay confirms the booking payment."
                   : paymentStage === "booking_paid" || paymentStage === "fully_paid"

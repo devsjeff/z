@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
@@ -57,7 +57,7 @@ import {
   type BusinessCategory,
   type PageEntry,
 } from "@/lib/domain/page-templates";
-import { formatMoney, parseMajorToSubunits } from "@/lib/domain/money";
+import { formatPackagePrice, getTemplatePackage } from "@/lib/domain/website-packages";
 import {
   ASSET_BUCKET,
   ASSET_KIND_LABELS,
@@ -136,7 +136,7 @@ const STEPS = [
   { title: "Client", description: "Who is the client?" },
   { title: "Design", description: "Choose a website design with the client" },
   { title: "Pages", description: "Which pages does the website need?" },
-  { title: "Details", description: "Deadline, priority and budget" },
+  { title: "Details", description: "Deadline, priority and reference links" },
   { title: "Files", description: "Logo and reference photos" },
   { title: "Review", description: "Check and submit" },
 ] as const;
@@ -144,8 +144,6 @@ const STEPS = [
 
 /** Map form values to the draft payload validated on the server. */
 function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): IntakeDraft {
-  const budget = v.budgetText.trim() === "" ? null : parseMajorToSubunits(v.budgetText);
-  const quote = v.quoteText.trim() === "" ? null : parseMajorToSubunits(v.quoteText);
   return {
     contactName: v.contactName,
     phone: v.phone,
@@ -166,8 +164,10 @@ function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): In
     deadline: v.deadline,
     priority: v.priority,
     packageName: v.packageName,
-    budgetEstimate: budget ?? null,
-    quoteAmount: quote ?? null,
+    // Client input never sets or changes a commercial price. The database
+    // derives the fixed package amount from the selected design tier.
+    budgetEstimate: null,
+    quoteAmount: null,
     referenceUrls: v.referenceUrlsText
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -179,12 +179,11 @@ function toDraft(v: IntakeFormValues, savedTemplateId: string | null = null): In
 
 const FIELD_ALIASES: Record<string, Path<IntakeFormValues>> = {
   referenceUrls: "referenceUrlsText",
-  budgetEstimate: "budgetText",
-  quoteAmount: "quoteText",
 };
 
 export function IntakeWizard({
   mode,
+  salesMode = false,
   projectId: initialProjectId = null,
   initialValues = EMPTY_INTAKE,
   existingAssets = [],
@@ -192,6 +191,7 @@ export function IntakeWizard({
   packagePrices = {},
 }: {
   mode: Mode;
+  salesMode?: boolean;
   projectId?: string | null;
   initialValues?: IntakeFormValues;
   existingAssets?: ExistingAsset[];
@@ -251,14 +251,6 @@ export function IntakeWizard({
     }
     if (title === "Details") {
       let okay = true;
-      if (v.budgetText.trim() !== "" && parseMajorToSubunits(v.budgetText) === null) {
-        setError("budgetText", { message: "Enter an amount like 25000 or 25000.50." });
-        okay = false;
-      }
-      if (v.quoteText.trim() !== "" && parseMajorToSubunits(v.quoteText) === null) {
-        setError("quoteText", { message: "Enter an amount like 25000 or 25000.50." });
-        okay = false;
-      }
       const r = detailsSchema.safeParse(draft);
       if (!r.success) {
         applyIssues(r.error.issues);
@@ -491,21 +483,19 @@ export function IntakeWizard({
       setBusyLabel("Submitting…");
       const result = await submitProjectAction(id);
       if (!result.ok) return void toast.error(result.error);
-      toast.success("Request submitted to managers");
+      toast.success(result.message ?? "Request submitted");
       router.push(`/projects/${id}`);
     });
   }
 
   const pageCount = values.pages.length;
   const selectedTemplate = values.designMode === "template" ? getTemplate(values.templateId) : undefined;
-  const budgetPreview = useMemo(() => {
-    const parsed = values.budgetText.trim() ? parseMajorToSubunits(values.budgetText) : null;
-    return parsed ? formatMoney(parsed) : null;
-  }, [values.budgetText]);
-  const quotePreview = useMemo(() => {
-    const parsed = values.quoteText.trim() ? parseMajorToSubunits(values.quoteText) : null;
-    return parsed ? formatMoney(parsed) : null;
-  }, [values.quoteText]);
+  const selectedPackageSlug = values.designMode === "custom"
+    ? "premium-custom"
+    : selectedTemplate
+      ? getTemplatePackage(templateTier(selectedTemplate)).slug
+      : null;
+  const selectedPackagePrice = selectedPackageSlug ? packagePrices[selectedPackageSlug] : null;
 
   return (
     <div ref={formTopRef} className="grid gap-6 scroll-mt-20">
@@ -637,12 +627,12 @@ export function IntakeWizard({
                   Choose a design with the client <span lang="hi" className="text-base font-normal text-muted-foreground">· डिज़ाइन चुनें</span>
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Tap a design to preview it on desktop, tablet or phone. You can also send the client the customer link — it only shows sample content.
+                  Tap a design to preview it on desktop, tablet or phone. The price is fixed for the selected package and is checked by ZEP when the booking link is created.
                 </p>
               </div>
               <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:p-5">
-                <h3 className="font-semibold">Choose the website package with the customer</h3>
-                <p className="mt-1 text-sm text-muted-foreground">The quote is tailored to the business and confirmed before work starts. The selected package is recorded with the request.</p>
+                <h3 className="font-semibold">Fixed package prices</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Choose the design and its package together. You cannot enter a different amount here. Extra work outside the package needs separate written approval before it is offered.</p>
               </div>
               {selectedTemplate ? (
                 <div className="grid items-center gap-4 rounded-xl border border-primary/40 bg-primary/5 p-4 sm:grid-cols-[200px_1fr]">
@@ -663,7 +653,7 @@ export function IntakeWizard({
                   The saved design ({values.templateId}) is no longer in the catalog. Its saved details are kept unless you choose another design.
                 </p>
               ) : values.designMode === "custom" ? (
-                <p className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm font-medium">Custom design selected — no template.</p>
+                <p className="rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm font-medium">Custom design selected — fixed package covers a bespoke design up to 10 pages.</p>
               ) : null}
               <FieldError message={errors.packageName?.message ?? errors.designMode?.message ?? errors.templateId?.message} />
               {!values.category ? (
@@ -789,22 +779,15 @@ export function IntakeWizard({
                   ))}
                 </NativeSelect>
               </Field>
-              <Field
-                label="Customer budget estimate (₹)"
-                htmlFor="budgetText"
-                error={errors.budgetText?.message}
-                hint={budgetPreview ? `= ${budgetPreview}; internal planning estimate` : "Optional — the amount the customer expects to spend"}
-              >
-                <Input id="budgetText" inputMode="decimal" {...register("budgetText")} placeholder="25000" />
-              </Field>
-              <Field
-                label="Written project quote (₹)"
-                htmlFor="quoteText"
-                error={errors.quoteText?.message}
-                hint={quotePreview ? `= ${quotePreview}; shown to the customer in their portal` : "Enter the agreed total before requesting payment"}
-              >
-                <Input id="quoteText" inputMode="decimal" {...register("quoteText")} placeholder="25000" />
-              </Field>
+              <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4 md:col-span-2" aria-live="polite">
+                <p className="text-sm font-bold">Fixed website price</p>
+                <p className="mt-1 text-2xl font-black">
+                  {selectedPackagePrice != null ? formatPackagePrice(selectedPackagePrice) : "Choose a priced design"}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Booking is about 30% of this saved price. Work starts after the payment provider confirms it; the remaining balance is due before handover.
+                </p>
+              </div>
               <Field label="Reference links" htmlFor="referenceUrlsText" error={errors.referenceUrlsText?.message} hint="Websites the client likes. One https:// link per line, up to 10." className="md:col-span-2">
                 <Textarea id="referenceUrlsText" rows={3} {...register("referenceUrlsText")} placeholder={"https://example.com\nhttps://another-example.com"} />
               </Field>
@@ -950,8 +933,7 @@ export function IntakeWizard({
                 <ReviewItem label="Deadline">{formatDate(values.deadline)}</ReviewItem>
                 <ReviewItem label="Priority">{PRIORITY_LABELS[values.priority]}</ReviewItem>
                 <ReviewItem label="Package">{values.packageName || "—"}</ReviewItem>
-                <ReviewItem label="Customer budget estimate">{budgetPreview ?? "Not provided"}</ReviewItem>
-                <ReviewItem label="Written project quote">{quotePreview ?? "Not entered"}</ReviewItem>
+                <ReviewItem label="Fixed website price">{selectedPackagePrice != null ? formatPackagePrice(selectedPackagePrice) : "Choose a priced design"}</ReviewItem>
                 <ReviewItem label="Reference links">{values.referenceUrlsText.trim() ? values.referenceUrlsText.split(/\r?\n/).filter(Boolean).length : "None"}</ReviewItem>
                 <ReviewItem label="Notes">{values.requirements ? `${values.requirements.slice(0, 120)}${values.requirements.length > 120 ? "…" : ""}` : "—"}</ReviewItem>
               </ReviewSection>
@@ -980,7 +962,9 @@ export function IntakeWizard({
                       className="mt-0.5"
                     />
                     <span className="text-sm">
-                      I have checked the client name, phone number, category, pages and deadline with the client, and they are correct.
+                      {salesMode
+                        ? "I checked the client details and chosen design with them. The package price is fixed; the project reaches management only after the booking payment is confirmed."
+                        : "I have checked the client name, phone number, category, pages and deadline with the client, and they are correct."}
                     </span>
                   </label>
                   <FieldError message={errors.confirmed?.message} />
@@ -1012,7 +996,7 @@ export function IntakeWizard({
           )}
           {isLast ? (
             <Button type="button" onClick={submitAll} disabled={busy} size="lg">
-              {mode === "correct" ? "Save corrections" : "Submit to managers"}
+              {mode === "correct" ? "Save corrections" : salesMode ? "Create fixed-price booking link" : "Submit request"}
             </Button>
           ) : (
             <Button type="button" onClick={next} disabled={busy} size="lg">

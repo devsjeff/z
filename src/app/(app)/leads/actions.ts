@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { parsePhone, PHONE_HELP } from "@/lib/domain/contact";
@@ -12,6 +13,25 @@ const uuid = z.uuid();
 const isoDate = z.iso.date();
 const note = z.string().trim().max(2000).nullish();
 const optionalDate = z.union([isoDate, z.literal("")]).nullish().transform((v) => v || null);
+
+/** Notify management only after Sales explicitly confirms the client asked for a call. */
+export async function requestLeadDiscussionAction(leadId: string, reason?: string): Promise<ActionResult> {
+  const auth = await actionUser("leads.view");
+  if (auth.error) return auth.error;
+  if (auth.user.role !== "sales") return fail("Only the Sales owner can request this callback.");
+  const parsed = z.object({ leadId: uuid, reason: z.string().trim().max(500) }).safeParse({ leadId, reason: reason ?? "" });
+  if (!parsed.success) return fail("Check the callback note and try again.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("request_lead_discussion", {
+    p_lead_id: parsed.data.leadId,
+    p_note: parsed.data.reason || null,
+  });
+  if (error) return fail(dbErrorMessage(error, "request_lead_discussion"));
+  revalidatePath(`/leads/${parsed.data.leadId}`);
+  revalidatePath("/leads");
+  revalidatePath("/dashboard");
+  return ok(undefined, "Management has been asked to call this client.");
+}
 
 export async function setLeadStatusAction(leadId: string, status: string, reason?: string | null): Promise<ActionResult> {
   const auth = await actionUser("leads.view");
@@ -121,7 +141,20 @@ export async function createLeadAction(input: NewLeadInput): Promise<ActionResul
     },
   });
   if (error) return fail(dbErrorMessage(error, "create_lead"));
-  return ok({ id: data as string }, "Enquiry added");
+  const id = data as string;
+  if (d.requestType === "discussion" && auth.user.role === "sales") {
+    const { error: discussionError } = await supabase.rpc("request_lead_discussion", {
+      p_lead_id: id,
+      p_note: d.message || null,
+    });
+    if (discussionError) {
+      return ok({ id }, "Contact saved privately, but management was not notified. Open the record and choose ‘Ask management to call’ to retry.");
+    }
+    revalidatePath("/leads");
+    revalidatePath("/dashboard");
+    return ok({ id }, "Management callback requested. Your referral stays attached.");
+  }
+  return ok({ id }, "Enquiry added");
 }
 
 export async function findDuplicatesAction(phone: string, excludeId?: string | null): Promise<ActionResult<LeadDuplicate[]>> {

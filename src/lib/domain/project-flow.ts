@@ -27,10 +27,11 @@ export function journeyStatuses(key: string): readonly ProjectStatus[] | null {
   return JOURNEY_STAGES.find((s) => s.key === key)?.statuses ?? null;
 }
 
-/** Mirrors private.project_payment_stage (migration 20261105000100). */
+/** Mirrors private.project_payment_stage (migration 20261125000100). */
 export const PAYMENT_STAGES = [
   "under_review",
   "awaiting_approval",
+  "link_pending",
   "link_sent",
   "fully_paid",
   "paid",
@@ -44,6 +45,7 @@ export type PaymentStage = (typeof PAYMENT_STAGES)[number];
 export const PAYMENT_STAGE_LABELS: Record<PaymentStage, string> = {
   under_review: "Refund or dispute open",
   awaiting_approval: "Waiting for founder approval",
+  link_pending: "Payment link not ready",
   link_sent: "Link sent — not paid yet",
   fully_paid: "Fully paid",
   paid: "Paid",
@@ -56,6 +58,7 @@ export const PAYMENT_STAGE_LABELS: Record<PaymentStage, string> = {
 export const PAYMENT_STAGE_TONES: Record<PaymentStage, Tone> = {
   under_review: "danger",
   awaiting_approval: "warning",
+  link_pending: "danger",
   link_sent: "warning",
   fully_paid: "success",
   paid: "success",
@@ -102,6 +105,9 @@ export function nextStep(status: ProjectStatus, payment: PaymentStage | null): N
     if (payment === "under_review") return { key: "resolve_dispute", owner: "founder", text: "Resolve the refund or dispute" };
     return null;
   };
+  if (payment === "link_pending") {
+    return { key: "fix_payment_link", owner: "founder", text: "Check the payment link issue before asking the client to pay" };
+  }
   switch (status) {
     case "draft":
       return { key: "finish_request", owner: "sales", text: "Finish the request and submit it" };

@@ -39,6 +39,7 @@ export default async function EditProjectPage({ params, searchParams }: PageProp
       />
       <IntakeWizard
         mode={canCorrect ? "correct" : "edit-draft"}
+        salesMode={user.role === "sales"}
         projectId={id}
         initialValues={applyTemplateChoice(toFormValues(project, pages), template)}
         savedTemplateId={project.design_mode === "template" ? project.template_id : null}

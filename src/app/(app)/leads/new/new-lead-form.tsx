@@ -90,7 +90,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
             return;
           }
           if (discussionOnly) {
-            toast.success("Call request sent to management. Your referral is saved.");
+            toast.success(r.message ?? "Call request sent to management. Your referral is saved.");
             router.push(`/leads/${r.data.id}`);
             return;
           }

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "New client request" };
 
 export default async function NewProjectPage({ searchParams }: PageProps<"/projects/new">) {
   const { template } = await searchParams;
-  await requireCapability("project.create");
+  const user = await requireCapability("project.create");
   const supabase = await createClient();
   const { data: settings } = await supabase
     .from("app_settings")
@@ -30,10 +30,12 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/proje
     <div className="mx-auto grid max-w-4xl gap-6">
       <PageHeader
         title="New client request"
-        description="Fill in what the client told you. You can save a draft at any time and finish later."
+        description={user.role === "sales"
+          ? "Add the client details, choose a design with its fixed price, and create the secure booking link. Management gets the project after payment is confirmed."
+          : "Fill in what the client told you. You can save a draft at any time and finish later."}
         back={{ href: "/projects", label: "Projects" }}
       />
-      <IntakeWizard mode="create" initialValues={applyTemplateChoice({ ...EMPTY_INTAKE, deadline, priority }, template)} packagePrices={packagePrices} />
+      <IntakeWizard mode="create" salesMode={user.role === "sales"} initialValues={applyTemplateChoice({ ...EMPTY_INTAKE, deadline, priority }, template)} packagePrices={packagePrices} />
     </div>
   );
 }

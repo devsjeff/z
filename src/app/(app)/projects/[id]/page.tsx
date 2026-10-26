@@ -127,8 +127,11 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const original = project.original_submission as ProjectSnapshot | null;
   const directions = mapsDirectionsLink(project.client);
   const netReceived = rel.payments.reduce((sum, p) => sum + Math.max(0, (p.amount_paid ?? 0) - (p.amount_refunded ?? 0)), 0);
+  const isFixedPackage = project.payment_plan_version === 1 && (project.design_mode === "template" || project.design_mode === "custom");
   const agreedTotal = isStaff || actor === "sales_owner"
-    ? await getProjectAgreedTotal(id, project.quote_amount, project.lead_id ?? null)
+    ? isFixedPackage
+      ? project.quote_amount
+      : await getProjectAgreedTotal(id, project.quote_amount, project.lead_id ?? null)
     : null;
   const openPayment = (kind: "advance" | "final") =>
     rel.payments.some((p) => p.kind === kind && !["rejected", "cancelled", "expired"].includes(p.status));
@@ -584,8 +587,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             <CardHeader>
               <CardTitle>Payments</CardTitle>
               <CardDescription>
-                {user.role === "sales" || user.role === "developer"
-                  ? "Use the approved booking link for the client. Work starts only after the payment provider confirms payment."
+                {user.role === "sales"
+                  ? "The package price is fixed. Share the secure booking link; management receives the project after the payment provider confirms it."
+                  : user.role === "developer"
+                    ? "The confirmed booking payment unlocks project work. The final balance is due before handover."
                   : "Booking payment starts work. The final balance is requested after the approved preview."}
               </CardDescription>
             </CardHeader>
@@ -621,7 +626,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               {rel.payments.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
                   {user.role === "sales"
-                    ? "After the manager or founder approves the quote and the client accepts it, you can create the official booking link here."
+                    ? "Use the project button to create a secure booking link from the selected fixed-price package."
                     : "No payment requests yet."}
                 </p>
               ) : (
@@ -645,10 +650,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                         <div className="grid gap-2 pt-1">
                           <p className="text-xs text-muted-foreground">ZEP payment page — share only this link. It names ZEP and tells the client never to pay a person or a QR code.</p>
                           <CopyLinkButton url={zepPayPage(appOrigin, p.id)} />
-                          {whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id) })) && (
+                          {whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), finalPayment: p.kind === "final" })) && (
                             <Button variant="outline" size="sm" asChild className="w-fit">
                               <a
-                                href={whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id) }))!}
+                                href={whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), finalPayment: p.kind === "final" }))!}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
@@ -657,6 +662,11 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                             </Button>
                           )}
                         </div>
+                      )}
+                      {user.role === "sales" && !p.payment_link_url && ["approved", "created", "failed"].includes(p.status) && (
+                        <p role="status" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs font-semibold">
+                          The secure payment link is not ready or has expired. Do not ask the client to pay yet. Ask a Manager or Founder to check the payment issue.
+                        </p>
                       )}
                       {isStaff && REFUNDABLE_STATUSES.includes(p.status) && (
                         <p className="text-muted-foreground text-xs">

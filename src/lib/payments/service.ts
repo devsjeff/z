@@ -55,6 +55,9 @@ interface PaymentForLink {
   status: string;
   notify_customer: boolean;
   razorpay_payment_link_id: string | null;
+  payment_link_url: string | null;
+  link_expires_at: string | null;
+  last_error: string | null;
   project: { reference: string; title: string; client: { contact_name: string; phone: string; email: string; business_name: string } };
 }
 
@@ -67,14 +70,23 @@ export async function createLinkForPayment(paymentId: string, actorId: string | 
   const { data } = await admin
     .from("payments")
     .select(
-      "id, reference, amount, currency, description, kind, status, notify_customer, razorpay_payment_link_id, project:projects(reference, title, client:clients(contact_name, phone, email, business_name))",
+      "id, reference, amount, currency, description, kind, status, notify_customer, razorpay_payment_link_id, payment_link_url, link_expires_at, last_error, project:projects(reference, title, client:clients(contact_name, phone, email, business_name))",
     )
     .eq("id", paymentId)
     .maybeSingle();
   const payment = data as unknown as PaymentForLink | null;
   if (!payment) return { ok: false, error: "Payment not found." };
-  if (payment.status !== "approved" || payment.razorpay_payment_link_id) {
-    return { ok: false, error: "A link can only be created for an approved request without one." };
+  if (payment.razorpay_payment_link_id) {
+    const expired = payment.link_expires_at !== null && Date.parse(payment.link_expires_at) <= Date.now();
+    return payment.payment_link_url && !expired && (payment.status === "approved" || payment.status === "created" || payment.status === "authorized" || payment.status === "partially_paid" || payment.status === "paid")
+      ? { ok: true }
+      : { ok: false, error: "This payment link is missing or expired. Ask a Manager or Founder to check it before sharing another link." };
+  }
+  if (payment.status !== "approved") {
+    return { ok: false, error: "A link can only be created for an approved payment request." };
+  }
+  if (payment.last_error) {
+    return { ok: false, error: "An earlier link attempt needs a Manager or Founder to check it before another link is created. Do not ask the client to pay yet." };
   }
   const env = getServerEnv();
   const appUrl = await getAppOrigin();

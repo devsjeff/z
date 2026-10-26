@@ -52,6 +52,30 @@ export async function submitProjectAction(projectId: string): Promise<ActionResu
   if (auth.error) return auth.error;
   if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
   const supabase = await createClient();
+
+  if (auth.user.role === "sales") {
+    const { data: project } = await supabase
+      .from("projects")
+      .select("id, status, sales_agent_id, design_mode, template_snapshot")
+      .eq("id", projectId)
+      .maybeSingle();
+    if (!project || project.sales_agent_id !== auth.user.id) return fail("Project not found.");
+    if (!(["template", "custom"] as const).includes(project.design_mode as "template" | "custom")) {
+      return fail("Choose a fixed-price website design before asking the client to pay. For a different custom scope, choose ‘Ask management to call’.");
+    }
+
+    const { data: paymentId, error: paymentError } = await supabase.rpc("request_sales_booking_payment", { p_project_id: projectId });
+    if (paymentError || !paymentId) return fail(dbErrorMessage(paymentError, "request_sales_booking_payment"));
+    const link = await createLinkForPayment(paymentId as string, auth.user.id);
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath(`/payments/${paymentId}`);
+    revalidatePath("/dashboard");
+    if (!link.ok) {
+      return fail(`The fixed price is saved, but the secure payment link is not ready. Do not ask the client to pay yet. ${link.error}`);
+    }
+    return ok(undefined, "Fixed-price booking link ready. Send it to the client; the team sees the project after payment is verified.");
+  }
+
   const { error } = await supabase.rpc("submit_project", { p_project_id: projectId });
   if (error) return fail(dbErrorMessage(error, "submit_project"));
   return ok(undefined, "Request submitted to managers");

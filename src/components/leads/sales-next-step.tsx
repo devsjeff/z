@@ -29,7 +29,10 @@ export function SalesNextStep({
 }) {
   const step = salesNextStep({ leadStatus: lead.status, projectStatus, paymentStage, hasPayLink: Boolean(payLink) });
   const link = step.message === "payment" ? payLink : step.message === "designs" ? designsLink : null;
-  const text = step.message ? whatsappMessage(step.message, { name: lead.name, me, link }) : null;
+  const finalPayment = projectStatus === "ready_for_delivery";
+  const text = step.message && (step.message !== "payment" || payLink)
+    ? whatsappMessage(step.message, { name: lead.name, me, link, finalPayment })
+    : null;
   const tel = telLink(lead.phone);
   const done = step.key === "paid";
   return (
@@ -71,12 +74,15 @@ export function SalesNextStep({
             Finish details <ArrowRight className="size-4" />
           </Link>
         )}
-        {(step.key === "wait_price" || step.key === "paid") && projectId && (
+        {(step.key === "wait_price" || step.key === "paid" || step.key === "payment_link_help" || (step.key === "send_payment" && !payLink)) && projectId && (
           <Link href={`/projects/${projectId}`} className="inline-flex min-h-12 items-center gap-2 rounded-xl border-2 px-4 font-bold">
-            Open project <ArrowRight className="size-4" />
+            {step.key === "send_payment" ? "Check payment link" : step.key === "payment_link_help" ? "Open payment status" : "Open project"} <ArrowRight className="size-4" />
           </Link>
         )}
       </div>
+      {step.message === "payment" && !payLink && (
+        <p className="text-sm text-muted-foreground">The secure ZEP payment link is not ready yet. Open the project to check its status; never send a personal payment link.</p>
+      )}
       {step.message === "designs" && !designsLink && (
         <p className="text-xs text-muted-foreground">Your personal designs link appears once your referral code is ready. Ask your manager if it is missing.</p>
       )}

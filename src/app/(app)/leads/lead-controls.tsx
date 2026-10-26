@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, CalendarClock, Loader2, Mail, MessageCircle, Phone, Rocket, StickyNote, Users } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, Headset, Loader2, Mail, MessageCircle, Phone, Rocket, StickyNote, Users } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/forms/native-select";
 import { ActionDialog, useServerAction } from "@/components/forms/action-dialog";
-import { assignLeadAction, convertLeadAction, logLeadActivityAction, setAttributionAction, setFollowUpAction, setLeadStatusAction } from "./actions";
+import { assignLeadAction, convertLeadAction, logLeadActivityAction, requestLeadDiscussionAction, setAttributionAction, setFollowUpAction, setLeadStatusAction } from "./actions";
 import { LEAD_STATUS_LABELS, LEAD_TRANSITIONS, type LeadStatus, type LoggableActivityKind } from "@/lib/domain/leads";
 
 function addDays(iso: string, days: number) {
@@ -225,6 +225,20 @@ export function ConvertLeadButton({ leadId, templateId, label = "Convert to proj
     >
       {pending ? <Loader2 className="animate-spin" /> : <Rocket />} {label}
     </Button>
+  );
+}
+
+export function RequestManagementCallButton({ leadId }: { leadId: string }) {
+  return (
+    <ActionDialog
+      trigger={<Button size="lg" variant="outline"><Headset /> Ask management to call</Button>}
+      title="Ask management to call this client?"
+      description="Use this only when the client asks to speak with a manager or founder. Routine call results stay in your Sales client book and do not notify management."
+      confirmLabel="Send callback request"
+      noteLabel="What should management know?"
+      notePlaceholder="Optional: what the client wants to discuss"
+      onConfirm={(reason) => requestLeadDiscussionAction(leadId, reason)}
+    />
   );
 }
 

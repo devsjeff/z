@@ -18,7 +18,6 @@ import {
   PROSPECT_TYPES,
   mapsSearchUrl,
   whatsappMessage,
-  whatsappUrl,
   type KitLang,
   type MessageKind,
 } from "@/lib/domain/sales-kit";
@@ -43,11 +42,12 @@ function TypeSelect({ value, onChange, id }: { value: string; onChange: (v: stri
 const STATUSES = [
   { value: "not_called", en: "Not called yet", hi: "अभी कॉल नहीं किया" },
   { value: "interested", en: "Interested", hi: "रुचि है" },
-  { value: "call_later", en: "Call tomorrow", hi: "कल कॉल करें" },
+  { value: "not_interested", en: "Not interested", hi: "रुचि नहीं है" },
+  { value: "call_later", en: "Call later", hi: "बाद में कॉल करें" },
 ] as const;
 
 /** Save one number in a few seconds: business, phone, optional note. */
-export function QuickSaveCard({ defaultCity = "", me = "", shareLink = null }: { defaultCity?: string; me?: string; shareLink?: string | null }) {
+export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
   const [business, setBusiness] = useState("");
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
@@ -56,7 +56,7 @@ export function QuickSaveCard({ defaultCity = "", me = "", shareLink = null }: {
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<(typeof STATUSES)[number]["value"]>("not_called");
   const [more, setMore] = useState(false);
-  const [saved, setSaved] = useState<{ id: string; name: string; phone: string; kind: MessageKind } | null>(null);
+  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
 
@@ -68,14 +68,6 @@ export function QuickSaveCard({ defaultCity = "", me = "", shareLink = null }: {
             <Check className="size-5 text-emerald-500" /> {saved.name} saved · सेव हो गया
           </p>
           <div className="flex flex-wrap gap-2">
-            <a
-              href={whatsappUrl(saved.phone, whatsappMessage(saved.kind, { me, link: shareLink }))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#25d366] px-3 text-sm font-extrabold text-[#062b14]"
-            >
-              <MessageCircle className="size-4" /> {MESSAGE_LABELS[saved.kind].en} on WhatsApp
-            </a>
             <a href={`/leads/${saved.id}`} className="inline-flex min-h-11 items-center gap-1 rounded-xl border-2 px-3 text-sm font-bold">
               Open client <ExternalLink className="size-3.5" />
             </a>
@@ -90,7 +82,7 @@ export function QuickSaveCard({ defaultCity = "", me = "", shareLink = null }: {
           const res = await quickSaveNumberAction({ business, owner, phone, category: category as BusinessCategory | "", city, note, status });
           if (res.ok) {
             toast.success(res.message ?? "Saved");
-            if (res.data) setSaved({ id: res.data.id, name: business.trim(), phone, kind: status === "interested" ? "designs" : "intro" });
+            if (res.data) setSaved({ id: res.data.id, name: business.trim() });
             setBusiness("");
             setOwner("");
             setPhone("");
@@ -111,7 +103,7 @@ export function QuickSaveCard({ defaultCity = "", me = "", shareLink = null }: {
           <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} required type="tel" inputMode="tel" placeholder="98765 43210" />
         </label>
       </div>
-      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Status">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Call result">
         {STATUSES.map((s) => (
           <button
             key={s.value}

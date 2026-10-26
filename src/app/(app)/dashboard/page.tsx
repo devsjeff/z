@@ -38,7 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
-import { getJourneyCounts, getOpenProjects, type DashboardProject, type DashboardScope } from "@/lib/queries/dashboard";
+import { getJourneyCounts, getOpenProjects, loadPaymentStages, type DashboardProject, type DashboardScope } from "@/lib/queries/dashboard";
 import { getCallList, getMyAnnouncements, getMyBadges, getMyNotes, getMyTasks, getTeamActivity, getTeamTasks, todayInIndia } from "@/lib/queries/workspace";
 import { loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
@@ -154,18 +154,17 @@ const salesLeadCounts = cache(async (userId: string) => {
 });
 
 function SalesDashboard({ user }: { user: CurrentUser }) {
-  const scope: DashboardScope = `sales:${user.id}`;
   return (
     <>
       <Greeting name={firstName(user)} line="Find businesses, save their number, call, and tap what happened. · नंबर सेव करें, कॉल करें, जो हुआ वो दबाएँ।">
         <Button asChild size="lg" className="min-h-12 rounded-xl px-5 text-base font-extrabold">
-          <Link href="/find-clients">
-            <MapPinned /> Find clients
+          <Link href="/leads/new">
+            <Rocket /> Create a lead
           </Link>
         </Button>
         <Button asChild size="lg" variant="outline" className="min-h-12 rounded-xl border-2 px-5 text-base font-bold">
-          <Link href="/leads/new">
-            <Rocket /> Full lead form
+          <Link href="/find-clients">
+            <MapPinned /> Find businesses
           </Link>
         </Button>
       </Greeting>
@@ -173,9 +172,9 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
         <Announcements />
       </Suspense>
       <Suspense fallback={<SectionSkeleton rows={2} />}>
-        <SalesQuickSave userId={user.id} me={firstName(user)} />
+        <SalesQuickSave userId={user.id} />
       </Suspense>
-      <Suspense fallback={<TilesSkeleton n={5} />}>
+      <Suspense fallback={<TilesSkeleton n={4} />}>
         <SalesTiles userId={user.id} />
       </Suspense>
       <Suspense fallback={null}>
@@ -188,7 +187,7 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
       </section>
       <section className="grid content-start gap-4">
         <Suspense fallback={<SectionSkeleton rows={3} />}>
-          <SalesClientTrack scope={scope} />
+          <SalesClientTrack userId={user.id} />
         </Suspense>
       </section>
       <section className="grid content-start gap-4">
@@ -200,43 +199,40 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
       <Suspense fallback={null}>
         <SalesMoney user={user} />
       </Suspense>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <SalesPipeline user={user} />
-        </Suspense>
-        <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <SalesPayments scope={scope} />
-        </Suspense>
-      </div>
     </>
   );
 }
 
-async function SalesQuickSave({ userId, me }: { userId: string; me: string }) {
+async function SalesQuickSave({ userId }: { userId: string }) {
   const kit = await getSalesKit(userId);
   return (
     <Card className="border-2 border-primary/40 bg-primary/5">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-xl font-black">
-          <Save className="size-6 text-primary" /> Save a number · नंबर सेव करें
+          <Save className="size-6 text-primary" /> Add a business contact
         </CardTitle>
         <CardDescription>
-          Found a business on Google Maps or met someone? Save the name and phone here — it goes to your call list and stays credited to you. Work starts only after the client pays ZEP through the secure link.
+          Add the name and phone. If you already called, choose the result. Routine call notes stay in your Sales client book; management is notified only when you ask them to call.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <QuickSaveCard defaultCity={kit.city} me={me} shareLink={kit.designsLink} />
+        <QuickSaveCard defaultCity={kit.city} />
       </CardContent>
     </Card>
   );
 }
 
 async function SalesTiles({ userId }: { userId: string }) {
-  const [badges, leads] = await Promise.all([getMyBadges(), salesLeadCounts(userId)]);
+  const [badges, leads, projects] = await Promise.all([
+    getMyBadges(),
+    salesLeadCounts(userId),
+    getOpenProjects(`sales:${userId}`, "updated"),
+  ]);
+  const paymentDue = projects.rows.filter((project) => projects.payments[project.id] === "link_sent").length;
   const tiles: Tile[] = [
     { label: "Calls to make", count: badges.calls_due ?? 0, href: "/calls", icon: PhoneCall, tone: "red", hint: "Due today or late" },
-    { label: "New clients", count: badges.leads_new ?? 0, href: "/leads?status=new&owner=me", icon: Inbox, tone: "amber", hint: "Not called yet" },
     { label: "Interested", count: leads.qualified, href: "/leads?status=qualified&owner=me", icon: CheckCircle2, tone: "green", hint: "Want to hear more" },
+    { label: "Booking payment due", count: paymentDue, href: "/projects", icon: HandCoins, tone: "amber", hint: "Open the project and send a reminder" },
     { label: "My tasks", count: badges.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet", hint: "From your manager" },
   ];
   return <BigTiles tiles={tiles} className="xl:grid-cols-4" />;
@@ -296,61 +292,42 @@ async function SalesMoney({ user }: { user: CurrentUser }) {
   );
 }
 
-async function SalesPipeline({ user }: { user: CurrentUser }) {
-  const leads = await salesLeadCounts(user.id);
-  const steps = [
-    { label: "New contacts", value: leads.newEnquiries, status: "new", color: "bg-slate-400" },
-    { label: "Interested", value: leads.contacted, status: "contacted", color: "bg-sky-400" },
-    { label: "Ready to discuss", value: leads.qualified, status: "qualified", color: "bg-violet-400" },
-    { label: "Proposal sent", value: leads.quotesSent, status: "quote_sent", color: "bg-amber-400" },
-    { label: "Said yes", value: leads.won, status: "won", color: "bg-emerald-400" },
-  ];
-  const max = Math.max(1, ...steps.map((s) => s.value));
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl font-black">My clients, step by step</CardTitle>
-        <CardDescription>From first call to “yes”. Tap a step to see those clients.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ol className="grid gap-2">
-          {steps.map((s) => (
-            <li key={s.status}>
-              <Link href={`/leads?status=${s.status}&owner=me`} className="group grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-muted/40">
-                <span className="text-sm font-bold">{s.label}</span>
-                <span className="h-4 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <span className={`block h-full rounded-full ${s.color}`} style={{ width: `${(s.value / max) * 100}%` }} />
-                </span>
-                <span className="text-right text-lg font-black tabular-nums">{s.value}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </CardContent>
-    </Card>
-  );
-}
-
-async function SalesClientTrack({ scope }: { scope: DashboardScope }) {
-  const { rows, payments } = await getOpenProjects(scope, "updated");
-  const clients: TrackedClient[] = rows.slice(0, 12).map((p) => ({
+async function SalesClientTrack({ userId }: { userId: string }) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("projects")
+    .select("id, reference, status, package_name, quote_amount, client:clients(business_name), developer:profiles!projects_developer_id_fkey(full_name)")
+    .eq("sales_agent_id", userId)
+    .not("status", "in", "(completed,cancelled)")
+    .order("updated_at", { ascending: false })
+    .limit(12);
+  type SalesProject = {
+    id: string;
+    reference: string;
+    status: DashboardProject["status"];
+    package_name: string | null;
+    quote_amount: number | null;
+    client: { business_name: string | null } | null;
+    developer: { full_name: string } | null;
+  };
+  const rows = (data ?? []) as unknown as SalesProject[];
+  const paymentStages = await loadPaymentStages(supabase, rows.map((p) => p.id));
+  const clients: TrackedClient[] = rows.map((p) => ({
     id: p.id,
-    business: p.client?.business_name ?? p.reference,
+    reference: p.reference,
+    business: p.client?.business_name || p.reference,
     status: p.status,
-    paymentStage: payments[p.id] ?? null,
+    paymentStage: paymentStages[p.id] ?? null,
+    packageName: p.package_name,
+    price: p.quote_amount,
+    developer: p.developer?.full_name ?? null,
   }));
   return (
     <>
-      <SectionTitle icon={FolderKanban} title="Where my clients are" count={clients.length} hint="Request → price → paid → building → approved → live. Tap a client to see details." />
+      <SectionTitle icon={FolderKanban} title="My clients and website progress" count={clients.length} hint="See booking payment, developer assignment, preview review and final payment." />
       <ClientTracker clients={clients} />
     </>
   );
-}
-
-async function SalesPayments({ scope }: { scope: DashboardScope }) {
-  const { rows, payments } = await getOpenProjects(scope, "updated");
-  const stages = rows.filter((p) => p.status !== "draft" && payments[p.id]).map((p) => payments[p.id]);
-  return <PaymentMix payments={stages} title="Have my clients paid?" description="Payment state of your open projects." />;
 }
 
 /* ------------------------------------------------------------------ developer */

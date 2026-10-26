@@ -17,12 +17,16 @@ const quickSchema = z.object({
   category: z.union([z.enum(BUSINESS_CATEGORIES), z.literal("")]),
   city: z.string().trim().max(120),
   note: z.string().trim().max(500),
-  status: z.enum(["not_called", "interested", "call_later"]),
+  status: z.enum(["not_called", "interested", "not_interested", "call_later"]),
 });
 
 function tomorrowInIndia() {
   const d = new Date(Date.now() + 86400_000);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+function tomorrowAt11InIndia() {
+  return new Date(`${tomorrowInIndia()}T11:00:00+05:30`).toISOString();
 }
 
 /** null = free to save; otherwise a plain message about who already has it. */
@@ -74,11 +78,26 @@ export async function quickSaveNumberAction(input: z.input<typeof quickSchema>):
   const supabase = await createClient();
   const saved = await saveOne(supabase, { ...v, followUp: v.status === "call_later" ? tomorrowInIndia() : undefined });
   if ("error" in saved) return fail(saved.error);
-  if (v.status === "interested") {
-    const { error } = await supabase.rpc("record_lead_call", { p_lead_id: saved.id, p_outcome: "interested", p_note: v.note || null, p_callback_at: null });
-    if (error) console.error("[quick-save] could not mark interested", { code: error.code });
+  if (v.status !== "not_called") {
+    const { error } = await supabase.rpc("record_lead_call", {
+      p_lead_id: saved.id,
+      p_outcome: v.status === "call_later" ? "call_back" : v.status,
+      p_note: v.note || null,
+      p_callback_at: v.status === "call_later" ? tomorrowAt11InIndia() : null,
+    });
+    if (error) {
+      console.error("[quick-save] contact saved but call result failed", { code: error.code });
+      return ok({ id: saved.id }, "Contact saved, but the call result did not save. Open the client record to update it.");
+    }
   }
-  return ok({ id: saved.id }, v.status === "call_later" ? "Saved ✓ — it will be on tomorrow's call list" : "Saved ✓ — it is on your call list");
+  const message = v.status === "call_later"
+    ? "Saved. Call-back is set for tomorrow at 11 AM."
+    : v.status === "interested"
+      ? "Saved as interested. Only you can see this until the client asks management to call or pays the booking amount."
+      : v.status === "not_interested"
+        ? "Saved as not interested. No message was sent to management."
+        : "Saved to your call list. No message was sent to management.";
+  return ok({ id: saved.id }, message);
 }
 
 const bulkSchema = z.object({

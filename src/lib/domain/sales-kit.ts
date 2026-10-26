@@ -107,7 +107,7 @@ export const MESSAGE_LABELS: Record<MessageKind, { en: string; hi: string }> = {
  * the client can read whichever they prefer. Payments always go to ZEP's
  * secure link — never to a person.
  */
-export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: string; link?: string | null }): string {
+export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: string; link?: string | null; finalPayment?: boolean }): string {
   const hi = v.name ? `Namaste ${v.name} ji,` : "Namaste,";
   const me = v.me ? `${v.me} from ZEP Tech Solution` : "ZEP Tech Solution";
   const link = v.link ? `\n${v.link}` : "";
@@ -119,6 +119,9 @@ export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: stri
     case "followup":
       return `${hi}\nJust checking — did you get time to see the website designs? Happy to answer any question.\n\nक्या आपने वेबसाइट डिज़ाइन देखे? कोई सवाल हो तो पूछिए।`;
     case "payment":
+      if (v.finalPayment) {
+        return `${hi}\nThe website preview is approved. Please pay the remaining balance through this secure ZEP payment page. We will hand over the website after the payment provider confirms it.${v.link ? `\nSecure ZEP link: ${v.link}` : ""}\n\nआपकी वेबसाइट का प्रीव्यू मंज़ूर हो गया है। कृपया बाकी पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद वेबसाइट सौंपी जाएगी।`;
+      }
       return `${hi}\nYour website work starts after the booking payment. Please pay only through the secure ZEP payment link you received — never to a personal account.${v.link ? `\nSecure ZEP link: ${v.link}` : ""}\n\nबुकिंग पेमेंट के बाद आपकी वेबसाइट का काम शुरू होगा। कृपया सिर्फ़ ZEP के सुरक्षित पेमेंट लिंक से पेमेंट करें — किसी निजी खाते में नहीं।`;
   }
 }
@@ -159,7 +162,7 @@ export function parseNumberList(text: string, limit = 25): { name: string; phone
   return out;
 }
 
-export type SalesStepKey = "call" | "send_designs" | "fill_request" | "finish_brief" | "wait_price" | "send_payment" | "paid" | "closed";
+export type SalesStepKey = "call" | "send_designs" | "fill_request" | "finish_brief" | "wait_price" | "send_payment" | "payment_link_help" | "paid" | "closed";
 
 export interface SalesStep {
   key: SalesStepKey;
@@ -178,33 +181,51 @@ export function salesNextStep(v: { leadStatus: string; projectStatus?: string | 
   if (v.leadStatus === "lost" || v.projectStatus === "cancelled") {
     return { key: "closed", title: { en: "Closed", hi: "बंद" }, text: { en: "This client said no. Move on to the next number.", hi: "क्लाइंट ने मना किया। अगले नंबर पर जाएँ।" } };
   }
+  if (v.paymentStage === "link_pending") {
+    return {
+      key: "payment_link_help",
+      title: { en: "Payment link not ready", hi: "पेमेंट लिंक अभी तैयार नहीं है" },
+      text: { en: "Ask the Manager or Founder to check the payment issue. Do not ask the client to pay until the official ZEP link is ready.", hi: "मैनेजर या फ़ाउंडर से पेमेंट की समस्या जाँचने को कहें। ZEP का आधिकारिक लिंक तैयार होने से पहले क्लाइंट से पेमेंट न माँगें।" },
+    };
+  }
+  if (v.projectStatus === "ready_for_delivery") {
+    if (v.paymentStage === "fully_paid" || v.paymentStage === "paid") {
+      return { key: "paid", title: { en: "Paid in full — handover next", hi: "पूरा पेमेंट — वेबसाइट सौंपना बाकी" }, text: { en: "The team can hand over the approved website now.", hi: "टीम अब मंज़ूर वेबसाइट सौंप सकती है।" } };
+    }
+    return {
+      key: "send_payment",
+      title: { en: "Preview ready — final payment due", hi: "प्रीव्यू तैयार — बाकी पेमेंट बाकी है" },
+      text: { en: "Share the secure final payment link. The website is handed over after the payment is confirmed.", hi: "सुरक्षित फाइनल पेमेंट लिंक भेजें। पेमेंट की पुष्टि के बाद वेबसाइट सौंपी जाएगी।" },
+      message: "payment",
+    };
+  }
   if (paid) {
     return {
       key: "paid",
       title: { en: "Booking paid — well done!", hi: "बुकिंग पेमेंट हो गया — शाबाश!" },
-      text: { en: "Work has started. Your share is in My earnings. Stay in touch with the client.", hi: "काम शुरू हो गया। आपकी कमाई My earnings में है। क्लाइंट से संपर्क बनाए रखें।" },
+      text: { en: "The booking is verified and the request has gone to the team. A developer starts after the project is assigned. Your earnings update from confirmed payments.", hi: "बुकिंग की पुष्टि हो गई और रिक्वेस्ट टीम के पास है। डेवलपर असाइन होने के बाद काम शुरू होगा। पुष्टि किए गए पेमेंट के बाद आपकी कमाई अपडेट होगी।" },
     };
   }
   if (v.projectStatus) {
+    if (v.hasPayLink || v.paymentStage === "link_sent") {
+      return {
+        key: "send_payment",
+        title: { en: "Booking payment due", hi: "बुकिंग पेमेंट बाकी है" },
+        text: { en: "Send the fixed-price ZEP booking link. Work starts only after the payment provider confirms the payment.", hi: "तय कीमत वाला ZEP बुकिंग लिंक भेजें। पेमेंट सेवा से पुष्टि मिलने के बाद ही काम शुरू होगा।" },
+        message: "payment",
+      };
+    }
     if (v.projectStatus === "draft") {
       return {
         key: "finish_brief",
         title: { en: "Finish the website details", hi: "वेबसाइट की जानकारी पूरी करें" },
-        text: { en: "Add pages, design, logo and photos, then press Submit. The manager prepares the price.", hi: "पेज, डिज़ाइन, लोगो और फ़ोटो डालें, फिर Submit दबाएँ। मैनेजर कीमत तैयार करेंगे।" },
-      };
-    }
-    if (v.hasPayLink || v.paymentStage === "link_sent") {
-      return {
-        key: "send_payment",
-        title: { en: "Send the payment link", hi: "पेमेंट लिंक भेजें" },
-        text: { en: "Send the secure ZEP link on WhatsApp and remind the client politely. Never take money yourself.", hi: "ZEP का सुरक्षित लिंक WhatsApp पर भेजें और शिष्टता से याद दिलाएँ। ख़ुद कभी पैसे न लें।" },
-        message: "payment",
+        text: { en: "Add the pages, selected design and any logo or photos. The design has a fixed package price; submit to create its secure booking link.", hi: "पेज, चुना हुआ डिज़ाइन और लोगो या फ़ोटो डालें। डिज़ाइन की कीमत तय है; सुरक्षित बुकिंग लिंक बनाने के लिए सबमिट करें।" },
       };
     }
     return {
       key: "wait_price",
-      title: { en: "Manager is preparing the price", hi: "मैनेजर कीमत तैयार कर रहे हैं" },
-      text: { en: "Nothing to do now. The client gets a quote link; when they accept, the payment link comes to you.", hi: "अभी कुछ नहीं करना। क्लाइंट को कोटेशन लिंक मिलेगा; स्वीकार करते ही पेमेंट लिंक आपके पास आएगा।" },
+      title: { en: "The team is reviewing the project", hi: "टीम प्रोजेक्ट देख रही है" },
+      text: { en: "The fixed-price booking is confirmed. Management will review the details and assign a developer.", hi: "तय कीमत वाली बुकिंग की पुष्टि हो गई है। मैनेजमेंट जानकारी देखकर डेवलपर असाइन करेगा।" },
       message: "followup",
     };
   }
@@ -330,7 +351,7 @@ export function clientTrackStep(projectStatus: string, paymentStage?: string | n
     draft: 0, submitted: 0, manager_review: 0, awaiting_assignment: 2, assigned: 3, in_progress: 3,
     revision_requested: 3, internal_review: 3, on_hold: 3, ready_for_delivery: 4, delivered: 5, completed: 5,
   };
-  const byPayment = paymentStage === "link_sent" || paymentStage === "awaiting_approval" ? 1
+  const byPayment = paymentStage === "link_pending" || paymentStage === "link_sent" || paymentStage === "awaiting_approval" ? 1
     : paymentStage === "booking_paid" || paymentStage === "part_paid" || paymentStage === "paid" || paymentStage === "fully_paid" ? 2 : 0;
   return Math.max(byStatus[projectStatus] ?? 0, byPayment);
 }

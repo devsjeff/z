@@ -16,7 +16,7 @@ import { VISUAL_LOOKS, VISUAL_LOOK_LABELS, type SiteTemplate, type VisualLook } 
 
 type WebsiteTier = DesignTier | "custom";
 const WEBSITE_TIER_LABELS: Record<WebsiteTier, string> = { basic: "Basic", standard: "Standard", premium: "Premium", custom: "Custom" };
-const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = { basic: "A focused, mobile-friendly website for essential business information.", standard: "A complete multi-section site for a growing business.", premium: "A larger, editorial design with advanced flows and premium visual detail.", custom: "A bespoke scope and price agreed in writing before work starts." };
+const WEBSITE_TIER_DETAILS: Record<WebsiteTier, string> = { basic: "A focused, mobile-friendly website for essential business information.", standard: "A complete multi-section site for a growing business.", premium: "A larger, editorial design with advanced flows and premium visual detail.", custom: "A bespoke website up to 10 pages at the published fixed package price; features outside this scope need a separate written quote." };
 import { PreviewFrame } from "./preview-frame";
 import { ScaledPreview } from "./scaled-preview";
 
@@ -155,10 +155,10 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
 
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-2">
         {props.mode === "pick" && (!activeTier || activeTier === "custom") && (
-          <CustomDesignCard selected={props.designMode === "custom"} onSelect={props.onSelectCustom} />
+          <CustomDesignCard selected={props.designMode === "custom"} onSelect={props.onSelectCustom} price={props.packagePrices?.["premium-custom"] ?? null} />
         )}
         {props.mode === "browse" && activeTier === "custom" && (
-          <CustomBrowseCard canSelect={props.canSelect} returnProjectId={props.returnProjectId} />
+          <CustomBrowseCard canSelect={props.canSelect} returnProjectId={props.returnProjectId} price={props.packagePrices?.["premium-custom"] ?? null} />
         )}
         {visibleResults.map((t) => {
           const selected = props.mode === "pick" && props.designMode === "template" && props.selectedId === t.id;
@@ -374,7 +374,7 @@ function CategoryChip({ active, onClick, label, hi }: { active: boolean; onClick
   );
 }
 
-function CustomDesignCard({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
+function CustomDesignCard({ selected, onSelect, price }: { selected: boolean; onSelect: () => void; price: number | null }) {
   return (
     <article
       className={cn(
@@ -393,8 +393,9 @@ function CustomDesignCard({ selected, onSelect }: { selected: boolean; onSelect:
           </span>
         </h3>
         <p className="text-sm text-muted-foreground">
-          The client wants something different. The developer designs from your notes, reference links and photos.
+          A bespoke website up to 10 pages. The developer uses your notes, reference links and photos; features outside this scope need a separate written quote.
         </p>
+        <p className="text-lg font-black">{price != null ? formatPackagePrice(price) : "Price currently unavailable"}</p>
       </div>
       <Button type="button" size="lg" variant={selected ? "secondary" : "outline"} onClick={onSelect}>
         {selected ? (
@@ -409,13 +410,14 @@ function CustomDesignCard({ selected, onSelect }: { selected: boolean; onSelect:
   );
 }
 
-function CustomBrowseCard({ canSelect, returnProjectId }: { canSelect: boolean; returnProjectId?: string | null }) {
+function CustomBrowseCard({ canSelect, returnProjectId, price }: { canSelect: boolean; returnProjectId?: string | null; price: number | null }) {
   return (
     <article className="flex min-h-72 flex-col justify-between gap-6 rounded-2xl border border-dashed bg-card p-7">
       <div className="grid gap-3">
         <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary"><PencilRuler className="size-6" aria-hidden /></span>
         <h3 className="text-xl font-bold">Custom website</h3>
-        <p className="max-w-xl text-sm text-muted-foreground">A bespoke design planned around the customer’s goals, reference websites and required features. The final scope and price are confirmed in writing before work starts.</p>
+        <p className="max-w-xl text-sm text-muted-foreground">A bespoke website up to 10 pages. Work outside this package is separately scoped and confirmed in writing.</p>
+        <p className="text-xl font-black">{price != null ? formatPackagePrice(price) : "Price currently unavailable"}</p>
       </div>
       {canSelect && <Button size="lg" asChild><Link href={returnProjectId ? `/projects/${returnProjectId}/edit` : "/projects/new"}>Start a custom request</Link></Button>}
     </article>

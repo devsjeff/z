@@ -59,7 +59,7 @@ export default async function FindClientsPage() {
             <CardDescription>Only business name and phone are needed. It goes straight to your call list and is credited to you.</CardDescription>
           </CardHeader>
           <CardContent>
-            <QuickSaveCard defaultCity={kit.city} me={me} shareLink={kit.designsLink} />
+            <QuickSaveCard defaultCity={kit.city} />
           </CardContent>
         </Card>
         <Card className="border-2">

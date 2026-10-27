@@ -33,8 +33,8 @@ describe("sales kit", () => {
   it("writes WhatsApp messages that send payments only to the ZEP link", () => {
     const pay = whatsappMessage("payment", { name: "Ravi" });
     expect(pay).toContain("Namaste Ravi ji");
-    expect(pay).toMatch(/secure ZEP payment link/);
-    expect(pay).toMatch(/never to a personal account/);
+    expect(pay).toMatch(/secure payment page/);
+    expect(pay).toMatch(/Never pay a person or a personal account/);
     const designs = whatsappMessage("designs", { link: "https://example.test/designs?ref=ABCD1234" });
     expect(designs).toContain("https://example.test/designs?ref=ABCD1234");
     // No commission or discount wording ever goes to a customer.
@@ -53,6 +53,19 @@ describe("sales kit", () => {
   it("adds India's code to 10-digit WhatsApp numbers", () => {
     expect(whatsappUrl("+91 98765 43210", "Hi there")).toBe("https://wa.me/919876543210?text=Hi%20there");
     expect(whatsappUrl("98765 43210", "Hi")).toBe("https://wa.me/919876543210?text=Hi");
+  });
+
+  it("writes a short booking share message with business, amount and the ZEP URL", async () => {
+    const { bookingShareMessage, bookingWhatsAppUrl } = await import("@/lib/domain/sales-kit");
+    const url = "https://app.example.test/pay/link/pay-1";
+    const text = bookingShareMessage({ businessName: "Shree Salon", amount: "₹4,999.00", url });
+    expect(text).toContain("Shree Salon");
+    expect(text).toContain("₹4,999.00");
+    expect(text).toContain(url);
+    expect(text).toMatch(/नमस्ते/);
+    expect(text).not.toMatch(/commission|discount/i);
+    expect(bookingWhatsAppUrl("98765 43210", text)).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
+    expect(bookingWhatsAppUrl(null, "Hi")).toBe("https://wa.me/?text=Hi");
   });
 });
 

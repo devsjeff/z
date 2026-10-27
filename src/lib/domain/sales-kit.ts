@@ -1,4 +1,5 @@
 import type { BusinessCategory } from "@/lib/domain/page-templates";
+import { parsePhone } from "@/lib/domain/contact";
 
 /**
  * The sales kit: where to find clients, what to say, and ready-made WhatsApp
@@ -143,6 +144,27 @@ export function whatsappUrl(phone: string, text: string): string {
   const digits = phone.replace(/\D/g, "");
   const to = digits.length === 10 ? `91${digits}` : digits;
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+}
+
+/** Short client-facing booking message. Never include commission or discount. */
+export function bookingShareMessage(v: { businessName: string; amount: string; url: string }): string {
+  const business = v.businessName.trim() || "your business";
+  return `Namaste, website booking for ${business} is ready.\nAmount: ${v.amount}\nPay only on this secure ZEP link:\n${v.url}\nNever pay a person, UPI ID or QR code.\n\nनमस्ते, ${business} की वेबसाइट बुकिंग तैयार है। राशि: ${v.amount}\nपेमेंट सिर्फ़ इस सुरक्षित ZEP लिंक से करें:\n${v.url}`;
+}
+
+/**
+ * WhatsApp click-to-chat. 10-digit local numbers get India 91.
+ * With no usable phone, opens the share sheet so sales can pick a chat.
+ */
+export function bookingWhatsAppUrl(phone: string | null | undefined, text: string): string {
+  const parsed = parsePhone(phone);
+  if (parsed && parsed.kind !== "in_landline") {
+    return `https://wa.me/${parsed.e164.slice(1)}?text=${encodeURIComponent(text)}`;
+  }
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return whatsappUrl(digits, text);
+  if (digits.length >= 11) return whatsappUrl(digits, text);
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 /**

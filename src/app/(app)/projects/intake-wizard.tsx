@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  CheckCircle2,
   ChefHat,
   Dumbbell,
   ExternalLink,
@@ -90,6 +91,8 @@ import {
   submitProjectAction,
 } from "./actions";
 import { EMPTY_INTAKE, type IntakeFormValues } from "@/lib/validation/intake-form";
+import { formatMoney } from "@/lib/domain/money";
+import { PaymentShareActions } from "@/components/payments/payment-share-actions";
 
 export type { IntakeFormValues };
 
@@ -222,6 +225,12 @@ export function IntakeWizard({
   const [reason, setReason] = useState("");
   const [busy, startBusy] = useTransition();
   const [busyLabel, setBusyLabel] = useState("");
+  const [bookingShare, setBookingShare] = useState<{
+    projectId: string;
+    paymentUrl: string;
+    amount: number;
+    currency: string;
+  } | null>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
 
   const form = useForm<IntakeFormValues>({ defaultValues: initialValues, mode: "onTouched" });
@@ -497,6 +506,16 @@ export function IntakeWizard({
       const result = await submitProjectAction(id);
       if (!result.ok) return void toast.error(result.error);
       toast.success(result.message ?? "Request submitted");
+      if (salesMode && result.data?.paymentUrl) {
+        setBookingShare({
+          projectId: id,
+          paymentUrl: result.data.paymentUrl,
+          amount: result.data.amount,
+          currency: result.data.currency,
+        });
+        formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       router.push(`/projects/${id}`);
     });
   }
@@ -509,6 +528,36 @@ export function IntakeWizard({
       ? getTemplatePackage(templateTier(selectedTemplate)).slug
       : null;
   const selectedPackagePrice = selectedPackageSlug ? packagePrices[selectedPackageSlug] : null;
+
+  if (bookingShare) {
+    return (
+      <div ref={formTopRef} className="grid gap-6 scroll-mt-20">
+        <Card>
+          <CardContent className="grid gap-5 pt-6">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 size-8 shrink-0 text-emerald-600" />
+              <div className="grid gap-1">
+                <h2 className="text-xl font-semibold">Booking link ready</h2>
+                <p className="text-sm text-muted-foreground">
+                  Send this secure ZEP payment page to {values.businessName || "the client"}. Work starts after the payment is confirmed. Never send your own UPI, QR code or personal account.
+                </p>
+              </div>
+            </div>
+            <PaymentShareActions
+              url={bookingShare.paymentUrl}
+              phone={values.phone}
+              businessName={values.businessName}
+              amountLabel={formatMoney(bookingShare.amount, bookingShare.currency)}
+            />
+            <Button type="button" variant="outline" className="h-12 w-full rounded-xl text-base sm:w-auto" onClick={() => router.push(`/projects/${bookingShare.projectId}`)}>
+              Open project
+              <ArrowRight className="size-5" />
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div ref={formTopRef} className="grid gap-6 scroll-mt-20">

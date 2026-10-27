@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAppOrigin } from "@/lib/app-url";
 import { moneyJourney, zepPayPage } from "@/lib/domain/payments";
 import { MoneyJourney } from "@/components/payments/money-journey";
-import { whatsappMessage } from "@/lib/domain/sales-kit";
+import { PaymentShareActions } from "@/components/payments/payment-share-actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarClock, Download, ExternalLink, FileText, Globe, History, ImageIcon, MessageSquare, Pencil } from "lucide-react";
@@ -48,7 +48,7 @@ import {
   TransitionButtons,
   UpdateComposer,
 } from "./project-controls";
-import { CopyLinkButton, LegacyRequestPaymentDialog, RequestPaymentDialog, RequestSalesBookingButton } from "../../payments/payment-controls";
+import { LegacyRequestPaymentDialog, RequestPaymentDialog, RequestSalesBookingButton } from "../../payments/payment-controls";
 import { NewIssueDialog } from "../../issues/issue-controls";
 import type { ProjectSnapshot } from "@/lib/types";
 import { mapsDirectionsLink, telLink, whatsappLink } from "@/lib/domain/contact";
@@ -649,18 +649,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                       {user.role === "sales" && p.payment_link_url && (
                         <div className="grid gap-2 pt-1">
                           <p className="text-xs text-muted-foreground">ZEP payment page — share only this link. It names ZEP and tells the client never to pay a person or a QR code.</p>
-                          <CopyLinkButton url={zepPayPage(appOrigin, p.id)} />
-                          {whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), amount: formatMoney(p.amount, p.currency), projectReference: project.reference, portalLink: appOrigin ? `${appOrigin}/login` : null, finalPayment: p.kind === "final" })) && (
-                            <Button variant="outline" size="sm" asChild className="w-fit">
-                              <a
-                                href={whatsappLink(project.client.phone, whatsappMessage("payment", { name: project.client.contact_name || undefined, link: zepPayPage(appOrigin, p.id), amount: formatMoney(p.amount, p.currency), projectReference: project.reference, portalLink: appOrigin ? `${appOrigin}/login` : null, finalPayment: p.kind === "final" }))!}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                Share on WhatsApp
-                              </a>
-                            </Button>
-                          )}
+                          <PaymentShareActions
+                            url={zepPayPage(appOrigin, p.id)}
+                            phone={project.client.phone}
+                            businessName={project.client.business_name}
+                            amountLabel={formatMoney(p.amount, p.currency)}
+                          />
                         </div>
                       )}
                       {user.role === "sales" && !p.payment_link_url && ["approved", "created", "failed"].includes(p.status) && (

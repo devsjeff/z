@@ -8,6 +8,8 @@ import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/a
 import { fieldErrors, intakeDraftSchema, PRIORITIES, toRpcPayload } from "@/lib/validation/intake";
 import { PROJECT_STATUSES } from "@/lib/domain/project-status";
 import { isSafeGithubRepoUrl, isSafeHttpsUrl } from "@/lib/domain/urls";
+import { getAppOrigin } from "@/lib/app-url";
+import { zepPayPage } from "@/lib/domain/payments";
 import { createLinkForPayment } from "@/lib/payments/service";
 import {
   ALLOWED_UPLOAD_TYPES,
@@ -47,7 +49,9 @@ export async function saveDraftAction(projectId: string | null, input: unknown):
   return ok({ projectId: data as string }, "Draft saved");
 }
 
-export async function submitProjectAction(projectId: string): Promise<ActionResult> {
+export async function submitProjectAction(
+  projectId: string,
+): Promise<ActionResult<{ paymentId: string; paymentUrl: string; amount: number; currency: string } | undefined>> {
   const auth = await actionUser("project.create");
   if (auth.error) return auth.error;
   if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
@@ -73,7 +77,21 @@ export async function submitProjectAction(projectId: string): Promise<ActionResu
     if (!link.ok) {
       return fail(`The fixed price is saved, but the secure payment link is not ready. Do not ask the client to pay yet. ${link.error}`);
     }
-    return ok(undefined, "Fixed-price booking link ready. Send it to the client; the team sees the project after payment is verified.");
+    const { data: payment } = await supabase
+      .from("payments")
+      .select("id, amount, currency")
+      .eq("id", paymentId)
+      .maybeSingle();
+    const origin = await getAppOrigin();
+    return ok(
+      {
+        paymentId: paymentId as string,
+        paymentUrl: zepPayPage(origin, paymentId as string),
+        amount: typeof payment?.amount === "number" ? payment.amount : 0,
+        currency: typeof payment?.currency === "string" ? payment.currency : "INR",
+      },
+      "Fixed-price booking link ready. Send it to the client; the team sees the project after payment is verified.",
+    );
   }
 
   const { error } = await supabase.rpc("submit_project", { p_project_id: projectId });

@@ -68,6 +68,7 @@ describe("question matching", () => {
     ["sales", "where do I find new numbers on google maps", "find-clients"],
     ["developer", "what should I do every day", "daily-routine"],
     ["sales", "how many calls a day is a good target", "sales-training"],
+    ["sales", "how do I send the booking payment link on WhatsApp", "sales-booking-link"],
   ] as const)("%s: %s → %s", (role, question, expected) => {
     const [best] = findAnswers(question, role);
     expect(best?.entry.id).toBe(expected);

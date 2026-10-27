@@ -110,7 +110,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
       "Click “New request”. The form has five short steps: client details, website pages, deadline and budget, logo and photos, and a final review. You can save a draft at any step and come back later. When everything is checked, press “Submit to managers”.",
     keywords: ["new", "create", "submit", "client", "request", "intake", "form", "add project", "new project", "lead"],
     roles: ["sales", "manager", "founder"],
-    related: ["choose-pages", "upload-logo", "save-draft"],
+    related: ["choose-pages", "upload-logo", "save-draft", "sales-booking-link"],
     link: { href: "/projects/new", label: "Start a new request" },
   },
   {
@@ -230,12 +230,23 @@ export const HELP_ENTRIES: HelpEntry[] = [
     roles: ["sales", "manager", "founder"],
   },
   {
+    id: "sales-booking-link",
+    question: "How do I send the booking payment link?",
+    answer:
+      "After you fill the website order and tap “Create fixed-price booking link”, the next screen shows the secure ZEP payment URL. Use the large Copy link button, or Share on WhatsApp — that opens WhatsApp with the client’s number and a short message (business name, amount and the payment URL). You can share the same way later on the project page. Never send your own UPI, QR code or personal account. Work starts only after the payment provider confirms the booking. · ऑर्डर सबमिट करने के बाद Copy link या WhatsApp से सुरक्षित पेमेंट लिंक भेजें।",
+    keywords: ["send payment", "booking link", "payment link", "share payment", "whatsapp payment", "copy link", "wa.me", "booking payment", "send the client the link", "razorpay link"],
+    roles: ["sales", "manager", "founder"],
+    related: ["sales-payment", "new-request", "payment-safety"],
+    link: { href: "/projects/new", label: "Start a website order" },
+  },
+  {
     id: "sales-payment",
     question: "Can I see whether the client has paid?",
     answer:
-      "Yes. The project page shows a payment summary: each payment request, its amount and whether it is awaiting payment, paid or refunded. Creating payment requests and refunds is handled by managers and the founder.",
+      "Yes. The project page shows each payment request and whether it is awaiting payment, paid or refunded. After you create the booking link, Copy link and Share on WhatsApp stay on that project so you can send it again. Creating extra payment requests and refunds is handled by managers and the founder.",
     keywords: ["paid", "payment", "client paid", "money", "invoice", "status of payment"],
     roles: ["sales", "developer"],
+    related: ["sales-booking-link"],
   },
   // -------------------------------------------------------------- developer
   {

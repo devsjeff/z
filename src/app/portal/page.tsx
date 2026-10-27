@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, CreditCard, ExternalLink, FolderKanban, LifeBuoy, Palette, Plus } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, FolderKanban, LifeBuoy, Palette, Plus } from "lucide-react";
 import { cn } from "cn";
 import { requireClient } from "@/lib/auth/session";
 import { getClientProjects } from "@/lib/queries/client-portal";
@@ -17,6 +17,7 @@ import { CLIENT_STEPS, clientStepIndex } from "@/lib/domain/project-flow";
 import type { ProjectStatus } from "@/lib/domain/project-status";
 import { getMyAnnouncements } from "@/lib/queries/workspace";
 import { AnnouncementStrip } from "@/components/workspace/announcements";
+import { DashboardActionCenter, type DashboardAction } from "@/components/dashboard/action-center";
 
 export const metadata: Metadata = { title: "My projects" };
 
@@ -24,6 +25,58 @@ export default async function PortalHome() {
   const user = await requireClient();
   const [{ projects, error }, announcements] = await Promise.all([getClientProjects(), getMyAnnouncements()]);
   const firstName = user.fullName.split(" ")[0];
+  const actions: DashboardAction[] = [];
+
+  for (const project of projects) {
+    const due = project.payment_summary?.next_payment;
+    if (!due) continue;
+    actions.push({
+      id: `payment:${project.id}`,
+      kind: "payment",
+      title: `${CLIENT_PAYMENT_KIND_LABELS[due.kind]} due · ${project.business_name}`,
+      detail: due.pay_url
+        ? `${formatMoney(due.amount)}. Pay only through this secure ZEP link.`
+        : "Your secure payment link is being prepared. Check here again soon.",
+      href: due.pay_url ?? `/portal/projects/${project.id}`,
+      buttonLabel: due.pay_url ? `Pay ${formatMoney(due.amount)}` : "Check payment status",
+      external: Boolean(due.pay_url),
+    });
+  }
+
+  const previewProject = projects.find((project) => project.preview_url);
+  if (previewProject) {
+    actions.push({
+      id: `preview:${previewProject.id}`,
+      kind: "preview",
+      title: `Your website preview is ready · ${previewProject.business_name}`,
+      detail: "Open the preview, then use project details to send feedback or request a change.",
+      href: previewProject.preview_url!,
+      buttonLabel: "View website preview",
+      external: true,
+    });
+  }
+
+  if (!actions.length && projects[0]) {
+    actions.push({
+      id: `progress:${projects[0].id}`,
+      kind: "progress",
+      title: `Your website is in progress · ${projects[0].business_name}`,
+      detail: "See the latest status, progress and next step from the team.",
+      href: `/portal/projects/${projects[0].id}`,
+      buttonLabel: "See project progress",
+    });
+  }
+
+  if (projects.length === 0) {
+    actions.push({
+      id: "help:project",
+      kind: "help",
+      title: "Need help finding your website project?",
+      detail: "Send a message to the ZEP team and we will check your account.",
+      href: "/portal/support/new",
+      buttonLabel: "Contact the team",
+    });
+  }
 
   return (
     <div className="grid gap-8">
@@ -48,32 +101,7 @@ export default async function PortalHome() {
       </section>
 
       <AnnouncementStrip items={announcements} allHref={null} />
-
-      {projects
-        .filter((p) => p.payment_summary?.next_payment?.pay_url)
-        .map((p) => (
-          <section
-            key={`due-${p.id}`}
-            className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber-400/50 bg-amber-50 p-5 dark:bg-amber-950/40"
-            aria-label="Payment due"
-          >
-            <CreditCard className="size-6 shrink-0 text-amber-700 dark:text-amber-300" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">
-                Payment due for {p.business_name}: {formatMoney(p.payment_summary!.next_payment!.amount)}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {CLIENT_PAYMENT_KIND_LABELS[p.payment_summary!.next_payment!.kind]}. Work continues as soon as it is confirmed. Pay only through this
-                secure link — ZEP never asks for payment to a personal UPI ID or bank account.
-              </p>
-            </div>
-            <Button asChild size="lg" className="h-14 rounded-2xl px-8 text-lg font-extrabold">
-              <a href={p.payment_summary!.next_payment!.pay_url!} target="_blank" rel="noopener noreferrer">
-                <CreditCard /> Pay now
-              </a>
-            </Button>
-          </section>
-        ))}
+      <DashboardActionCenter role="client" userId={user.id} actions={actions.slice(0, 5)} />
 
       {isMissingSchema(error) ? (
         <DbUpdateNotice feature="The client portal" />

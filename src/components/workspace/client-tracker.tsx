@@ -7,6 +7,7 @@ import { formatPackagePrice } from "@/lib/domain/website-packages";
 
 export interface TrackedClient {
   id: string;
+  href: string;
   reference: string;
   business: string;
   status: ProjectStatus;
@@ -73,8 +74,8 @@ export function ClientTracker({ clients }: { clients: TrackedClient[] }) {
                 </div>
                 <p className="text-xs text-muted-foreground">{CLIENT_TRACK[step].en}: {STATUS_LABELS[c.status]}</p>
               </div>
-              <Link href={`/projects/${c.id}`} className="min-h-11 inline-flex w-fit items-center rounded-lg px-3 font-bold text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                Open payment and project details
+              <Link href={c.href} className="inline-flex min-h-11 w-fit items-center rounded-lg px-3 font-bold text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Open client and payment status
               </Link>
             </article>
           </li>

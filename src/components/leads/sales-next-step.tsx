@@ -37,8 +37,12 @@ export function SalesNextStep({
   const done = step.key === "paid";
   return (
     <section
+      id="sales-next-step"
       aria-label="Your next step"
-      className={cn("grid gap-3 rounded-2xl border-2 p-4", done ? "border-emerald-500/50 bg-emerald-500/5" : "border-primary/50 bg-primary/5")}
+      className={cn(
+        "scroll-mt-24 grid gap-3 rounded-2xl border-2 p-4 sm:p-5",
+        done ? "border-emerald-500/50 bg-emerald-500/5" : step.message === "payment" ? "border-primary bg-primary/10 shadow-lg shadow-primary/10" : "border-primary/50 bg-primary/5",
+      )}
     >
       <p className="flex items-center gap-2 text-sm font-bold tracking-wide text-primary uppercase">
         {done ? <CheckCircle2 className="size-4" /> : <Footprints className="size-4" />} Your next step · अगला कदम
@@ -51,7 +55,7 @@ export function SalesNextStep({
         {step.text.en}
         <span className="block text-sm text-muted-foreground">{step.text.hi}</span>
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className={cn("grid gap-2 sm:flex sm:flex-wrap", step.message === "payment" && payLink && "sm:items-center")}>
         {step.key === "call" && tel && (
           <a href={tel} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-600 px-4 font-extrabold text-white hover:bg-emerald-500">
             <Phone className="size-5" /> Call {lead.phone}
@@ -62,10 +66,14 @@ export function SalesNextStep({
             href={whatsappUrl(lead.phone, text)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#25d366] px-4 font-extrabold text-[#062b14] hover:brightness-110"
+            aria-label={step.message === "payment" ? `Share secure payment link with ${lead.name} on WhatsApp` : `Message ${lead.name} on WhatsApp`}
+            className={cn(
+              "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25d366] px-4 font-extrabold text-[#062b14] hover:brightness-110",
+              step.message === "payment" && payLink && "min-h-14 w-full text-base sm:w-auto sm:px-6 sm:text-lg",
+            )}
           >
             <MessageCircle className="size-5" />
-            {step.message === "payment" ? "Send payment link" : step.message === "designs" ? "Send designs" : "Send on WhatsApp"}
+            {step.message === "payment" ? (finalPayment ? "Share final payment link" : "Share payment link with customer") : step.message === "designs" ? "Send designs" : "Send on WhatsApp"}
           </a>
         )}
         {step.message === "payment" && payLink && <CopyTextButton text={payLink} label="Copy payment link" successMessage="Payment link copied" />}

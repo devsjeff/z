@@ -50,6 +50,10 @@ import { CallList } from "@/components/workspace/call-list";
 import { ShareLinkCard } from "@/components/workspace/sales-kit";
 import { ClientTracker, type TrackedClient } from "@/components/workspace/client-tracker";
 import { getSalesKit } from "@/lib/queries/sales-kit";
+import { DashboardActionCenter, type DashboardAction } from "@/components/dashboard/action-center";
+import { getAppOrigin } from "@/lib/app-url";
+import { zepPayPage } from "@/lib/domain/payments";
+import { whatsappMessage, whatsappUrl } from "@/lib/domain/sales-kit";
 import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
 import { QuietStaffList } from "@/components/workspace/team-activity";
 import { DailyCheckCard } from "@/components/dashboard/daily-check";
@@ -169,6 +173,9 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
       <Suspense fallback={null}>
         <Announcements />
       </Suspense>
+      <Suspense fallback={<SectionSkeleton rows={2} />}>
+        <SalesActionCenter user={user} />
+      </Suspense>
       <Suspense fallback={<TilesSkeleton n={3} />}>
         <SalesTiles userId={user.id} />
       </Suspense>
@@ -195,6 +202,131 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
   );
 }
 
+/** Live, actionable reminders for Sales. The only saved state is the browser-local welcome guide. */
+async function SalesActionCenter({ user }: { user: CurrentUser }) {
+  const supabase = await createClient();
+  const [calls, tasks, projectResult, payoutResult] = await Promise.all([
+    getCallList(user.id),
+    getMyTasks(),
+    supabase
+      .from("projects")
+      .select("id, reference, status, client:clients(contact_name, business_name, phone)")
+      .eq("sales_agent_id", user.id)
+      .not("status", "in", "(completed,cancelled)")
+      .order("updated_at", { ascending: false })
+      .limit(40),
+    supabase.from("payout_accounts").select("upi_id").eq("profile_id", user.id).maybeSingle(),
+  ]);
+
+  type ProjectRow = {
+    id: string;
+    reference: string;
+    status: string;
+    client: { contact_name: string | null; business_name: string; phone: string | null } | null;
+  };
+  const projects = (projectResult.data ?? []) as unknown as ProjectRow[];
+  const payments = await loadPaymentStages(supabase, projects.map((project) => project.id));
+  const dueProjects = projects.filter((project) => payments[project.id] === "link_sent").slice(0, 4);
+  const actions: DashboardAction[] = [];
+
+  if (dueProjects.length) {
+    const origin = await getAppOrigin().catch(() => "");
+    const leadRows = await supabase.from("leads").select("id, project_id").in("project_id", dueProjects.map((project) => project.id));
+    const leadByProject = new Map((leadRows.data ?? []).map((lead) => [lead.project_id, lead.id]));
+    const linkResults = await Promise.all(
+      dueProjects.map(async (project) => {
+        const { data } = await supabase.rpc("get_project_payment_summaries", { p_project_id: project.id });
+        const rows = (data ?? []) as { id: string; kind: string; payment_link_url: string | null }[];
+        const payment = rows.find((row) => row.payment_link_url);
+        return { project, payment, leadId: leadByProject.get(project.id) };
+      }),
+    );
+
+    for (const { project, payment, leadId } of linkResults) {
+      const business = project.client?.business_name || project.reference;
+      const payUrl = payment && origin ? zepPayPage(origin, payment.id) : null;
+      const phone = project.client?.phone?.trim() ?? "";
+      const canWhatsApp = Boolean(phone.replace(/\D/g, "").length >= 10 && payUrl);
+      const finalPayment = payment?.kind === "final";
+      const message = payUrl
+        ? whatsappMessage("payment", {
+            name: project.client?.contact_name || business,
+            me: user.fullName.split(" ")[0],
+            link: payUrl,
+            finalPayment,
+            projectReference: project.reference,
+          })
+        : null;
+      actions.push({
+        id: `payment:${project.id}`,
+        kind: "payment",
+        title: `${finalPayment ? "Final payment due" : "Booking payment due"} · ${business}`,
+        detail: payUrl
+          ? finalPayment
+            ? "The preview is ready. Send the secure link so the team can complete handover after payment is confirmed."
+            : "The secure booking link is ready. Send it to the customer; work starts after payment is confirmed."
+          : "The link needs checking before you contact the customer. Never send a personal payment link.",
+        href: canWhatsApp && message ? whatsappUrl(phone, message) : leadId ? `/leads/${leadId}` : "/leads?owner=me",
+        buttonLabel: canWhatsApp ? "Share payment link on WhatsApp" : payUrl ? "Open client record" : "Check payment link",
+        external: canWhatsApp,
+        copyText: payUrl ?? undefined,
+      });
+    }
+  }
+
+  if (calls && calls.due.length > 0) {
+    actions.push({
+      id: "calls:due",
+      kind: "call",
+      title: `${calls.due.length} ${calls.due.length === 1 ? "customer" : "customers"} to call`,
+      detail: "Call them, then tap what happened. Your call list updates from that result.",
+      href: "/calls",
+      buttonLabel: "Open calls",
+    });
+  } else if (calls && calls.callsToday === 0) {
+    actions.push({
+      id: "calls:start",
+      kind: "call",
+      title: "No call logged today yet",
+      detail: "Find one business, call, then save the result so you remember it later.",
+      href: "/find-clients",
+      buttonLabel: "Find a business",
+    });
+  }
+
+  const openTasks = tasks.filter((task) => !task.done);
+  if (openTasks.length) {
+    actions.push({
+      id: "tasks:open",
+      kind: "task",
+      title: `${openTasks.length} ${openTasks.length === 1 ? "task" : "tasks"} from your manager`,
+      detail: openTasks[0].title,
+      href: "/tasks",
+      buttonLabel: "See my tasks",
+    });
+  }
+
+  if (!payoutResult.error && !payoutResult.data?.upi_id) {
+    actions.push({
+      id: "upi:add",
+      kind: "upi",
+      title: "Add your UPI ID for payouts",
+      detail: "Add it in Settings. Your earnings remain recorded while it is checked.",
+      href: "/settings#payout-details",
+      buttonLabel: "Add UPI ID",
+    });
+  }
+
+  const ordered = [
+    ...actions.filter((action) => action.kind === "payment"),
+    ...actions.filter((action) => action.kind === "call"),
+    ...actions.filter((action) => action.kind === "task"),
+    ...actions.filter((action) => action.kind === "upi"),
+  ].slice(0, 4);
+
+  return <DashboardActionCenter role="sales" userId={user.id} actions={ordered} />;
+}
+
 async function SalesTiles({ userId }: { userId: string }) {
   const [badges, leads, projects] = await Promise.all([
     getMyBadges(),
@@ -205,7 +337,7 @@ async function SalesTiles({ userId }: { userId: string }) {
   const tiles: Tile[] = [
     { label: "Calls to make", count: badges.calls_due ?? 0, href: "/calls", icon: PhoneCall, tone: "red", hint: "Due today or late" },
     { label: "Interested", count: leads.qualified, href: "/leads?status=qualified&owner=me", icon: CheckCircle2, tone: "green", hint: "Want to hear more" },
-    { label: "Booking payment due", count: paymentDue, href: "/projects", icon: HandCoins, tone: "amber", hint: "Open the project and send a reminder" },
+    { label: "Payment link due", count: paymentDue, href: "/leads?owner=me", icon: HandCoins, tone: "amber", hint: "Open the client record to share it" },
   ];
   return <BigTiles tiles={tiles} className="xl:grid-cols-3" />;
 }
@@ -218,7 +350,7 @@ async function SalesCalls({ user }: { user: CurrentUser }) {
       {data === null ? (
         <p className="text-sm text-muted-foreground">The call list needs the latest database update.</p>
       ) : (
-        <CallList leads={data.due} callsToday={data.callsToday} later={data.later} limit={6} me={firstName(user)} shareLink={kit.designsLink} />
+        <CallList leads={data.due} callsToday={data.callsToday} later={data.later} limit={4} me={firstName(user)} shareLink={kit.designsLink} />
       )}
     </>
   );
@@ -273,9 +405,14 @@ async function SalesClientTrack({ userId }: { userId: string }) {
     developer: { full_name: string } | null;
   };
   const rows = (data ?? []) as unknown as SalesProject[];
-  const paymentStages = await loadPaymentStages(supabase, rows.map((p) => p.id));
+  const [paymentStages, leadRows] = await Promise.all([
+    loadPaymentStages(supabase, rows.map((p) => p.id)),
+    rows.length ? supabase.from("leads").select("id, project_id").in("project_id", rows.map((project) => project.id)) : Promise.resolve({ data: [] }),
+  ]);
+  const leadByProject = new Map((leadRows.data ?? []).map((lead) => [lead.project_id, lead.id]));
   const clients: TrackedClient[] = rows.map((p) => ({
     id: p.id,
+    href: leadByProject.has(p.id) ? `/leads/${leadByProject.get(p.id)}` : "/leads?owner=me",
     reference: p.reference,
     business: p.client?.business_name || p.reference,
     status: p.status,

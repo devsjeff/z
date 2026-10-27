@@ -12,7 +12,7 @@ const LINKS = [
   { href: "/designs", label: "Designs" },
   { href: "/pricing", label: "Pricing" },
   { href: "/support-centre", label: "Support" },
-  { href: "/careers", label: "Careers" },
+  { href: "/careers", label: "Jobs" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -33,7 +33,13 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main" className="ml-auto hidden items-center gap-5 text-sm text-white/75 lg:flex">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className="transition-colors hover:text-white">
+            <Link
+              key={l.href}
+              href={l.href}
+              className={l.href === "/careers"
+                ? "rounded-full bg-primary px-4 py-2 font-bold text-primary-foreground shadow-[0_3px_0_0_var(--primary-shadow)] transition hover:brightness-110"
+                : "transition-colors hover:text-white"}
+            >
               {l.label}
             </Link>
           ))}
@@ -50,8 +56,8 @@ export function SiteHeader() {
         <Link href="/designs" className="shrink-0 text-xs font-semibold text-white/85 hover:text-primary sm:text-sm lg:hidden">
           Designs
         </Link>
-        <Link href="/careers" className="shrink-0 text-xs font-semibold text-white/85 hover:text-primary sm:text-sm lg:hidden">
-          Careers
+        <Link href="/careers" className="shrink-0 rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-[0_3px_0_0_var(--primary-shadow)] transition hover:brightness-110 sm:text-sm lg:hidden">
+          Jobs
         </Link>
         <details className="group relative ml-auto lg:hidden">
           <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/15 text-white marker:hidden" aria-label="Open or close menu">

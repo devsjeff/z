@@ -8,7 +8,7 @@ let salesCode: string;
 const lead = (overrides: Record<string, unknown> = {}) => ({
   p_name: "Ravi Kumar",
   p_phone: "+91 98765 11111",
-  p_email: "",
+  p_email: "ravi@example.com",
   p_business_name: "Ravi Sweets",
   p_category: "restaurant",
   p_city: "Indore",
@@ -51,6 +51,7 @@ describe("public enquiries", () => {
 
   it("can only be submitted through the server (service role) and is rate limited", async () => {
     await expectDbError(t.rpc(founder, "submit_public_lead", lead({ p_phone: "+91 98765 44444" })), /permission denied/);
+    await expectDbError(t.rpc("service", "submit_public_lead", lead({ p_phone: "+91 98765 44445", p_email: "" })), /valid client email is required/);
     for (let i = 0; i < 2; i++) await t.rpc("service", "submit_public_lead", lead({ p_phone: "+91 98765 55555" }));
     await t.rpc("service", "submit_public_lead", lead({ p_phone: "+91 98765 55555" }));
     await expectDbError(t.rpc("service", "submit_public_lead", lead({ p_phone: "+91 98765 55555" })), /already received/);

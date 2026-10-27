@@ -11,7 +11,7 @@ async function saveLead(actor: string, name: string) {
     p_lead: {
       name,
       phone: `+91 9${Math.floor(100000000 + Math.random() * 899999999)}`,
-      email: "",
+      email: "customer@example.com",
       business_name: `${name} Gym`,
       category: "gym_fitness",
       city: "Indore",

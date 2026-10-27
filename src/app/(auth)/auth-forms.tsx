@@ -167,17 +167,17 @@ export function LoginForm({ next, forClient = false }: { next?: string; forClien
   );
 }
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ clientSetup = false }: { clientSetup?: boolean } = {}) {
   const [state, action] = useActionState(requestPasswordResetAction, {});
   return (
     <form action={action} className="grid gap-4">
       <FormMessage state={state} />
       <div className="grid gap-2">
-        <Label htmlFor="email" className="text-base">Your email · आपका ईमेल</Label>
+        <Label htmlFor="email" className="text-base">{clientSetup ? "Client email · क्लाइंट ईमेल" : "Your email · आपका ईमेल"}</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required autoFocus className="h-12 text-base" />
       </div>
       <SubmitButton size="lg" pendingText="Sending…" className="h-12 text-base font-bold">
-        Send me the link · लिंक भेजें
+        {clientSetup ? "Send setup or reset link" : "Send me the link · लिंक भेजें"}
       </SubmitButton>
       <LoginHelp />
     </form>

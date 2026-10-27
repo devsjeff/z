@@ -12,11 +12,12 @@ export default function ForgotPasswordPage() {
           Set or reset your password <span className="block text-xl font-bold text-muted-foreground">पासवर्ड बनाएँ या बदलें</span>
         </h1>
         <p className="text-base">
-          Enter the email on your ZEP client or team account. Active accounts can request a secure password link. New clients must first be invited by their ZEP sales representative.
+          Enter the email on your ZEP client or team account. Clients must use the exact email their Sales representative added to the project. If an active account matches, we will send or resend a secure setup/reset link.
         </p>
         <p className="text-sm text-muted-foreground" lang="hi">
-          अपने ZEP क्लाइंट या टीम अकाउंट का ईमेल लिखें। सक्रिय अकाउंट सुरक्षित पासवर्ड लिंक माँग सकते हैं। नए क्लाइंट को पहले ZEP सेल्स प्रतिनिधि से निमंत्रण लेना होगा।
+          अपने ZEP क्लाइंट या टीम अकाउंट का ईमेल लिखें। क्लाइंट वही ईमेल इस्तेमाल करें जो Sales ने प्रोजेक्ट में जोड़ा है। सक्रिय अकाउंट के लिए सुरक्षित पासवर्ड लिंक भेजा जाएगा।
         </p>
+        <p className="text-sm text-muted-foreground">Check Inbox and Spam. If you are new to ZEP, request a quote and give Sales the email you want to use for your account.</p>
         <p className="text-xs text-muted-foreground">Nobody — not even the founder — can see your password. · आपका पासवर्ड कोई नहीं देख सकता।</p>
       </div>
       <ForgotPasswordForm />

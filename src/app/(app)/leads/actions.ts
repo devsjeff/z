@@ -92,7 +92,7 @@ const newLeadSchema = z.object({
     .string()
     .trim()
     .max(254)
-    .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email or leave it empty."),
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email address."),
   businessName: z.string().trim().max(160),
   category: z.union([z.enum(BUSINESS_CATEGORIES), z.literal("")]),
   city: z.string().trim().max(120),
@@ -105,6 +105,9 @@ const newLeadSchema = z.object({
   status: z.enum(["new", "contacted", "qualified"]),
   requestType: z.enum(["project", "discussion"]),
 }).superRefine((value, ctx) => {
+  if (value.requestType === "project" && value.email === "") {
+    ctx.addIssue({ code: "custom", path: ["email"], message: "Client email is required for account setup and project updates." });
+  }
   if (value.message.length + value.businessLinks.length + (value.businessLinks ? 19 : 0) > 2000) {
     ctx.addIssue({ code: "custom", path: ["businessLinks"], message: "Shorten the notes or links so they fit in the enquiry record." });
   }

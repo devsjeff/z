@@ -14,7 +14,7 @@ const isoDate = async (days: number) => {
 const publicLead = (overrides: Record<string, unknown> = {}) => ({
   p_name: "Meera Shah",
   p_phone: "+91 99887 10000",
-  p_email: "",
+  p_email: "meera@example.com",
   p_business_name: "Meera Boutique",
   p_category: null,
   p_city: "Surat",
@@ -186,12 +186,12 @@ describe("owner and attribution", () => {
 
   it("records who typed in a staff enquiry and credits a sales agent for it", async () => {
     const bySales = await t.rpc<string>(sales, "create_lead", {
-      p_lead: { name: "Walk-in Ravi", phone: "98111 22233", service: "ecommerce", follow_up_on: await isoDate(2), owner_id: manager },
+      p_lead: { name: "Walk-in Ravi", phone: "98111 22233", email: "ravi@example.com", service: "ecommerce", follow_up_on: await isoDate(2), owner_id: manager },
     });
     // Sales cannot pick another owner.
     expect(await lead(bySales)).toMatchObject({ source: "staff_entry", created_by: sales, referred_by: sales, assigned_to: sales, follow_up_on: await isoDate(2) });
 
-    const byManager = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Phone enquiry", phone: "98111 22244", service: "website", owner_id: otherSales } });
+    const byManager = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Phone enquiry", phone: "98111 22244", email: "phone@example.com", service: "website", owner_id: otherSales } });
     expect(await lead(byManager)).toMatchObject({ source: "staff_entry", created_by: manager, referred_by: null, assigned_to: otherSales });
     expect((await t.query(otherSales, "select id from leads where id = $1", [byManager])).length).toBe(1);
     expect((await activities(byManager))[0]).toMatchObject({ kind: "created", actor_id: manager, to_owner: otherSales });
@@ -243,7 +243,7 @@ describe("owner and attribution", () => {
 
 describe("follow-ups and duplicates", () => {
   it("clears a due follow-up when the customer is contacted, unless a new date is set", async () => {
-    const id = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Due today", phone: "97000 00001", service: "website", follow_up_on: await isoDate(0) } });
+    const id = await t.rpc<string>(manager, "create_lead", { p_lead: { name: "Due today", phone: "97000 00001", email: "today@example.com", service: "website", follow_up_on: await isoDate(0) } });
     await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "whatsapp", p_body: "Sent brochure", p_follow_up_on: await isoDate(5) });
     expect((await lead(id)).follow_up_on).toBe(await isoDate(5));
     await t.rpc(manager, "log_lead_activity", { p_lead_id: id, p_kind: "note", p_body: "Wants Diwali offer", p_follow_up_on: null });
@@ -260,9 +260,9 @@ describe("follow-ups and duplicates", () => {
   });
 
   it("sends each owner one reminder a day for due and overdue follow-ups", async () => {
-    const overdue = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Overdue lead", phone: "97000 00002", service: "website", follow_up_on: await isoDate(0) } });
+    const overdue = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Overdue lead", phone: "97000 00002", email: "overdue@example.com", service: "website", follow_up_on: await isoDate(0) } });
     await t.admin("update leads set follow_up_on = current_date - 2 where id = $1", [overdue]);
-    const later = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Later lead", phone: "97000 00003", service: "website", follow_up_on: await isoDate(4) } });
+    const later = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Later lead", phone: "97000 00003", email: "later@example.com", service: "website", follow_up_on: await isoDate(4) } });
     await expectDbError(t.rpc(manager, "send_lead_follow_up_reminders", { p_today: await isoDate(0) }), /permission denied/);
 
     await t.rpc("service", "send_lead_follow_up_reminders", { p_today: await isoDate(0) });
@@ -275,8 +275,8 @@ describe("follow-ups and duplicates", () => {
   });
 
   it("finds enquiries with the same phone without leaking other agents' details", async () => {
-    const original = await t.rpc<string>(otherSales, "create_lead", { p_lead: { name: "Anil Traders", phone: "+91 96000 12345", service: "website" } });
-    const dup = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Anil T", phone: "096000 12345", service: "website" } });
+    const original = await t.rpc<string>(otherSales, "create_lead", { p_lead: { name: "Anil Traders", phone: "+91 96000 12345", email: "anil@example.com", service: "website" } });
+    const dup = await t.rpc<string>(sales, "create_lead", { p_lead: { name: "Anil T", phone: "096000 12345", email: "anil@example.com", service: "website" } });
     const [created] = await activities(dup);
     expect(created.body).toMatch(/possible duplicate/);
 

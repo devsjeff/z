@@ -545,7 +545,7 @@ describe("instant purchase", () => {
     expect(await t.query(sales, "select id from quotes where id = $1", [order.quote_id])).toHaveLength(0);
 
     const phone = "+91 70000 11111";
-    const customer = { name: "Spam", phone, email: "", business_name: "", category: "", city: "", message: "" };
+    const customer = { name: "Spam", phone, email: "spam@example.com", business_name: "", category: "", city: "", message: "" };
     for (let i = 0; i < 3; i++) await instantOrder(slug, 100_000, { p_customer: customer });
     await expectDbError(instantOrder(slug, 100_000, { p_customer: customer }), /several requests/);
   });

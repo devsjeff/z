@@ -16,13 +16,13 @@ const TICKET_TYPES = [
 ];
 
 const STEPS = [
-  { title: "Log in to your client portal", text: "Use the email added to your project and the password you set from your secure invitation." },
+  { title: "Log in to your client portal", text: "Use the exact email your Sales representative added to your project and the password you set from the secure invitation. Use this same email for payment updates and password resets." },
   { title: "Open Support → New request", text: "Choose the type, the project, and describe the problem." },
   { title: "Track the reply", text: "Our team replies in the same thread. You get a notification on every update." },
 ];
 
 const HELP = [
-  { icon: KeyRound, q: "I forgot my password", a: "On the client login page choose “Forgot password?” and we will email you a reset link. If your invitation never arrived, contact your ZEP sales representative." },
+  { icon: KeyRound, q: "I forgot my password", a: "On the client login page choose “Forgot password?” and enter the exact email on your project. Check Inbox and Spam for the setup or reset link. If your email has not been added to a project, ask your ZEP sales representative to add it first." },
   { icon: Timer, q: "How fast will you reply?", a: "We look at new requests on working days, most within one business day. Urgent website-down issues are handled first." },
   { icon: CreditCard, q: "How do I pay for a project?", a: "Use the secure payment link on your approved order or written quote. We update payment status only after the payment provider confirms it." },
   { icon: LifeBuoy, q: "I am not a client yet", a: "Fill the free quote form and our team will call you back." },

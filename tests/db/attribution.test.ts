@@ -8,7 +8,7 @@ let codeA: string, codeB: string, inactiveCode: string;
 const lead = (overrides: Record<string, unknown> = {}) => ({
   p_name: "Ravi Kumar",
   p_phone: "+91 98765 70001",
-  p_email: "",
+  p_email: "ravi@example.com",
   p_business_name: "Ravi Sweets",
   p_category: "restaurant",
   p_city: "Indore",

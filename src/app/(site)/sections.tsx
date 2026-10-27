@@ -340,7 +340,7 @@ export function PortalSection() {
             Track your project <Hl>live</Hl>, from any device
           </h2>
           <p className="text-white/65">
-            After your sales representative adds your email, ZEP sends a secure invitation to set up a private login. Then you can follow project stages, payment updates, previews and support requests.
+            After your Sales representative adds your email to the project, ZEP sends a secure invitation to set up a private login. Use that same email for future sign-ins, payment updates and password resets; your portal shows project stages, previews and support requests.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {["Live progress & timeline", "Preview links", "Project requirements", "Bug reports & questions", "Support requests", "Notifications on every update"].map((t) => (
@@ -350,9 +350,6 @@ export function PortalSection() {
             ))}
           </ul>
           <div className="flex flex-wrap gap-3">
-            <Button asChild className="rounded-full">
-              <Link href="/login?for=client">Client login</Link>
-            </Button>
             <Button asChild variant="outline" className={cn(outlineBtn, "bg-transparent")}>
               <Link href="/create-account">Create client account</Link>
             </Button>

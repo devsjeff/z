@@ -143,7 +143,7 @@ describe("announcements", () => {
 describe("sales call outcomes", () => {
   async function lead(owner: string, phone: string) {
     const id = await t.rpc<string>(owner, "create_lead", {
-      p_lead: { name: "Gym Owner", phone, email: "", business_name: "Power Gym", category: "gym_fitness", city: "Pune", service: "website", message: "", owner_id: "", follow_up_on: "" },
+      p_lead: { name: "Gym Owner", phone, email: "gym@example.com", business_name: "Power Gym", category: "gym_fitness", city: "Pune", service: "website", message: "", owner_id: "", follow_up_on: "" },
     });
     return id;
   }

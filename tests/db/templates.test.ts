@@ -46,6 +46,7 @@ describe("saving and reopening a template selection", () => {
       p_lead: {
         name: "Ready Customer",
         phone: "98111 22777",
+        email: "ready@example.com",
         business_name: "Ready Gym",
         category: "gym_fitness",
         service: "website",

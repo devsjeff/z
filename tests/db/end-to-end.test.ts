@@ -30,7 +30,7 @@ describe("end-to-end workflow", () => {
     const leadRef = await t.rpc<string>("service", "submit_public_lead", {
       p_name: "Kiran Bakery",
       p_phone: "+91 98765 44001",
-      p_email: "",
+      p_email: "kiran@example.com",
       p_business_name: "Kiran Bakery",
       p_category: "",
       p_city: "Nagpur",

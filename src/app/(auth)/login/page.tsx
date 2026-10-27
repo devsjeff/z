@@ -21,9 +21,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </h1>
         {forClient ? (
           <div className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm">
-            <p>Use the email your ZEP sales representative added to your project. New client accounts are created by secure invitation; set your own password from the email.</p>
-            <p className="text-muted-foreground">Need an invitation? Ask your ZEP sales representative to add your email to the project. Forgot your password? Use the reset link below.</p>
-            <Link href="/create-account" className="font-bold text-primary underline-offset-4 hover:underline">How client account setup works</Link>
+            <p>Use the exact email your ZEP Sales representative added to your project. Set your own password from the secure invitation.</p>
+            <p className="text-muted-foreground">Forgot or never received your password link? Use the reset link below, then check Inbox and Spam. New client accounts are linked to a project by Sales.</p>
+            <Link href="/create-account" className="font-bold text-primary underline-offset-4 hover:underline">Create or set up a client account</Link>
           </div>
         ) : (
           <>

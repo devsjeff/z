@@ -59,7 +59,7 @@ describe("standard website packages", () => {
       p_extra_pages: 0,
       p_addons: "{}",
       p_expected_total: 1600000,
-      p_customer: { name: "Meera Shah", phone: "+91 98111 22334", email: "", business_name: "Meera Interiors", category: "interior_design", city: "Pune", message: "" },
+      p_customer: { name: "Meera Shah", phone: "+91 98111 22334", email: "meera@example.com", business_name: "Meera Interiors", category: "interior_design", city: "Pune", message: "" },
       p_template: {},
       p_referral_code: null,
       p_ip_hash: null,
@@ -73,4 +73,3 @@ describe("standard website packages", () => {
     expect(payment).toEqual({ status: "approved", amount_paid: "0" });
   });
 });
-

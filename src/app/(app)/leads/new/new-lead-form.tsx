@@ -123,8 +123,8 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
         </div>
       ) : isSales && (
         <div className="grid gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
-          <p className="font-semibold">Keep it simple. Details can come later.</p>
-          <p className="text-muted-foreground">Saving a contact does not start a project or charge anyone. When they want a website, choose a design first; for a custom request, select “Something else” and note what they need.</p>
+          <p className="font-semibold">Use the customer&apos;s own email for their client account.</p>
+          <p className="text-muted-foreground">Project leads need an email so the customer can receive a secure invitation, log in with this same address, see payment updates and reset their password. Saving a contact does not start a project or charge anyone.</p>
         </div>
       )}
       {initialTemplate && v.templateId === initialTemplate.id && (
@@ -176,8 +176,9 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
         <Field id="businessName" label="Business name" optional error={errors.businessName}>
           <Input id="businessName" value={v.businessName} onChange={set("businessName")} maxLength={160} />
         </Field>
-        <Field id="email" label="Email" optional error={errors.email}>
-          <Input id="email" type="email" value={v.email} onChange={set("email")} maxLength={254} />
+        <Field id="email" label={discussionOnly ? "Email" : "Client email"} optional={discussionOnly} error={errors.email}>
+          <Input id="email" type="email" value={v.email} onChange={set("email")} maxLength={254} required={!discussionOnly} />
+          {!discussionOnly && <p className="text-xs text-muted-foreground">Enter the exact email the customer will use to log in. They set their own password from the secure invitation.</p>}
         </Field>
         <Field id="service" label={isSales ? "What are they looking for?" : "Service needed"} error={errors.service}>
           <NativeSelect id="service" value={v.service} onChange={set("service")}>

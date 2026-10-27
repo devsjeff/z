@@ -29,4 +29,41 @@ describe("public offer restrictions", () => {
     const result = await submitEnquiryAction({}, formData);
     expect(result.fieldErrors?.service).toBe("Choose an available website service.");
   });
+
+  it("requires a client email for public quote requests", async () => {
+    const formData = new FormData();
+    formData.set("startedAt", String(Date.now() - 3_000));
+    formData.set("name", "Taylor Customer");
+    formData.set("phone", "9876543210");
+    formData.set("service", "website");
+    formData.set("consent", "on");
+
+    const result = await submitEnquiryAction({}, formData);
+    expect(result.fieldErrors?.email).toBe("Client email is required for account setup and project updates.");
+  });
+
+  it("requires a client email before a public order can be placed", async () => {
+    const result = await placeOrderAction({
+      slug: "basic-html",
+      extraPages: 0,
+      addons: [],
+      name: "Taylor Customer",
+      phone: "9876543210",
+      email: "",
+      businessName: "",
+      category: "",
+      city: "",
+      message: "",
+      consent: "on",
+      templateId: "cafe-casual",
+      expectedTotal: 100_000,
+      website: "",
+      startedAt: Date.now() - 4_000,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      fieldErrors: { email: "Client email is required for account setup and project updates." },
+    });
+  });
 });

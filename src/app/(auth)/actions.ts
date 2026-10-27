@@ -138,7 +138,7 @@ export async function verifyAccountStatusAction(_prev: AuthFormState, formData: 
 
 export async function requestPasswordResetAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const parsed = z.email().safeParse(formData.get("email"));
+  const parsed = z.string().trim().pipe(z.email()).safeParse(formData.get("email"));
   if (!parsed.success) return { error: "Enter a valid email address." };
 
   const email = parsed.data.toLowerCase();
@@ -172,7 +172,7 @@ export async function requestPasswordResetAction(_prev: AuthFormState, formData:
 }
 
 const RESET_SENT =
-  "If this email belongs to an active team account, check Inbox and Spam for a password link. If it does not arrive within 10 minutes, contact the managing team. If you are waiting for approval, wait for the team; if you have not applied, apply for an open role. / अगर यह ईमेल सक्रिय टीम खाते से जुड़ा है, तो पासवर्ड लिंक के लिए Inbox और Spam देखें। 10 मिनट में न आए तो मैनेजिंग टीम से संपर्क करें। मंज़ूरी का इंतज़ार है तो टीम का इंतज़ार करें; आवेदन नहीं किया है तो खुले पद के लिए आवेदन करें।";
+  "If an active client or team account matches this email, we sent or resent a secure setup/reset link. Check Inbox and Spam, and use the exact email your Sales representative added to the project. If you are a new client, ask Sales to add this email first. / अगर इस ईमेल से सक्रिय क्लाइंट या टीम अकाउंट जुड़ा है, तो सुरक्षित पासवर्ड लिंक भेजा गया है। Inbox और Spam देखें और वही ईमेल इस्तेमाल करें जो Sales ने प्रोजेक्ट में जोड़ा है।";
 
 /** One email per address every 2 minutes per server (Supabase also limits). */
 const lastSent = ((globalThis as { __zepResetSent?: Map<string, number> }).__zepResetSent ??= new Map());
@@ -194,13 +194,21 @@ function markSent(email: string) {
   }
 }
 
-/** Re-send the invitation to an active team member who has never confirmed their email. */
+/** Re-send the invitation to an active client or team member who has not confirmed their email. */
 async function resendInvitationIfNeeded(email: string, redirectTo: string): Promise<boolean> {
   try {
     const admin = createAdminClient();
-    const { data: profile } = await admin.from("profiles").select("id, full_name, is_active").ilike("email", email.replace(/[\\%_]/g, "\\$&")).maybeSingle();
+    const { data: profile, error: profileError } = await admin.from("profiles").select("id, full_name, is_active").ilike("email", email.replace(/[\\%_]/g, "\\$&")).maybeSingle();
+    if (profileError) {
+      console.error("[password-reset] profile lookup failed", { code: profileError.code });
+      return false;
+    }
     if (!profile?.is_active) return false;
-    const { data } = await admin.auth.admin.getUserById(profile.id);
+    const { data, error: userError } = await admin.auth.admin.getUserById(profile.id);
+    if (userError) {
+      console.error("[password-reset] auth user lookup failed", { status: userError.status });
+      return false;
+    }
     if (!data.user || data.user.email_confirmed_at || data.user.last_sign_in_at) return false;
     const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name: profile.full_name } });
     if (error) {
@@ -208,7 +216,9 @@ async function resendInvitationIfNeeded(email: string, redirectTo: string): Prom
       return false;
     }
     return true;
-  } catch {
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    console.error("[password-reset] invitation resend request failed", { code });
     return false;
   }
 }
@@ -237,10 +247,12 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   if (error) {
     return { error: error.message.includes("same") ? "Choose a password different from the old one." : "Could not update the password. Request a new link and try again." };
   }
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
+  if (profileError) console.error("[password-reset] account role lookup failed", { code: profileError.code });
   // Global scope revokes refresh tokens on every device and clears this recovery session too.
   const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
   if (signOutError) console.error("[password-reset] global sign-out failed", { status: signOutError.status });
-  redirect("/login?passwordChanged=1");
+  redirect(profileError ? "/login/choose?passwordChanged=1" : profile?.role === "client" ? "/login?for=client&passwordChanged=1" : "/login?passwordChanged=1");
 }
 
 export async function signOutAction() {

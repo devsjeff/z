@@ -13,7 +13,7 @@ import { PUBLIC_ENQUIRY_SERVICE_OPTIONS, PUBLIC_ENQUIRY_SERVICES } from "./publi
 const field =
   "h-12 w-full rounded-xl border border-white/12 bg-[#120a22] px-4 text-base text-white placeholder:text-white/35 outline-none transition focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30";
 
-function Field({ label, error, children, optional }: { label: string; error?: string; children: React.ReactNode; optional?: boolean }) {
+function Field({ label, error, children, optional, hint }: { label: string; error?: string; children: React.ReactNode; optional?: boolean; hint?: string }) {
   return (
     <label className="grid gap-1.5 text-sm font-semibold text-white">
       <span>
@@ -21,6 +21,7 @@ function Field({ label, error, children, optional }: { label: string; error?: st
         {optional && <span className="ml-1 font-normal text-white/45">(optional)</span>}
       </span>
       {children}
+      {hint && <span className="text-xs font-normal text-white/55">{hint}</span>}
       {error && <span className="text-xs font-normal text-red-300">{error}</span>}
     </label>
   );
@@ -91,8 +92,12 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
         <Field label="Phone / WhatsApp number" error={e.phone}>
           <input name="phone" type="tel" inputMode="tel" className={field} autoComplete="tel" placeholder="98765 43210" maxLength={25} required />
         </Field>
-        <Field label="Email" optional error={e.email}>
-          <input name="email" type="email" className={field} autoComplete="email" maxLength={254} />
+        <Field
+          label="Client email"
+          error={e.email}
+          hint="Use the same email for your client login, project updates and password reset. You will set your own password from a secure invitation."
+        >
+          <input name="email" type="email" className={field} autoComplete="email" maxLength={254} required />
         </Field>
         <Field label="Service required" error={e.service}>
           <select name="service" defaultValue={presetService} className={cn(field, "appearance-none")}>

@@ -92,6 +92,8 @@ export function CheckoutForm({
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = "Please enter your name.";
     if (!form.phone.trim()) errs.phone = "Please enter your phone number.";
+    if (!form.email.trim()) errs.email = "Client email is required for account setup and project updates.";
+    else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) errs.email = "Enter a valid email address.";
     if (!templateId) errs.templateId = "Choose a design for your website.";
     if (!consent) errs.consent = "Please allow us to contact you about this order.";
     setFieldErrors(errs);
@@ -269,7 +271,7 @@ export function CheckoutForm({
               required
             />
           </Field>
-          <Field label="Email" optional error={fieldErrors.email}>
+          <Field label="Client email" error={fieldErrors.email}>
             <input
               value={form.email}
               onChange={set("email")}
@@ -277,7 +279,9 @@ export function CheckoutForm({
               className={field}
               autoComplete="email"
               maxLength={254}
+              required
             />
+            <p className="text-xs text-white/55">Use the same email for your client login, payment updates and password reset. You will set your own password from a secure invitation.</p>
           </Field>
           <Field label="City" optional error={fieldErrors.city}>
             <input value={form.city} onChange={set("city")} className={field} autoComplete="address-level2" maxLength={120} />

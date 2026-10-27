@@ -6,11 +6,7 @@ import { BUSINESS_CATEGORIES } from "@/lib/domain/page-templates";
 export const enquiryContactFields = {
   name: z.string().trim().min(1, "Please enter your name.").max(120),
   phone: z.string().trim().min(1, "Please enter your phone number.").refine((v) => parsePhone(v) !== null, PHONE_HELP),
-  email: z
-    .string()
-    .trim()
-    .max(254)
-    .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email or leave it empty."),
+  email: z.string().trim().min(1, "Client email is required for account setup and project updates.").max(254).email("Enter a valid email address."),
   businessName: z.string().trim().max(160),
   category: z.union([z.enum(BUSINESS_CATEGORIES), z.literal("")]),
   city: z.string().trim().max(120),

@@ -155,7 +155,7 @@ describe("commission split 30 / 30 / 15 / 25", () => {
     });
     const order = await t.rpc<{ project_id: string; payment_id: string }>("service", "create_instant_order", {
       p_package_slug: slug, p_extra_pages: 0, p_addons: "{}", p_expected_total: 400000,
-      p_customer: { name: "Direct Client", phone: "+91 81234 56789", email: "", business_name: "Direct Gym", category: "gym_fitness", city: "Pune", message: "" },
+      p_customer: { name: "Direct Client", phone: "+91 81234 56789", email: "direct@example.com", business_name: "Direct Gym", category: "gym_fitness", city: "Pune", message: "" },
       p_template: {}, p_referral_code: null, p_ip_hash: null,
     });
     const [p] = await t.admin<{ acquisition: string; referral_agent_id: string | null; owner_role: string }>(

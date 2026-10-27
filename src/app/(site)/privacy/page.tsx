@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       </p>
       <h2>Information we collect</h2>
       <ul>
-        <li>Details you enter in the quote form: name, phone number, and optionally email, business name, city, the service and design you are interested in, and your message.</li>
+        <li>Details you enter in the quote form: name, phone number and email, plus any optional business name, city, the service and design you are interested in, and your message. We use the email you provide for project account setup and updates if you proceed.</li>
         <li>If you apply for a role, the contact, city and education details you provide, plus any optional age, gender, experience or portfolio link. Career applications are visible only to authorised managers and founders.</li>
         <li>Project information you or our team add in the client portal, such as requirements, files, support requests and payment records.</li>
         <li>Basic technical data needed to run the website securely, such as a one-way hashed network address used to prevent spam. We do not use advertising trackers.</li>

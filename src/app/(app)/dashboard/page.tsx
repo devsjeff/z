@@ -58,6 +58,7 @@ import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOpt
 import { QuietStaffList } from "@/components/workspace/team-activity";
 import { DailyCheckCard } from "@/components/dashboard/daily-check";
 import { getDailyCheck } from "@/lib/queries/daily-check";
+import { ShareDesigns } from "@/components/workspace/share-designs";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -169,6 +170,7 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
             <MapPinned /> Find businesses
           </Link>
         </Button>
+        <ShareDesigns />
       </Greeting>
       <Suspense fallback={null}>
         <Announcements />

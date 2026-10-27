@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import { Check, Copy, ExternalLink, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { bookingShareMessage, bookingWhatsAppUrl } from "@/lib/domain/sales-kit";
@@ -38,12 +38,18 @@ export function PaymentShareActions({
         Amount: <span className="font-semibold text-foreground tabular-nums">{amountLabel}</span>
       </p>
       <p className="break-all rounded-xl border bg-muted/40 px-3 py-3 font-mono text-sm">{url}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Button type="button" size="lg" className="btn-gradient-flow h-14 w-full rounded-xl text-base" onClick={() => void copyLink()}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="default" className="rounded-xl px-4" onClick={() => void copyLink()}>
           {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
           {copied ? "Copied" : "Copy link"}
         </Button>
-        <Button size="lg" variant="outline" className="h-14 w-full rounded-xl border-emerald-600/40 text-base text-emerald-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40" asChild>
+        <Button size="default" variant="outline" className="rounded-xl px-4" asChild>
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="size-5" />
+            Open
+          </a>
+        </Button>
+        <Button size="default" className="rounded-xl bg-[#25d366] px-4 text-[#062b14] shadow-none hover:bg-[#25d366]/90 hover:shadow-sm" asChild>
           <a href={waHref} target="_blank" rel="noopener noreferrer">
             <MessageCircle className="size-5" />
             Share on WhatsApp

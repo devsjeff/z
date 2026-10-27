@@ -6,6 +6,7 @@ import { useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Check,
   ChefHat,
@@ -1000,19 +1001,19 @@ export function IntakeWizard({
         </CardContent>
       </Card>
 
-      {/* Navigation */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+      {/* Navigation — sits above the tab bar; right padding keeps Continue clear of the Help FAB */}
+      <div className="sticky z-10 -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto border-t bg-background/95 px-4 py-3 pr-[4.75rem] backdrop-blur bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:pr-[8rem] md:static md:bottom-auto md:mx-0 md:border-0 md:bg-transparent md:p-0 md:pr-0">
         {step > 0 && (
-          <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={busy}>
+          <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={busy} className="h-12 px-4 text-base">
             Back
           </Button>
         )}
         {mode !== "correct" && (
-          <Button type="button" variant="ghost" onClick={saveDraft} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={saveDraft} disabled={busy} className="h-12 px-3 text-base">
             Save draft
           </Button>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
           {busy && (
             <span className="flex items-center gap-1 text-sm text-muted-foreground" aria-live="polite">
               <Loader2 className="size-4 animate-spin" />
@@ -1020,12 +1021,14 @@ export function IntakeWizard({
             </span>
           )}
           {isLast ? (
-            <Button type="button" onClick={submitAll} disabled={busy} size="lg">
+            <Button type="button" onClick={submitAll} disabled={busy} size="lg" className="btn-gradient-flow h-12 min-h-12 rounded-xl px-5 text-base">
               {mode === "correct" ? "Save corrections" : salesMode ? "Create fixed-price booking link" : "Submit request"}
+              <ArrowRight className="size-5" />
             </Button>
           ) : (
-            <Button type="button" onClick={next} disabled={busy} size="lg">
+            <Button type="button" onClick={next} disabled={busy} size="lg" className="btn-gradient-flow h-12 min-w-[8.5rem] rounded-xl px-6 text-base">
               Continue
+              <ArrowRight className="size-5" />
             </Button>
           )}
         </div>

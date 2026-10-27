@@ -29,7 +29,16 @@ function greeting(role: Role, name: string): Message {
  * Floating Q&A help panel. Answers come only from the hand-written knowledge
  * base in src/lib/help — no AI model, no network requests.
  */
-export function HelpAssistant({ role, name }: { role: Role; name: string }) {
+export function HelpAssistant({
+  role,
+  name,
+  aboveTabs = false,
+}: {
+  role: Role;
+  name: string;
+  /** Sit above the mobile tab bar (staff app). Portal has no tabs. */
+  aboveTabs?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>(() => [greeting(role, name)]);
@@ -90,12 +99,16 @@ export function HelpAssistant({ role, name }: { role: Role; name: string }) {
       <Button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed right-4 bottom-20 z-40 h-11 rounded-full px-4 shadow-lg lg:bottom-4"
+        className={cn(
+          "btn-gradient-flow fixed right-3 z-50 size-14 rounded-full p-0 text-base shadow-lg sm:h-14 sm:w-auto sm:min-w-14 sm:px-5 lg:right-5",
+          aboveTabs ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5" : "bottom-6",
+        )}
         aria-expanded={open}
         aria-controls="help-assistant"
+        aria-label={open ? "Close help" : "Help"}
       >
-        {open ? <X /> : <HelpCircle />}
-        <span>{open ? "Close help" : "Help"}</span>
+        {open ? <X className="size-7" /> : <HelpCircle className="size-7" />}
+        <span className="hidden sm:inline">{open ? "Close" : "Help"}</span>
       </Button>
 
       {open && (
@@ -103,7 +116,12 @@ export function HelpAssistant({ role, name }: { role: Role; name: string }) {
           id="help-assistant"
           role="dialog"
           aria-label="Help assistant"
-          className="fixed right-4 bottom-34 z-40 flex h-[min(560px,calc(100svh-10rem))] lg:bottom-18 lg:h-[min(560px,calc(100svh-6rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl"
+          className={cn(
+            "fixed right-3 z-50 flex w-[min(380px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl lg:right-5",
+            aboveTabs
+              ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))] h-[min(560px,calc(100svh-12.5rem))] lg:bottom-22 lg:h-[min(560px,calc(100svh-7rem))]"
+              : "bottom-24 h-[min(560px,calc(100svh-8rem))]",
+          )}
         >
           <header className="flex items-center justify-between border-b bg-muted/40 px-4 py-3">
             <div className="flex items-center gap-2">

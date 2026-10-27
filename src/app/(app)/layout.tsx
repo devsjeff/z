@@ -85,7 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <TabsWithBadges tabs={tabs} />
         </Suspense>
       )}
-      <HelpAssistant role={user.role} name={user.fullName} />
+      <HelpAssistant role={user.role} name={user.fullName} aboveTabs={Boolean(tabs)} />
     </div>
   );
 }

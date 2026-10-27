@@ -6,19 +6,37 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { bookingShareMessage, bookingWhatsAppUrl } from "@/lib/domain/sales-kit";
 
+type SharePaymentKind = "advance" | "final" | "milestone" | "other";
+
 export function PaymentShareActions({
   url,
   phone,
   businessName,
   amountLabel,
+  kind = "advance",
+  totalLabel,
+  remainingLabel,
+  bookingRule = 3,
 }: {
   url: string;
   phone?: string | null;
   businessName: string;
   amountLabel: string;
+  kind?: SharePaymentKind;
+  totalLabel?: string;
+  remainingLabel?: string;
+  bookingRule?: 1 | 2 | 3;
 }) {
   const [copied, setCopied] = useState(false);
-  const message = bookingShareMessage({ businessName, amount: amountLabel, url });
+  const message = bookingShareMessage({
+    businessName,
+    amount: amountLabel,
+    url,
+    kind,
+    total: totalLabel,
+    remaining: remainingLabel,
+    bookingRule,
+  });
   const waHref = bookingWhatsAppUrl(phone, message);
 
   async function copyLink() {

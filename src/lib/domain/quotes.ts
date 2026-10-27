@@ -110,6 +110,7 @@ export interface PublicQuote {
   reference: string;
   status: QuoteStatus | "expired";
   source: "staff" | "instant";
+  booking_rule: 1 | 2 | 3;
   version: number;
   customer_name: string;
   customer_business: string;

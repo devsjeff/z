@@ -152,14 +152,19 @@ describe("maintenance safety", () => {
 });
 
 describe("booking (advance) amount", () => {
-  it("matches the database: exact 30% for new agreements, legacy rounding for older ones", async () => {
+  it("matches the database: new bookings round about 30% to ₹500 and preserve older rules", async () => {
     const { bookingAmount, bookingRuleOf } = await import("@/lib/domain/payments");
-    expect(bookingAmount(1600000)).toBe(480000);
-    expect(bookingAmount(999999)).toBe(300000);
-    expect(bookingAmount(50000)).toBe(15000);
+    expect(bookingAmount(1600000)).toBe(500000);
+    expect(bookingAmount(900000)).toBe(250000);
+    expect(bookingAmount(500000)).toBe(150000);
+    expect(bookingAmount(50000)).toBe(50000);
+    expect(bookingAmount(1600000, 2)).toBe(480000);
+    expect(bookingAmount(999999, 2)).toBe(300000);
+    expect(bookingAmount(50000, 2)).toBe(15000);
     expect(bookingAmount(1600000, 1)).toBe(500000);
     expect(bookingAmount(50000, 1)).toBe(50000); // legacy INR 1,000 minimum, capped at the total
     expect(bookingAmount(0)).toBe(0);
+    expect(bookingRuleOf({ booking_rule: 3 })).toBe(3);
     expect(bookingRuleOf({ booking_rule: 2 })).toBe(2);
     expect(bookingRuleOf({})).toBe(1); // before the migration: legacy rule
   });

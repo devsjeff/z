@@ -134,7 +134,7 @@ describe("commission split 30 / 30 / 15 / 25", () => {
   it("decides the agent per payment, so a later attribution change never adds commission to money already split", async () => {
     const id = await newProject(1600000);
     await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "direct", p_agent_id: null, p_reason: "Ordered directly on the website" });
-    const booking = await payProject(t, id, manager, founder); // INR 4,800, direct
+    const booking = await payProject(t, id, manager, founder); // INR 5,000, direct
     await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "agent", p_agent_id: otherSales, p_reason: "Agent proved they brought this client" });
     // A refund on the direct booking must not create a commission now that an agent is set.
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: await linkOf(booking), p_refund_id: "rfnd_direct1", p_refund_amount: 100000 }));

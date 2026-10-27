@@ -51,12 +51,12 @@ describe("end-to-end workflow", () => {
       "select referral_agent_id, commission_percent::text, booking_rule from projects where id = $1",
       [projectId],
     );
-    expect(project).toEqual({ referral_agent_id: sales, commission_percent: "30.00", booking_rule: 2 });
+    expect(project).toEqual({ referral_agent_id: sales, commission_percent: "30.00", booking_rule: 3 });
 
     // 3. No work, delivery or commission before money arrives.
     expect(await t.query(sales, "select id from earnings_ledger")).toEqual([]);
 
-    // 4. Booking (exactly 30% of INR 16,000) confirmed by the provider, then the team builds.
+    // 4. Rounded booking payment confirmed by the provider, then the team builds.
     await payProject(t, projectId, manager, founder);
     await t.rpc(manager, "assign_project_team", { p_project_id: projectId, p_developer_ids: `{${dev}}`, p_note: null });
     await t.rpc(dev, "transition_project", { p_project_id: projectId, p_to: "in_progress" });

@@ -59,7 +59,7 @@ describe("no delivery without payment through the official link", () => {
       "select id, status, amount, approved_by from payments where project_id = $1 and kind = 'final'",
       [id],
     );
-    expect(final).toMatchObject({ status: "approved", approved_by: null, amount: 1120000 }); // INR 16,000 − exact 30% booking (INR 4,800)
+    expect(final).toMatchObject({ status: "approved", approved_by: null, amount: 1100000 }); // INR 16,000 − rounded booking payment (INR 5,000)
     const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
     await t.rpc("service", "attach_payment_link", {
       p_payment_id: final.id,
@@ -108,7 +108,7 @@ describe("no delivery without payment through the official link", () => {
     await payProject(t, id, manager, founder);
     await t.rpc(manager, "assign_project", { p_project_id: id, p_developer_id: dev });
     await expectDbError(t.rpc(manager, "request_payment", {
-      p_project_id: id, p_kind: "final", p_amount: 1120000, p_currency: "INR", p_description: "Too early", p_notify_customer: false,
+      p_project_id: id, p_kind: "final", p_amount: 1100000, p_currency: "INR", p_description: "Too early", p_notify_customer: false,
     }), /after the manager approves the preview/);
     await expectDbError(t.rpc(manager, "request_payment", {
       p_project_id: id, p_kind: "advance", p_amount: 400000, p_currency: "INR", p_description: "Wrong amount", p_notify_customer: false,
@@ -166,7 +166,7 @@ describe("no delivery without payment through the official link", () => {
       "select id, status, approved_by, amount from payments where project_id = $1 and kind = 'final'",
       [id],
     );
-    expect(final).toMatchObject({ status: "awaiting_approval", approved_by: null, amount: 1220000 }); // INR 16,000 − (INR 4,800 − INR 1,000 refunded)
+    expect(final).toMatchObject({ status: "awaiting_approval", approved_by: null, amount: 1200000 }); // INR 16,000 − (INR 5,000 − INR 1,000 refunded)
     await expectDbError(t.rpc(manager, "review_payment_request", {
       p_payment_id: final.id,
       p_approve: true,

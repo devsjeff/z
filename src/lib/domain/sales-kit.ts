@@ -1,5 +1,6 @@
 import type { BusinessCategory } from "@/lib/domain/page-templates";
 import { parsePhone } from "@/lib/domain/contact";
+import { bookingRuleDescription } from "@/lib/domain/payments";
 
 /**
  * The sales kit: where to find clients, what to say, and ready-made WhatsApp
@@ -68,14 +69,14 @@ export const CALL_SCRIPT: Record<KitLang, { step: string; say: string }[]> = {
     { step: "Ask", say: "Do customers find you on Google? Do you have a website now?" },
     { step: "Explain", say: "We make simple, mobile-friendly websites for businesses like yours, with your photos, timings and a WhatsApp button. Websites start from {from}." },
     { step: "Offer", say: "Can I send you a few sample designs on WhatsApp? You can see them in one minute." },
-    { step: "Close", say: "If you like one, I'll help you fill the details. You pay ZEP directly through a secure link — 30% first, the rest after you approve the preview." },
+    { step: "Close", say: "If you like one, I'll help you fill the details. You pay ZEP directly through a secure link — about 30%, rounded to the nearest ₹500, before work starts; the exact remaining balance is due after preview approval." },
   ],
   hi: [
     { step: "नमस्ते", say: "नमस्ते, क्या मैं {business} के मालिक से बात कर रहा/रही हूँ? मैं ZEP Tech Solution से {me} बोल रहा/रही हूँ।" },
     { step: "पूछें", say: "क्या ग्राहक आपको Google पर ढूँढ पाते हैं? क्या अभी आपकी वेबसाइट है?" },
     { step: "समझाएँ", say: "हम आप जैसे बिज़नेस के लिए आसान, मोबाइल पर चलने वाली वेबसाइट बनाते हैं — आपकी फ़ोटो, समय और WhatsApp बटन के साथ। वेबसाइट {from} से शुरू होती है।" },
     { step: "ऑफ़र", say: "क्या मैं आपको WhatsApp पर कुछ सैंपल डिज़ाइन भेजूँ? एक मिनट में देख लेंगे।" },
-    { step: "बात पक्की", say: "कोई पसंद आए तो मैं जानकारी भरने में मदद करूँगा/करूँगी। पेमेंट आप सीधे ZEP को सुरक्षित लिंक से करेंगे — पहले 30%, बाक़ी प्रीव्यू पसंद आने के बाद।" },
+    { step: "बात पक्की", say: "कोई पसंद आए तो मैं जानकारी भरने में मदद करूँगा/करूँगी। पेमेंट आप सीधे ZEP के सुरक्षित लिंक से करेंगे — काम शुरू होने से पहले लगभग 30%, ₹500 के नज़दीकी चरण में; बाकी सटीक राशि प्रीव्यू मंज़ूर होने के बाद।" },
   ],
 };
 
@@ -146,10 +147,29 @@ export function whatsappUrl(phone: string, text: string): string {
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
 }
 
-/** Short client-facing booking message. Never include commission or discount. */
-export function bookingShareMessage(v: { businessName: string; amount: string; url: string }): string {
+/** Short client-facing payment message. Never include commission or discount. */
+export function bookingShareMessage(v: {
+  businessName: string;
+  amount: string;
+  url: string;
+  kind?: "advance" | "final" | "milestone" | "other";
+  total?: string;
+  remaining?: string;
+  bookingRule?: 1 | 2 | 3;
+}): string {
   const business = v.businessName.trim() || "your business";
-  return `Namaste, website booking for ${business} is ready.\nAmount: ${v.amount}\nPay only on this secure ZEP link:\n${v.url}\nNever pay a person, UPI ID or QR code.\n\nनमस्ते, ${business} की वेबसाइट बुकिंग तैयार है। राशि: ${v.amount}\nपेमेंट सिर्फ़ इस सुरक्षित ZEP लिंक से करें:\n${v.url}`;
+  const kind = v.kind ?? "advance";
+  const amountDescription = kind === "advance"
+    ? `Booking payment (${bookingRuleDescription(v.bookingRule ?? 3)})`
+    : kind === "final" ? "Final balance (exact remaining amount)"
+    : kind === "milestone" ? "Project milestone payment"
+    : "Project payment";
+  const totalLine = v.total ? `Agreed project total: ${v.total}.` : "";
+  const remainingLine = kind === "advance" && v.remaining
+    ? `The final payment will be the exact remaining balance: ${v.remaining} (not rounded).`
+    : "";
+  const opening = kind === "final" ? "Final payment for" : kind === "advance" ? "Website booking for" : "Project payment for";
+  return `Namaste, ${opening} ${business} is ready.\n${amountDescription}: ${v.amount}\n${totalLine}\n${remainingLine}\nPay only on this secure ZEP link:\n${v.url}\nNever pay a person, UPI ID or QR code.\n\nनमस्ते, ${business} की वेबसाइट पेमेंट तैयार है। राशि: ${v.amount}\nपेमेंट सिर्फ़ इस सुरक्षित ZEP लिंक से करें:\n${v.url}`;
 }
 
 /**

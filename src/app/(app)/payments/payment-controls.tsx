@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/forms/native-select";
 import { ActionDialog, useServerAction } from "@/components/forms/action-dialog";
-import { PAYMENT_KIND_LABELS, PAYMENT_KINDS, type PaymentKind } from "@/lib/domain/payments";
+import { bookingRuleDescription, PAYMENT_KIND_LABELS, PAYMENT_KINDS, type PaymentKind } from "@/lib/domain/payments";
 import { formatMoney, parseMajorToSubunits, subunitsToMajorString } from "@/lib/domain/money";
 import {
   cancelPaymentAction,
@@ -104,15 +104,17 @@ export function RequestPaymentDialog({
   projectId,
   kind,
   amount,
+  bookingRule = 3,
 }: {
   projectId: string;
   kind: "advance" | "final";
   amount: number;
+  bookingRule?: 1 | 2 | 3;
 }) {
   const label = kind === "advance" ? "Request booking payment" : "Request final balance";
   const description =
     kind === "advance"
-      ? `Request the approved booking amount of ${formatMoney(amount)}. The founder must approve it before a secure link is created.`
+      ? `Request the booking amount (${bookingRuleDescription(bookingRule)}) of ${formatMoney(amount)}. The founder must approve it before a secure link is created.`
       : `Request the exact remaining balance of ${formatMoney(amount)} after preview approval. The founder must approve it before a secure link is created.`;
   return (
     <ActionDialog
@@ -130,7 +132,7 @@ export function RequestPaymentDialog({
           amount: subunitsToMajorString(amount),
           description:
             kind === "advance"
-              ? "Booking payment — about 30%, rounded to nearest ₹1,000"
+              ? `Booking payment — ${bookingRuleDescription(bookingRule)}`
               : "Final balance after preview approval",
           notifyCustomer: true,
         })

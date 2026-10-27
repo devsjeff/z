@@ -131,7 +131,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
               )}
               {quote.status === "accepted" && <IssueLinkButton quoteId={quote.id} label="New link (to pay)" />}
               {can(user.role, "payment.request") && canRequestBooking && (
-                <RequestQuotePaymentDialog quoteId={quote.id} kind="advance" amount={bookingAmount(total, quote.project ? bookingRuleOf(quote.project) : 2)} />
+                <RequestQuotePaymentDialog quoteId={quote.id} kind="advance" amount={bookingAmount(total, quote.project ? bookingRuleOf(quote.project) : 3)} />
               )}
               {can(user.role, "payment.request") && canRequestFinal && (
                 <RequestQuotePaymentDialog quoteId={quote.id} kind="final" amount={total - received} />

@@ -113,7 +113,7 @@ export function RequestQuotePaymentDialog({
         </Button>
       }
       title={label}
-      description={`${kind === "advance" ? "About 30%, rounded to the nearest ₹1,000" : "The remaining written project balance"}. The founder approves the request before a secure payment link is created. Amount: ₹${subunitsToMajorString(amount)}.`}
+      description={`${kind === "advance" ? "The agreed booking amount (about 30%, based on the project terms)" : "The exact remaining written project balance"}. The founder approves the request before a secure payment link is created. Amount: ₹${subunitsToMajorString(amount)}.`}
       confirmLabel="Send to founder for approval"
       onConfirm={() => requestQuotePaymentAction(quoteId, { kind, amount: subunitsToMajorString(amount), description: label })}
     />

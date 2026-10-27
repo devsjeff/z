@@ -113,8 +113,8 @@ describe("payment requests and approval", () => {
     expect(summary[0]).not.toHaveProperty("amount");
     expect(summary[0]).toHaveProperty("payment_link_url", null);
     const salesSummary = await t.rpc<Record<string, unknown>[]>(sales, "get_project_payment_summaries", { p_project_id: projectId });
-    expect(salesSummary).toContainEqual(expect.objectContaining({ id, payment_link_url: "https://rzp.io/i/test" }));
-    expect(salesSummary[0]).not.toHaveProperty("amount");
+    const salesPayment = salesSummary.find((row) => row.id === id);
+    expect(salesPayment).toMatchObject({ payment_link_url: "https://rzp.io/i/test", amount: 500000, currency: "INR" });
     await expectDbError(t.rpc(dev, "get_project_payment_summaries", { p_project_id: "00000000-0000-0000-0000-000000000000" }), /Project not found/);
     expect(await t.query(sales, "select id from payment_webhook_events")).toEqual([]);
     expect(await t.query(sales, "select id from refund_requests")).toEqual([]);

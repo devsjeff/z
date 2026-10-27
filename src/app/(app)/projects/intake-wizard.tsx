@@ -92,6 +92,7 @@ import {
 } from "./actions";
 import { EMPTY_INTAKE, type IntakeFormValues } from "@/lib/validation/intake-form";
 import { formatMoney } from "@/lib/domain/money";
+import { bookingAmount, bookingRuleDescription } from "@/lib/domain/payments";
 import { PaymentShareActions } from "@/components/payments/payment-share-actions";
 
 export type { IntakeFormValues };
@@ -230,8 +231,10 @@ export function IntakeWizard({
     paymentUrl: string;
     amount: number;
     currency: string;
+    clientInviteSent: boolean;
   } | null>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
+  const confirmationRef = useRef<HTMLButtonElement>(null);
 
   const form = useForm<IntakeFormValues>({ defaultValues: initialValues, mode: "onTouched" });
   const { register, setValue, setError, clearErrors, getValues, formState } = form;
@@ -257,6 +260,10 @@ export function IntakeWizard({
     if (title === "Client") {
       const r = clientSchema.safeParse(draft);
       if (!r.success) return applyIssues(r.error.issues), false;
+      if (salesMode && !draft.email) {
+        setError("email", { type: "required", message: "Enter the client's email so we can invite them to set up a secure portal account." });
+        return false;
+      }
     }
     if (title === "Design") {
       const r = designSchema.safeParse({ ...draft, category: draft.category || undefined });
@@ -290,6 +297,13 @@ export function IntakeWizard({
   function goTo(next: number) {
     setStep(next);
     formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function focusConfirmation() {
+    const checkbox = confirmationRef.current;
+    if (!checkbox) return;
+    checkbox.scrollIntoView({ behavior: "smooth", block: "center" });
+    checkbox.focus({ preventScroll: true });
   }
 
   function next() {
@@ -474,7 +488,13 @@ export function IntakeWizard({
     for (const title of steps.map((s) => s.title)) {
       if (!validateStep(title)) {
         goTo(steps.findIndex((s) => s.title === title));
-        toast.error("Some details need attention before submitting.");
+        if (title === "Review" && !getValues("confirmed")) {
+          setStep(steps.findIndex((s) => s.title === title));
+          requestAnimationFrame(focusConfirmation);
+          toast.error("Please check the confirmation box after reviewing the project details.");
+        } else {
+          toast.error("Some details need attention before submitting.");
+        }
         return;
       }
     }
@@ -512,6 +532,7 @@ export function IntakeWizard({
           paymentUrl: result.data.paymentUrl,
           amount: result.data.amount,
           currency: result.data.currency,
+          clientInviteSent: result.data.clientInviteSent,
         });
         formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
@@ -539,7 +560,7 @@ export function IntakeWizard({
               <div className="grid gap-1">
                 <h2 className="text-xl font-semibold">Booking link ready</h2>
                 <p className="text-sm text-muted-foreground">
-                  Send this secure ZEP payment page to {values.businessName || "the client"}. Work starts after the payment is confirmed. Never send your own UPI, QR code or personal account.
+                  Send this secure ZEP payment page to {values.businessName || "the client"}. The client has also been invited to set their own password and follow the project in the portal. Work starts after payment is confirmed. Never send your own UPI, QR code or personal account.
                 </p>
               </div>
             </div>
@@ -548,7 +569,15 @@ export function IntakeWizard({
               phone={values.phone}
               businessName={values.businessName}
               amountLabel={formatMoney(bookingShare.amount, bookingShare.currency)}
+              kind="advance"
+              totalLabel={selectedPackagePrice == null ? undefined : formatMoney(selectedPackagePrice)}
+              remainingLabel={selectedPackagePrice == null ? undefined : formatMoney(selectedPackagePrice - bookingShare.amount)}
             />
+            <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+              {bookingShare.clientInviteSent
+                ? `A secure account setup invitation was sent to ${values.email}. The client creates their own password from that email.`
+                : `The existing client account for ${values.email} can now follow this project in the portal.`}
+            </p>
             <Button type="button" variant="outline" className="h-12 w-full rounded-xl text-base sm:w-auto" onClick={() => router.push(`/projects/${bookingShare.projectId}`)}>
               Open project
               <ArrowRight className="size-5" />
@@ -646,8 +675,15 @@ export function IntakeWizard({
                 <Field label="Phone / WhatsApp number" hi="फ़ोन / व्हाट्सऐप नंबर" required error={errors.phone?.message} htmlFor="phone" hint={PHONE_HELP}>
                   <Input id="phone" type="tel" inputMode="tel" autoComplete="off" {...register("phone")} placeholder="98765 43210" maxLength={25} className="h-11 text-base" />
                 </Field>
-                <Field label="Email" hi="ईमेल" error={errors.email?.message} htmlFor="email">
-                  <Input id="email" type="email" {...register("email")} placeholder="Optional" maxLength={254} />
+                <Field
+                  label="Email"
+                  hi="ईमेल"
+                  required={salesMode}
+                  error={errors.email?.message}
+                  htmlFor="email"
+                  hint={salesMode ? "Required for the secure client portal invitation. The client sets their own password." : undefined}
+                >
+                  <Input id="email" type="email" autoComplete="email" {...register("email")} placeholder={salesMode ? "client@example.com" : "Optional"} maxLength={254} required={salesMode} />
                 </Field>
                 <Field label="City / town" hi="शहर" error={errors.city?.message} htmlFor="city">
                   <Input id="city" {...register("city")} placeholder="Optional" maxLength={120} />
@@ -978,6 +1014,17 @@ export function IntakeWizard({
 
           {stepTitle === "Review" && (
             <div className="grid gap-6">
+              {mode !== "correct" && !values.confirmed && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="sticky top-2 z-10 w-full justify-between rounded-xl border border-primary/40 shadow-md"
+                  onClick={focusConfirmation}
+                >
+                  <span>Scroll down to confirm the details</span>
+                  <ArrowDown className="size-5 text-primary" />
+                </Button>
+              )}
               <ReviewSection title="Client" onEdit={() => goTo(0)}>
                 <ReviewItem label="Business">{values.businessName}</ReviewItem>
                 <ReviewItem label="Category">{values.category ? CATEGORY_LABELS[values.category] : "—"}</ReviewItem>
@@ -1009,6 +1056,16 @@ export function IntakeWizard({
                 <ReviewItem label="Priority">{PRIORITY_LABELS[values.priority]}</ReviewItem>
                 <ReviewItem label="Package">{values.packageName || "—"}</ReviewItem>
                 <ReviewItem label="Fixed website price">{selectedPackagePrice != null ? formatPackagePrice(selectedPackagePrice) : "Choose a priced design"}</ReviewItem>
+                {salesMode && selectedPackagePrice != null && (
+                  <>
+                    <ReviewItem label={`Booking payment (${bookingRuleDescription(3)})`}>
+                      {formatMoney(bookingAmount(selectedPackagePrice))}
+                    </ReviewItem>
+                    <ReviewItem label="Final balance (exact remainder)">
+                      {formatMoney(selectedPackagePrice - bookingAmount(selectedPackagePrice))}
+                    </ReviewItem>
+                  </>
+                )}
                 <ReviewItem label="Reference links">{values.referenceUrlsText.trim() ? values.referenceUrlsText.split(/\r?\n/).filter(Boolean).length : "None"}</ReviewItem>
                 <ReviewItem label="Notes">{values.requirements ? `${values.requirements.slice(0, 120)}${values.requirements.length > 120 ? "…" : ""}` : "—"}</ReviewItem>
               </ReviewSection>
@@ -1026,8 +1083,9 @@ export function IntakeWizard({
                 </Field>
               ) : (
                 <div className="grid gap-1">
-                  <label className="flex items-start gap-3 rounded-xl border p-4">
+                  <label className={cn("flex items-start gap-3 rounded-xl border p-4", errors.confirmed && "border-destructive bg-destructive/5")}>
                     <Checkbox
+                      ref={confirmationRef}
                       checked={values.confirmed}
                       onCheckedChange={(v) => {
                         setValue("confirmed", v === true, { shouldDirty: true });
@@ -1051,31 +1109,41 @@ export function IntakeWizard({
       </Card>
 
       {/* Navigation — sits above the tab bar; right padding keeps Continue clear of the Help FAB */}
-      <div className="sticky z-10 -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto border-t bg-background/95 px-4 py-3 pr-[4.75rem] backdrop-blur bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:pr-[8rem] md:static md:bottom-auto md:mx-0 md:border-0 md:bg-transparent md:p-0 md:pr-0">
-        {step > 0 && (
-          <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={busy} className="h-12 px-4 text-base">
-            Back
-          </Button>
-        )}
-        {mode !== "correct" && (
-          <Button type="button" variant="ghost" onClick={saveDraft} disabled={busy} className="h-12 px-3 text-base">
-            Save draft
-          </Button>
-        )}
-        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+      <div className="sticky z-10 -mx-4 grid grid-cols-2 gap-2 border-t bg-background/95 px-4 py-3 pr-[4.75rem] backdrop-blur bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:pr-[8rem] md:static md:mx-0 md:flex md:items-center md:border-0 md:bg-transparent md:p-0">
+        <div className="col-span-2 flex items-center gap-2 md:col-span-1">
+          {step > 0 && (
+            <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={busy} className="h-11 px-4">
+              Back
+            </Button>
+          )}
+          {mode !== "correct" && (
+            <Button type="button" variant="ghost" onClick={saveDraft} disabled={busy} className="h-11 px-3">
+              Save draft
+            </Button>
+          )}
           {busy && (
-            <span className="flex items-center gap-1 text-sm text-muted-foreground" aria-live="polite">
+            <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground md:ml-0 md:text-sm" aria-live="polite">
               <Loader2 className="size-4 animate-spin" />
               {busyLabel}
             </span>
           )}
+        </div>
+        <div className="col-span-2 min-w-0 md:col-span-1 md:ml-auto">
           {isLast ? (
-            <Button type="button" onClick={submitAll} disabled={busy} size="lg" className="btn-gradient-flow h-12 min-h-12 rounded-xl px-5 text-base">
-              {mode === "correct" ? "Save corrections" : salesMode ? "Create fixed-price booking link" : "Submit request"}
-              <ArrowRight className="size-5" />
+            <Button
+              type="button"
+              onClick={submitAll}
+              disabled={busy}
+              size="lg"
+              aria-label={mode === "correct" ? "Save corrections" : salesMode ? "Create fixed-price booking link" : "Submit request"}
+              className="btn-gradient-flow h-11 w-full min-w-0 rounded-xl px-3 text-sm sm:text-base md:w-auto md:px-5"
+            >
+              <span className="sm:hidden">{mode === "correct" ? "Save corrections" : salesMode ? "Create booking link" : "Submit request"}</span>
+              <span className="hidden sm:inline">{mode === "correct" ? "Save corrections" : salesMode ? "Create fixed-price booking link" : "Submit request"}</span>
+              <ArrowRight className="size-5 shrink-0" />
             </Button>
           ) : (
-            <Button type="button" onClick={next} disabled={busy} size="lg" className="btn-gradient-flow h-12 min-w-[8.5rem] rounded-xl px-6 text-base">
+            <Button type="button" onClick={next} disabled={busy} size="lg" className="btn-gradient-flow h-11 w-full rounded-xl px-5 md:w-auto">
               Continue
               <ArrowRight className="size-5" />
             </Button>

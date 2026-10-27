@@ -21,7 +21,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl shadow-black/30 sm:p-8">{children}</div>
         </div>
-        <p className="text-center text-xs text-muted-foreground">© ZEP Tech Solution · Accounts are created by the founder or a manager.</p>
+        <p className="text-center text-xs text-muted-foreground">© ZEP Tech Solution · Client accounts are created by secure invitation; staff accounts are managed by the founder or a manager.</p>
       </div>
       <div className="relative hidden overflow-hidden bg-[#0d0719] lg:block">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(124,58,237,0.45),transparent_55%),radial-gradient(circle_at_85%_80%,rgba(47,107,255,0.35),transparent_50%)]" />

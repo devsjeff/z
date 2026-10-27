@@ -52,8 +52,9 @@ import { ClientTracker, type TrackedClient } from "@/components/workspace/client
 import { getSalesKit } from "@/lib/queries/sales-kit";
 import { DashboardActionCenter, type DashboardAction } from "@/components/dashboard/action-center";
 import { getAppOrigin } from "@/lib/app-url";
-import { zepPayPage } from "@/lib/domain/payments";
-import { whatsappMessage, whatsappUrl } from "@/lib/domain/sales-kit";
+import { bookingRuleDescription, bookingRuleOf, zepPayPage } from "@/lib/domain/payments";
+import { bookingShareMessage, bookingWhatsAppUrl } from "@/lib/domain/sales-kit";
+import { formatMoney } from "@/lib/domain/money";
 import { AnnouncementComposer, ProjectNoteComposer, TaskComposer, type PersonOption } from "@/components/workspace/composers";
 import { QuietStaffList } from "@/components/workspace/team-activity";
 import { DailyCheckCard } from "@/components/dashboard/daily-check";
@@ -212,7 +213,7 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
     getMyTasks(),
     supabase
       .from("projects")
-      .select("id, reference, status, client:clients(contact_name, business_name, phone)")
+      .select("id, reference, status, quote_amount, booking_rule, client:clients(contact_name, business_name, phone)")
       .eq("sales_agent_id", user.id)
       .not("status", "in", "(completed,cancelled)")
       .order("updated_at", { ascending: false })
@@ -224,6 +225,8 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
     id: string;
     reference: string;
     status: string;
+    quote_amount: number | null;
+    booking_rule: number;
     client: { contact_name: string | null; business_name: string; phone: string | null } | null;
   };
   const projects = (projectResult.data ?? []) as unknown as ProjectRow[];
@@ -233,45 +236,59 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
 
   if (dueProjects.length) {
     const origin = await getAppOrigin().catch(() => "");
-    const leadRows = await supabase.from("leads").select("id, project_id").in("project_id", dueProjects.map((project) => project.id));
-    const leadByProject = new Map((leadRows.data ?? []).map((lead) => [lead.project_id, lead.id]));
     const linkResults = await Promise.all(
       dueProjects.map(async (project) => {
         const { data } = await supabase.rpc("get_project_payment_summaries", { p_project_id: project.id });
-        const rows = (data ?? []) as { id: string; kind: string; payment_link_url: string | null }[];
+        const rows = (data ?? []) as { id: string; kind: string; payment_link_url: string | null; amount?: number; currency?: string }[];
         const payment = rows.find((row) => row.payment_link_url);
-        return { project, payment, leadId: leadByProject.get(project.id) };
+        return { project, payment };
       }),
     );
 
-    for (const { project, payment, leadId } of linkResults) {
+    for (const { project, payment } of linkResults) {
       const business = project.client?.business_name || project.reference;
       const payUrl = payment && origin ? zepPayPage(origin, payment.id) : null;
       const phone = project.client?.phone?.trim() ?? "";
-      const canWhatsApp = Boolean(phone.replace(/\D/g, "").length >= 10 && payUrl);
       const finalPayment = payment?.kind === "final";
-      const message = payUrl
-        ? whatsappMessage("payment", {
-            name: project.client?.contact_name || business,
-            me: user.fullName.split(" ")[0],
-            link: payUrl,
-            finalPayment,
-            projectReference: project.reference,
+      const bookingRule = bookingRuleOf({ booking_rule: project.booking_rule });
+      const paymentAmount = payment?.amount;
+      const paymentCurrency = payment?.currency;
+      const amountIsValid = typeof paymentAmount === "number"
+        && Number.isSafeInteger(paymentAmount)
+        && paymentAmount > 0
+        && typeof paymentCurrency === "string"
+        && paymentCurrency.length === 3;
+      const projectTotal = project.quote_amount;
+      const totalIsValid = typeof projectTotal === "number" && Number.isSafeInteger(projectTotal) && projectTotal > 0;
+      const message = payUrl && amountIsValid && (finalPayment || totalIsValid)
+        ? bookingShareMessage({
+            businessName: business,
+            amount: formatMoney(paymentAmount, paymentCurrency),
+            total: totalIsValid ? formatMoney(projectTotal) : undefined,
+            remaining: payment?.kind === "advance" && totalIsValid
+              ? formatMoney(Math.max(0, projectTotal - paymentAmount))
+              : undefined,
+            kind: payment?.kind === "advance" || payment?.kind === "final" || payment?.kind === "milestone" ? payment.kind : "other",
+            bookingRule,
+            url: payUrl,
           })
         : null;
+      const canWhatsApp = Boolean(phone.replace(/\D/g, "").length >= 10 && message);
       actions.push({
         id: `payment:${project.id}`,
         kind: "payment",
         title: `${finalPayment ? "Final payment due" : "Booking payment due"} · ${business}`,
         detail: payUrl
-          ? finalPayment
-            ? "The preview is ready. Send the secure link so the team can complete handover after payment is confirmed."
-            : "The secure booking link is ready. Send it to the customer; work starts after payment is confirmed."
+          ? amountIsValid
+            ? finalPayment
+              ? `Exact final balance due: ${formatMoney(paymentAmount, paymentCurrency)}. Share the ZEP link so handover can proceed after payment is confirmed.`
+              : `${bookingRuleDescription(bookingRule)}: ${formatMoney(paymentAmount, paymentCurrency)}. The final balance is the exact remainder.`
+            : "The payment amount is unavailable. Open the project and ask a manager to check it before sharing."
           : "The link needs checking before you contact the customer. Never send a personal payment link.",
-        href: canWhatsApp && message ? whatsappUrl(phone, message) : leadId ? `/leads/${leadId}` : "/leads?owner=me",
-        buttonLabel: canWhatsApp ? "Share payment link on WhatsApp" : payUrl ? "Open client record" : "Check payment link",
+        href: canWhatsApp && message ? bookingWhatsAppUrl(phone, message) : `/projects/${project.id}`,
+        buttonLabel: canWhatsApp ? "Share payment link on WhatsApp" : payUrl ? "Open project to check amount" : "Check payment link",
         external: canWhatsApp,
-        copyText: payUrl ?? undefined,
+        copyText: canWhatsApp ? payUrl ?? undefined : undefined,
       });
     }
   }

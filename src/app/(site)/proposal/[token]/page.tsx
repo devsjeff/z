@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, Clock, CreditCard, FlaskConical, Hourglass, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/domain/money";
-import { bookingAmount } from "@/lib/domain/payments";
+import { bookingAmount, bookingRuleDescription, bookingRuleOf } from "@/lib/domain/payments";
 import type { PublicQuote } from "@/lib/domain/quotes";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getPublicQuote } from "@/lib/queries/public-packages";
@@ -147,7 +147,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
   }
 
   const q = result.quote;
-  const booking = bookingAmount(q.total);
+  const bookingRule = bookingRuleOf({ booking_rule: q.booking_rule });
+  const booking = bookingAmount(q.total, bookingRule);
   const isOrder = q.source === "instant";
   return (
     <div className="mx-auto grid max-w-5xl gap-8 px-4 py-14">
@@ -196,8 +197,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
                 <strong className="text-white">{formatMoney(q.total - booking, q.currency)}</strong>
               </p>
               <p className="text-xs leading-5 text-white/50">
-                The booking amount is about 30%, rounded to the nearest ₹1,000. We hand over the live website after the final
-                payment is confirmed.
+                The booking amount is {bookingRuleDescription(bookingRule)}. The final payment is the exact remaining balance and is due
+                before we hand over the live website.
               </p>
               {!PUBLIC_ONLINE_CHECKOUT_ENABLED && (
                 <p className="text-xs leading-5 text-amber-100/80">A secure payment link will appear here after the request is approved. Accepting this quote does not charge you.</p>

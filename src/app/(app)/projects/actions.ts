@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { fieldErrors, intakeDraftSchema, PRIORITIES, toRpcPayload } from "@/lib/validation/intake";
 import { PROJECT_STATUSES } from "@/lib/domain/project-status";
+import { authEmailRedirect } from "@/lib/app-url";
 import { isSafeGithubRepoUrl, isSafeHttpsUrl } from "@/lib/domain/urls";
 import { getAppOrigin } from "@/lib/app-url";
 import { zepPayPage } from "@/lib/domain/payments";
@@ -51,13 +52,23 @@ export async function saveDraftAction(projectId: string | null, input: unknown):
 
 export async function submitProjectAction(
   projectId: string,
-): Promise<ActionResult<{ paymentId: string; paymentUrl: string; amount: number; currency: string } | undefined>> {
+): Promise<ActionResult<{ paymentId: string; paymentUrl: string; amount: number; currency: string; clientInviteSent: boolean } | undefined>> {
   const auth = await actionUser("project.create");
   if (auth.error) return auth.error;
   if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
   const supabase = await createClient();
 
   if (auth.user.role === "sales") {
+    const { data: setupData, error: setupError } = await supabase.rpc("get_sales_client_setup", { p_project_id: projectId });
+    if (setupError || !setupData) return fail(dbErrorMessage(setupError, "get_sales_client_setup"));
+    const clientSetup = z.object({
+      email: z.email(),
+      full_name: z.string().trim().min(1).max(120),
+      phone: z.string().min(1),
+      existing_user_id: z.uuid().nullable(),
+    }).safeParse(setupData);
+    if (!clientSetup.success) return fail("The client's account details are incomplete. Correct the email and phone before creating the booking link.");
+
     const { data: project } = await supabase
       .from("projects")
       .select("id, status, sales_agent_id, design_mode, template_snapshot")
@@ -77,20 +88,58 @@ export async function submitProjectAction(
     if (!link.ok) {
       return fail(`The fixed price is saved, but the secure payment link is not ready. Do not ask the client to pay yet. ${link.error}`);
     }
-    const { data: payment } = await supabase
-      .from("payments")
-      .select("id, amount, currency")
-      .eq("id", paymentId)
-      .maybeSingle();
+    const admin = createAdminClient();
+    let clientUserId = clientSetup.data.existing_user_id;
+    let clientInviteSent = false;
+    if (!clientUserId) {
+      const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(clientSetup.data.email, {
+        redirectTo: await authEmailRedirect(),
+        data: { full_name: clientSetup.data.full_name },
+      });
+      if (invitationError || !invitation.user) {
+        const detail = invitationError?.message.toLowerCase() ?? "";
+        return fail(detail.includes("already") || invitationError?.status === 422
+          ? "An account already exists for this email but is not linked to a client profile. Ask a manager to resolve it before sharing the payment link."
+          : "The booking link is ready, but the client account invitation could not be sent. Check the Supabase email settings, then retry before sharing.");
+      }
+      clientUserId = invitation.user.id;
+      const { error: profileError } = await admin.rpc("create_staff_profile", {
+        p_user_id: clientUserId,
+        p_email: clientSetup.data.email,
+        p_full_name: clientSetup.data.full_name,
+        p_role: "client",
+        p_phone: clientSetup.data.phone,
+        p_created_by: auth.user.id,
+      });
+      if (profileError) {
+        const { data: attached } = await admin.from("profiles").select("id").eq("id", clientUserId).maybeSingle();
+        if (!attached) await admin.auth.admin.deleteUser(clientUserId);
+        console.error("[projects] client profile creation failed", { code: profileError.code });
+        return fail("The booking link is ready, but the client account could not be set up. Ask a manager to check the account before sharing.");
+      }
+      clientInviteSent = true;
+    }
+
+    const { error: accessError } = await supabase.rpc("grant_sales_client_project_access", {
+      p_project_id: projectId,
+      p_user_id: clientUserId,
+    });
+    if (accessError) {
+      console.error("[projects] client project access grant failed", { code: accessError.code });
+      return fail("The booking link and client account are ready, but portal access could not be granted. Do not share the link yet; retry or ask a manager for help.");
+    }
     const origin = await getAppOrigin();
     return ok(
       {
         paymentId: paymentId as string,
         paymentUrl: zepPayPage(origin, paymentId as string),
-        amount: typeof payment?.amount === "number" ? payment.amount : 0,
-        currency: typeof payment?.currency === "string" ? payment.currency : "INR",
+        amount: link.amount,
+        currency: link.currency,
+        clientInviteSent,
       },
-      "Fixed-price booking link ready. Send it to the client; the team sees the project after payment is verified.",
+      clientInviteSent
+        ? `Booking link ready and client invitation sent to ${clientSetup.data.email}. The client sets their own password; the project appears in their private portal.`
+        : `Booking link ready and linked to the existing client account. The project is now visible in their private portal.`,
     );
   }
 

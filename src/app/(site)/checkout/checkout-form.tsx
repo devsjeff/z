@@ -6,7 +6,7 @@ import { ArrowLeft, Loader2, Lock, ReceiptText } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/domain/money";
-import { bookingAmount } from "@/lib/domain/payments";
+import { bookingAmount, bookingRuleDescription } from "@/lib/domain/payments";
 import { BUSINESS_CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/page-templates";
 import type { PriceBreakdown } from "@/lib/domain/pricing";
 import type { PublicPackage } from "@/lib/domain/quotes";
@@ -336,8 +336,8 @@ export function CheckoutForm({
               </p>
             </div>
             <p className="text-xs leading-5 text-white/55 sm:col-span-2">
-              The booking amount is about 30%, rounded to the nearest ₹1,000. We begin after the payment is confirmed. The
-              remaining balance is due after you review the website preview and before live-site handover.
+              The booking amount is {bookingRuleDescription(3)}. We begin after the payment is confirmed. The remaining balance
+              is the exact remainder after the booking payment and is due after preview approval, before live-site handover.
             </p>
           </div>
           {pkg.terms && <p className="text-xs whitespace-pre-wrap text-white/55">{pkg.terms}</p>}

@@ -75,14 +75,14 @@ describe("commission ledger", () => {
     let rows = await entries(id);
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => r.kind === "commission_earned")).toEqual([
-      { kind: "commission_earned", amount: 144000, rate_percent: "30.00", base_amount: 480000, beneficiary_id: sales, payment_id: advanceId },
+      { kind: "commission_earned", amount: 150000, rate_percent: "30.00", base_amount: 500000, beneficiary_id: sales, payment_id: advanceId },
     ]);
     expect(rows.filter((r) => r.kind === "commission_founder_earned")).toEqual([
-      { kind: "commission_founder_earned", amount: 144000, rate_percent: "30.00", base_amount: 480000, beneficiary_id: founder, payment_id: advanceId },
+      { kind: "commission_founder_earned", amount: 150000, rate_percent: "30.00", base_amount: 500000, beneficiary_id: founder, payment_id: advanceId },
     ]);
 
     // The same provider event delivered again, and a second "paid" event, change nothing.
-    const replay = event({ p_link_id: await linkOf(advanceId), p_amount: 480000 });
+    const replay = event({ p_link_id: await linkOf(advanceId), p_amount: 500000 });
     await t.rpc("service", "apply_payment_event", replay);
     await t.rpc("service", "apply_payment_event", { ...replay, p_event_id: `evt_${crypto.randomUUID()}` });
     expect(await entries(id)).toHaveLength(2);
@@ -98,12 +98,12 @@ describe("commission ledger", () => {
     await t.rpc(founder, "update_app_setting", { p_key: "agent_commission_percent", p_value: 30 });
     rows = await entries(id);
     expect(rows.filter((r) => r.kind === "commission_earned").map((r) => [r.kind, r.amount, r.rate_percent])).toEqual([
-      ["commission_earned", 144000, "30.00"],
-      ["commission_earned", 336000, "30.00"],
+      ["commission_earned", 150000, "30.00"],
+      ["commission_earned", 330000, "30.00"],
     ]);
     expect(rows.filter((r) => r.kind === "commission_founder_earned").map((r) => [r.kind, r.amount, r.rate_percent])).toEqual([
-      ["commission_founder_earned", 144000, "30.00"],
-      ["commission_founder_earned", 336000, "30.00"],
+      ["commission_founder_earned", 150000, "30.00"],
+      ["commission_founder_earned", 330000, "30.00"],
     ]);
     expect(await total(id)).toBe(480000); // 30% of INR 16,000
   });
@@ -111,7 +111,7 @@ describe("commission ledger", () => {
   it("earns nothing for unpaid, failed or partial payments, or direct customers", async () => {
     const id = await newProject();
     const paymentId = await t.rpc<string>(manager, "request_payment", {
-      p_project_id: id, p_kind: "advance", p_amount: 480000, p_currency: "INR", p_description: "Booking", p_notify_customer: false,
+      p_project_id: id, p_kind: "advance", p_amount: 500000, p_currency: "INR", p_description: "Booking", p_notify_customer: false,
     });
     await t.rpc(founder, "review_payment_request", { p_payment_id: paymentId, p_approve: true, p_note: null });
     const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
@@ -126,13 +126,13 @@ describe("commission ledger", () => {
     const direct = await newProject(manager);
     await payProject(t, direct, manager, founder);
     expect((await entries(direct)).filter((r) => r.kind === "commission_founder_earned")).toMatchObject([
-      { amount: 288000, rate_percent: "60.00", base_amount: 480000, beneficiary_id: founder },
+      { amount: 300000, rate_percent: "60.00", base_amount: 500000, beneficiary_id: founder },
     ]);
     expect((await entries(direct)).filter((r) => r.kind === "commission_earned")).toEqual([]);
     expect(await t.admin("select role, sum(amount)::int as amount from payment_allocations where project_id = $1 group by role order by role", [direct])).toEqual([
-      { role: "developer", amount: 120000 },
-      { role: "founder", amount: 288000 },
-      { role: "manager", amount: 72000 },
+      { role: "developer", amount: 125000 },
+      { role: "founder", amount: 300000 },
+      { role: "manager", amount: 75000 },
     ]);
   });
 

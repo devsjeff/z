@@ -65,7 +65,10 @@ interface PaymentForLink {
  * Create the customer-facing payment link for an approved request. actorId is
  * null for website orders whose request was pre-approved by the founder.
  */
-export async function createLinkForPayment(paymentId: string, actorId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function createLinkForPayment(
+  paymentId: string,
+  actorId: string | null,
+): Promise<{ ok: true; amount: number; currency: string } | { ok: false; error: string }> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("payments")
@@ -76,10 +79,14 @@ export async function createLinkForPayment(paymentId: string, actorId: string | 
     .maybeSingle();
   const payment = data as unknown as PaymentForLink | null;
   if (!payment) return { ok: false, error: "Payment not found." };
+  if (!Number.isSafeInteger(payment.amount) || payment.amount <= 0 || !payment.currency) {
+    return { ok: false, error: "This payment has an invalid amount or currency. Ask a Manager or Founder to check it before sharing." };
+  }
+  const ready = () => ({ ok: true as const, amount: payment.amount, currency: payment.currency });
   if (payment.razorpay_payment_link_id) {
     const expired = payment.link_expires_at !== null && Date.parse(payment.link_expires_at) <= Date.now();
     return payment.payment_link_url && !expired && (payment.status === "approved" || payment.status === "created" || payment.status === "authorized" || payment.status === "partially_paid" || payment.status === "paid")
-      ? { ok: true }
+      ? ready()
       : { ok: false, error: "This payment link is missing or expired. Ask a Manager or Founder to check it before sharing another link." };
   }
   if (payment.status !== "approved") {
@@ -105,7 +112,7 @@ export async function createLinkForPayment(paymentId: string, actorId: string | 
       p_expires_at: null,
       p_actor: actorId,
     });
-    return error ? { ok: false, error: "Could not create the simulated link." } : { ok: true };
+    return error ? { ok: false, error: "Could not create the simulated link." } : ready();
   }
 
   if (!isRazorpayConfigured()) {
@@ -146,7 +153,7 @@ export async function createLinkForPayment(paymentId: string, actorId: string | 
       });
       return { ok: false, error: "The link was created but could not be saved. A payment issue was opened." };
     }
-    return { ok: true };
+    return ready();
   } catch (err) {
     const message = err instanceof RazorpayError ? err.message : "Could not reach Razorpay.";
     await admin.rpc("record_payment_link_error", { p_payment_id: payment.id, p_error: message, p_actor: actorId });

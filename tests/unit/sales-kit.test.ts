@@ -55,15 +55,26 @@ describe("sales kit", () => {
     expect(whatsappUrl("98765 43210", "Hi")).toBe("https://wa.me/919876543210?text=Hi");
   });
 
-  it("writes a short booking share message with business, amount and the ZEP URL", async () => {
+  it("writes a booking share message with rounded amount and exact remaining balance", async () => {
     const { bookingShareMessage, bookingWhatsAppUrl } = await import("@/lib/domain/sales-kit");
     const url = "https://app.example.test/pay/link/pay-1";
-    const text = bookingShareMessage({ businessName: "Shree Salon", amount: "₹4,999.00", url });
+    const text = bookingShareMessage({
+      businessName: "Shree Salon",
+      amount: "₹5,000.00",
+      total: "₹16,000.00",
+      remaining: "₹11,000.00",
+      url,
+      bookingRule: 3,
+    });
     expect(text).toContain("Shree Salon");
-    expect(text).toContain("₹4,999.00");
+    expect(text).toContain("₹5,000.00");
+    expect(text).toContain("about 30%, rounded to the nearest ₹500");
+    expect(text).toContain("₹16,000.00");
+    expect(text).toContain("exact remaining balance: ₹11,000.00 (not rounded)");
     expect(text).toContain(url);
     expect(text).toMatch(/नमस्ते/);
     expect(text).not.toMatch(/commission|discount/i);
+    expect(bookingShareMessage({ businessName: "Salon", amount: "₹11,000.00", url, kind: "final" })).toContain("Final balance (exact remaining amount)");
     expect(bookingWhatsAppUrl("98765 43210", text)).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
     expect(bookingWhatsAppUrl(null, "Hi")).toBe("https://wa.me/?text=Hi");
   });

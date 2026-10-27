@@ -138,7 +138,7 @@ export function intakePayload(overrides: { client?: object; project?: object; pa
       priority: "normal",
       package_name: "Standard",
       budget_estimate: 2500000,
-      // INR 16,000; the booking amount is exactly 30%: INR 4,800.
+      // INR 16,000; new agreements round the approximately 30% booking to INR 500 steps.
       quote_amount: 1600000,
       reference_urls: ["https://example.com/inspiration"],
       requirements: "Bright, energetic design.",

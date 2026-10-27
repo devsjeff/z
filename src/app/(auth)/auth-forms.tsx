@@ -110,7 +110,16 @@ export function SignInHint({ hint }: { hint: LoginHint }) {
   );
 }
 
-function FormMessage({ state }: { state: AuthFormState }) {
+function FormMessage({ state, forClient = false }: { state: AuthFormState; forClient?: boolean }) {
+  if (state.signInFailed && forClient) {
+    return (
+      <div role="alert" className="grid gap-3 rounded-2xl border-2 border-amber-400/60 bg-amber-400/10 p-4">
+        <p className="font-extrabold">We could not sign you in.</p>
+        <p className="text-sm text-muted-foreground">Check that you are using the email on your ZEP project and have set your password from the invitation. You can also reset your password or ask your sales representative for help.</p>
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 font-bold text-primary-foreground">Reset password</Link>
+      </div>
+    );
+  }
   if (state.signInFailed) return <SignInHint hint={state.hint ?? "unknown"} />;
   if (state.error) {
     return (
@@ -131,12 +140,12 @@ function FormMessage({ state }: { state: AuthFormState }) {
   return null;
 }
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, forClient = false }: { next?: string; forClient?: boolean }) {
   const [state, action] = useActionState(signInAction, {});
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
-      <FormMessage state={state} />
+      <FormMessage state={state} forClient={forClient} />
       <div className="grid gap-2">
         <Label htmlFor="email" className="text-base">Email · ईमेल</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required autoFocus className="h-12 text-base" />

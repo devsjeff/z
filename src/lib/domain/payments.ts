@@ -86,19 +86,31 @@ export const CLIENT_PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
 };
 
 /** How a project's booking (advance) payment is calculated — projects.booking_rule. */
-export type BookingRule = 1 | 2;
+export type BookingRule = 1 | 2 | 3;
+
+export function bookingRuleDescription(rule: BookingRule): string {
+  if (rule === 1) return "about 30%, rounded to the nearest ₹1,000";
+  if (rule === 2) return "exactly 30%";
+  return "about 30%, rounded to the nearest ₹500";
+}
 
 /**
  * Booking (advance) amount for a written project total, in paise. Mirrors
  * private.project_booking_amount():
- *   rule 2 (all new agreements): exactly 30%, rounded half-up to the paisa;
- *   rule 1 (projects agreed earlier): 30% rounded to the nearest ₹1,000,
- *          ₹1,000 minimum — kept so active contracts never change.
+ *   rule 3 (new agreements): about 30%, rounded to the nearest ₹500,
+ *          ₹500 minimum;
+ *   rule 2 (existing agreements): exactly 30%, rounded half-up to the paisa;
+ *   rule 1 (older agreements): 30% rounded to the nearest ₹1,000,
+ *          ₹1,000 minimum.
  * Never more than the total. The database amount is the one that is charged.
  */
-export function bookingAmount(total: number, rule: BookingRule = 2): number {
+export function bookingAmount(total: number, rule: BookingRule = 3): number {
   if (!Number.isSafeInteger(total) || total <= 0) return 0;
   const thirtyPercent = Math.floor((total * 30 + 50) / 100);
+  if (rule === 3) {
+    const nearestFiveHundred = Math.floor((thirtyPercent + 25_000) / 50_000) * 50_000;
+    return Math.min(total, Math.max(50_000, nearestFiveHundred));
+  }
   if (rule === 2) return Math.min(total, thirtyPercent);
   const nearestThousand = Math.floor((thirtyPercent + 50_000) / 100_000) * 100_000;
   return Math.min(total, Math.max(100_000, nearestThousand));
@@ -106,7 +118,9 @@ export function bookingAmount(total: number, rule: BookingRule = 2): number {
 
 /** A project's rule; projects from before the rule existed use the legacy rule. */
 export function bookingRuleOf(project: { booking_rule?: number | null } | null | undefined): BookingRule {
-  return project?.booking_rule === 2 ? 2 : 1;
+  if (project?.booking_rule === 3) return 3;
+  if (project?.booking_rule === 2) return 2;
+  return 1;
 }
 
 export const REFUND_STATUSES = ["requested", "approved", "rejected", "processing", "processed", "failed"] as const;

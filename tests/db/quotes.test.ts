@@ -276,7 +276,7 @@ describe("quotes", () => {
     expect(sentLog).toHaveLength(1);
 
     const view1 = await t.rpc<Record<string, unknown>>("anon", "get_public_quote", { p_token: token1 });
-    expect(view1).toMatchObject({ status: "sent", version: 1, customer_name: "Meera Shah" });
+    expect(view1).toMatchObject({ status: "sent", version: 1, customer_name: "Meera Shah", booking_rule: 3 });
 
     // Revising needs a reason, creates version 2, and kills the old link.
     await expectDbError(

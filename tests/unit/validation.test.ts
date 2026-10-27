@@ -6,6 +6,7 @@ import {
   intakeDraftSchema,
   intakeSubmitSchema,
   pagesSchema,
+  projectClientSchema,
   toRpcPayload,
 } from "@/lib/validation/intake";
 import { defaultPagesFor, slugify, withUniqueSlugs, DEFAULT_PAGES, BUSINESS_CATEGORIES } from "@/lib/domain/page-templates";
@@ -15,7 +16,7 @@ const futureDate = new Date(Date.now() + 10 * 86400_000).toISOString().slice(0, 
 const validSubmission = {
   contactName: "Asha Rao",
   phone: "+91 98765 43210",
-  email: "",
+  email: "asha@example.com",
   businessName: "Iron Temple Gym",
   category: "gym_fitness",
   city: "",
@@ -61,6 +62,12 @@ describe("client details validation", () => {
 
   it("accepts optional fields when empty", () => {
     expect(clientSchema.safeParse(validSubmission).success).toBe(true);
+  });
+
+  it("requires a valid email before creating or submitting a project", () => {
+    expect(projectClientSchema.safeParse({ ...validSubmission, email: "" }).success).toBe(false);
+    expect(projectClientSchema.safeParse({ ...validSubmission, email: "not-an-email" }).success).toBe(false);
+    expect(projectClientSchema.safeParse(validSubmission).success).toBe(true);
   });
 });
 

@@ -76,6 +76,16 @@ export const clientSchema = z.object({
   referenceUrl: optionalHttpsUrl,
 });
 
+const requiredClientEmailSchema = z
+  .string()
+  .trim()
+  .min(1, "Client email is required for account setup and project updates.")
+  .max(254, "Email is too long.")
+  .pipe(z.email("Enter a valid email address."));
+
+/** Details required to create a project; corrections can still update legacy clients without an email. */
+export const projectClientSchema = clientSchema.extend({ email: requiredClientEmailSchema });
+
 export const pageSchema = z.object({
   name: z
     .string()
@@ -182,7 +192,7 @@ export const designSchema = z
 
 // ---------------------------------------------------------------- full / draft
 
-const submitBase = clientSchema
+const submitBase = projectClientSchema
   .extend(pagesSchema.shape)
   .extend(detailsSchema.shape)
   .extend(confirmationSchema.shape)

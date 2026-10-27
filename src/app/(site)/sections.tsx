@@ -460,7 +460,7 @@ export function SupportSection() {
           <p className="text-white/65">Raise a request, ask a question or book a remote session — everything is handled from one central support desk and tracked until it is solved.</p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg" className="rounded-full px-7">
-              <Link href="/login?next=/portal/support/new">Raise a support request</Link>
+              <Link href="/login?for=client&next=/portal/support/new">Raise a support request</Link>
             </Button>
             <Button asChild size="lg" variant="outline" className={cn(outlineBtn, "px-7")}>
               <Link href="/support-centre">Support centre</Link>

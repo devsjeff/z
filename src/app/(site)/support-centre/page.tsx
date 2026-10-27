@@ -16,13 +16,13 @@ const TICKET_TYPES = [
 ];
 
 const STEPS = [
-  { title: "Log in to your client portal", text: "Use the email and password your ZEP manager gave you." },
+  { title: "Log in to your client portal", text: "Use the email added to your project and the password you set from your secure invitation." },
   { title: "Open Support → New request", text: "Choose the type, the project, and describe the problem." },
   { title: "Track the reply", text: "Our team replies in the same thread. You get a notification on every update." },
 ];
 
 const HELP = [
-  { icon: KeyRound, q: "I forgot my password", a: "On the login page choose “Forgot password?” and we will email you a reset link. Your manager can also send you a new access link." },
+  { icon: KeyRound, q: "I forgot my password", a: "On the client login page choose “Forgot password?” and we will email you a reset link. If your invitation never arrived, contact your ZEP sales representative." },
   { icon: Timer, q: "How fast will you reply?", a: "We look at new requests on working days, most within one business day. Urgent website-down issues are handled first." },
   { icon: CreditCard, q: "How do I pay for a project?", a: "Use the secure payment link on your approved order or written quote. We update payment status only after the payment provider confirms it." },
   { icon: LifeBuoy, q: "I am not a client yet", a: "Fill the free quote form and our team will call you back." },
@@ -44,7 +44,7 @@ export default function SupportCentrePage() {
             </Link>
           </Button>
           <Button asChild size="lg" variant="outline" className="h-12 rounded-full border-white/20 bg-white/5 px-7 text-white hover:bg-white/10 hover:text-white">
-            <Link href="/login">Client login</Link>
+            <Link href="/login?for=client">Client login</Link>
           </Button>
         </div>
       </div>

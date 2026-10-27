@@ -66,4 +66,10 @@ describe("sales client onboarding", () => {
       /client email/,
     );
   });
+
+  it("requires a valid client email before a project can be submitted", async () => {
+    const projectId = await createProject("");
+    await expectDbError(t.rpc(sales, "submit_project", { p_project_id: projectId }), /valid client email/);
+    await expectDbError(createProject("not-an-email"), /valid email address/);
+  });
 });

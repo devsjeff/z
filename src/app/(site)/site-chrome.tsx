@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react";
+import { LogIn, Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { ZepLogo } from "@/components/brand/zep-logo";
 import { Button } from "@/components/ui/button";
 import { COMPANY, SERVICES, siteContact } from "./content";
@@ -43,15 +43,19 @@ export function SiteHeader() {
               {l.label}
             </Link>
           ))}
-          <Link href="/login" className="transition-colors hover:text-white">
-            Login
+          <Link href="/login?for=client" className="transition-colors hover:text-white">
+            Client login
           </Link>
+          <Link href="/login" className="transition-colors hover:text-white">Team login</Link>
         </nav>
         <Button asChild className="ml-auto hidden h-11 rounded-full px-6 text-sm tracking-wide uppercase sm:inline-flex lg:ml-0">
           <Link href="/contact">Get started</Link>
         </Button>
         <Button asChild variant="outline" className="ml-auto h-10 shrink-0 rounded-full px-3 text-sm lg:hidden">
-          <Link href="/login">Login</Link>
+          <Link href="/login?for=client">
+            <LogIn className="size-4 sm:hidden" />
+            <span className="sr-only sm:not-sr-only">Client login</span>
+          </Link>
         </Button>
         <Link href="/designs" className="shrink-0 text-xs font-semibold text-white/85 hover:text-primary sm:text-sm lg:hidden">
           Designs
@@ -65,7 +69,7 @@ export function SiteHeader() {
             <X className="hidden size-5 group-open:block" />
           </summary>
           <div className="absolute right-0 mt-2 grid w-60 gap-1 rounded-2xl border border-white/10 bg-[#1c1331] p-2 shadow-2xl">
-            {[...LINKS.filter((link) => link.href !== "/designs" && link.href !== "/careers"), { href: "/how-we-work", label: "How we work" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
+            {[...LINKS.filter((link) => link.href !== "/designs" && link.href !== "/careers"), { href: "/login?for=client", label: "Client login" }, { href: "/login", label: "Team login" }, { href: "/how-we-work", label: "How we work" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
               <Link key={l.href + l.label} href={l.href} className="rounded-xl px-3 py-2.5 text-sm text-white/85 hover:bg-white/10">
                 {l.label}
               </Link>

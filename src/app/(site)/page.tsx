@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Eye, Smartphone, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, LogIn, Smartphone, Sparkles, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTemplate, SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import {
@@ -70,7 +70,15 @@ export default function HomePage() {
                   <Eye /> Browse {SITE_TEMPLATES.length}+ designs
                 </Link>
               </Button>
+              <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-primary/50 bg-primary/10 px-7 text-base text-white hover:bg-primary/20 hover:text-white">
+                <Link href="/login?for=client">
+                  <LogIn /> Client login
+                </Link>
+              </Button>
             </div>
+            <p className="-mt-3 text-sm text-white/55">
+              Already working with ZEP? Sign in to check your project, payment updates and support.
+            </p>
             <ul className="grid gap-3 pt-2 text-sm text-white/75 sm:grid-cols-2">
               {[
                 { icon: Smartphone, text: "Mobile-first and fast" },

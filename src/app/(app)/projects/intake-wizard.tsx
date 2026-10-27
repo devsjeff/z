@@ -77,6 +77,7 @@ import {
   designSchema,
   detailsSchema,
   pagesSchema,
+  projectClientSchema,
   PRIORITIES,
   PRIORITY_LABELS,
   type IntakeDraft,
@@ -237,7 +238,7 @@ export function IntakeWizard({
   const confirmationRef = useRef<HTMLButtonElement>(null);
 
   const form = useForm<IntakeFormValues>({ defaultValues: initialValues, mode: "onTouched" });
-  const { register, setValue, setError, clearErrors, getValues, formState } = form;
+  const { register, setValue, setError, clearErrors, getValues, setFocus, formState } = form;
   const pages = useFieldArray({ control: form.control, name: "pages" });
   const values = useWatch({ control: form.control }) as IntakeFormValues;
   const errors = formState.errors;
@@ -258,10 +259,10 @@ export function IntakeWizard({
     const v = getValues();
     const draft = toDraft(v);
     if (title === "Client") {
-      const r = clientSchema.safeParse(draft);
-      if (!r.success) return applyIssues(r.error.issues), false;
-      if (salesMode && !draft.email) {
-        setError("email", { type: "required", message: "Enter the client's email so we can invite them to set up a secure portal account." });
+      const r = (mode === "correct" ? clientSchema : projectClientSchema).safeParse(draft);
+      if (!r.success) {
+        applyIssues(r.error.issues);
+        if (r.error.issues.some((issue) => issue.path[0] === "email")) setFocus("email");
         return false;
       }
     }
@@ -487,7 +488,14 @@ export function IntakeWizard({
   function submitAll() {
     for (const title of steps.map((s) => s.title)) {
       if (!validateStep(title)) {
-        goTo(steps.findIndex((s) => s.title === title));
+        const invalidStep = steps.findIndex((s) => s.title === title);
+        goTo(invalidStep);
+        if (title === "Client" && mode !== "correct") {
+          const clientCheck = projectClientSchema.safeParse(toDraft(getValues()));
+          if (!clientCheck.success && clientCheck.error.issues.some((issue) => issue.path[0] === "email")) {
+            requestAnimationFrame(() => setFocus("email"));
+          }
+        }
         if (title === "Review" && !getValues("confirmed")) {
           setStep(steps.findIndex((s) => s.title === title));
           requestAnimationFrame(focusConfirmation);
@@ -678,12 +686,14 @@ export function IntakeWizard({
                 <Field
                   label="Email"
                   hi="ईमेल"
-                  required={salesMode}
+                  required={mode !== "correct"}
                   error={errors.email?.message}
                   htmlFor="email"
-                  hint={salesMode ? "Required for the secure client portal invitation. The client sets their own password." : undefined}
+                  hint={mode === "correct"
+                    ? "This email is used for client portal access and payment updates."
+                    : "Required to continue. Used for client login, payment updates and password reset; the client sets their own password."}
                 >
-                  <Input id="email" type="email" autoComplete="email" {...register("email")} placeholder={salesMode ? "client@example.com" : "Optional"} maxLength={254} required={salesMode} />
+                  <Input id="email" type="email" autoComplete="email" {...register("email")} placeholder="client@example.com" maxLength={254} required={mode !== "correct"} />
                 </Field>
                 <Field label="City / town" hi="शहर" error={errors.city?.message} htmlFor="city">
                   <Input id="city" {...register("city")} placeholder="Optional" maxLength={120} />

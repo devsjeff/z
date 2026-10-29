@@ -340,7 +340,7 @@ export function PortalSection() {
             Track your project <Hl>live</Hl>, from any device
           </h2>
           <p className="text-white/65">
-            After your Sales representative adds your email to the project, ZEP sends a secure invitation to set up a private login. Use that same email for future sign-ins, payment updates and password resets; your portal shows project stages, previews and support requests.
+            After your Sales representative adds your email to the project, your private login is ready: sign in with that email and your phone number (digits only) as the first password, then change it. Use the same email for payment updates and password resets; your portal shows project stages, payments, previews and support requests.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {["Live progress & timeline", "Preview links", "Project requirements", "Bug reports & questions", "Support requests", "Notifications on every update"].map((t) => (

@@ -115,7 +115,7 @@ function FormMessage({ state, forClient = false }: { state: AuthFormState; forCl
     return (
       <div role="alert" className="grid gap-3 rounded-2xl border-2 border-amber-400/60 bg-amber-400/10 p-4">
         <p className="font-extrabold">We could not sign you in.</p>
-        <p className="text-sm text-muted-foreground">Check that you are using the email on your ZEP project and have set your password from the invitation. You can also reset your password or ask your sales representative for help.</p>
+        <p className="text-sm text-muted-foreground">Check that you are using the email on your ZEP project. First time? Your password is your phone number, digits only (e.g. 9876543210). Already changed it? Reset your password or ask your sales representative for help.</p>
         <Link href="/forgot-password" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 font-bold text-primary-foreground">Reset password</Link>
       </div>
     );

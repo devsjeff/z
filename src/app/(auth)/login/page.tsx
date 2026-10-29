@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, KeyRound } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isSupabaseConfigured } from "@/lib/env";
 import { LoginForm } from "../auth-forms";
@@ -21,8 +21,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </h1>
         {forClient ? (
           <div className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm">
-            <p>Use the exact email your ZEP Sales representative added to your project. Set your own password from the secure invitation.</p>
-            <p className="text-muted-foreground">Forgot or never received your password link? Use the reset link below, then check Inbox and Spam. New client accounts are linked to a project by Sales.</p>
+            <p>Use the exact email your ZEP Sales representative added to your project.</p>
+            <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2.5 font-medium">
+              <KeyRound className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                First time? Your password is your phone number, digits only (e.g. 9876543210, without +91 or 0). Change it after you sign in.
+                <span lang="hi" className="mt-0.5 block font-normal text-muted-foreground">पहली बार? पासवर्ड आपका फ़ोन नंबर है (सिर्फ़ अंक, जैसे 9876543210)। लॉग-इन के बाद इसे बदलें।</span>
+              </span>
+            </p>
+            <p className="text-muted-foreground">Forgot your password, or already changed it? Use &ldquo;Forgot password?&rdquo; below with the same email, then check Inbox and Spam.</p>
             <Link href="/create-account" className="font-bold text-primary underline-offset-4 hover:underline">Create or set up a client account</Link>
           </div>
         ) : (

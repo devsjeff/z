@@ -77,3 +77,18 @@ export const INDIAN_STATES = [
   "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir",
   "Ladakh", "Lakshadweep", "Puducherry",
 ] as const;
+
+/**
+ * First password of a client account created by Sales: the client's phone number as digits only.
+ * Indian numbers use the 10-digit national number (e.g. 9876543210, no +91 or leading 0);
+ * international numbers use all digits without the +. Returns null when the phone is not valid.
+ * The client is asked to change it after the first sign-in.
+ */
+export function defaultClientPassword(phone: string | null | undefined): string | null {
+  const parsed = parsePhone(phone);
+  if (!parsed) return null;
+  return parsed.kind === "international" ? parsed.e164.slice(1) : parsed.e164.slice(3);
+}
+
+export const DEFAULT_PASSWORD_HELP =
+  "First sign-in: your password is your phone number, digits only (10-digit Indian mobile, e.g. 9876543210, without +91 or 0). Change it after you sign in.";

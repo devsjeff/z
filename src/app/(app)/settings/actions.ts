@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { authEmailRedirect } from "@/lib/app-url";
+import { clearFirstPasswordFlag } from "@/lib/auth/clear-first-password";
 import { PRIORITIES } from "@/lib/validation/intake";
 import { isValidUpiFormat, normalizeUpi } from "@/lib/domain/upi";
 
@@ -97,6 +98,7 @@ export async function changeOwnPasswordAction(password: string, confirm: string)
     if (msg.includes("same")) return fail("Choose a password different from your current one.");
     return fail("The password could not be changed. Try a longer password, or use the email link.");
   }
+  await clearFirstPasswordFlag(auth.user.id);
   // Revoke every device session, including the session making this request.
   const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
   if (signOutError) console.error("[settings] global sign-out failed after password change", { status: signOutError.status });

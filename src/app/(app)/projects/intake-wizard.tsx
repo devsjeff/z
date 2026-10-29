@@ -38,6 +38,13 @@ import {
   Landmark,
   Shirt,
   Sprout,
+  KeyRound,
+  UserRound,
+  Palette,
+  LayoutList,
+  CalendarClock,
+  Upload,
+  ClipboardCheck,
 } from "lucide-react";
 import { cn } from "cn";
 import type { z } from "zod";
@@ -46,7 +53,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/forms/native-select";
 import { createClient } from "@/lib/supabase/client";
@@ -67,7 +73,7 @@ import {
   validateUploadMeta,
   type AssetKind,
 } from "@/lib/domain/uploads";
-import { INDIAN_STATES, PHONE_HELP } from "@/lib/domain/contact";
+import { defaultClientPassword, INDIAN_STATES, PHONE_HELP } from "@/lib/domain/contact";
 import { demoPath, getTemplate, isTemplateAllowedFor, templatePageEntries, templateTier, WEBSITE_TIER_LABELS } from "@/lib/site-templates/catalog";
 import type { SiteTemplate, WebsiteTier } from "@/lib/site-templates/types";
 import { TemplateGallery } from "@/components/site-templates/template-gallery";
@@ -139,12 +145,12 @@ const CATEGORY_ICONS: Record<BusinessCategory, React.ComponentType<{ className?:
 };
 
 const STEPS = [
-  { title: "Client", description: "Who is the client?" },
-  { title: "Design", description: "Choose a website design with the client" },
-  { title: "Pages", description: "Which pages does the website need?" },
-  { title: "Details", description: "Deadline, priority and reference links" },
-  { title: "Files", description: "Logo and reference photos" },
-  { title: "Review", description: "Check and submit" },
+  { title: "Client", description: "Who is the client?", icon: UserRound },
+  { title: "Design", description: "Choose a website design with the client", icon: Palette },
+  { title: "Pages", description: "Which pages does the website need?", icon: LayoutList },
+  { title: "Details", description: "Deadline, priority and reference links", icon: CalendarClock },
+  { title: "Files", description: "Logo and reference photos", icon: Upload },
+  { title: "Review", description: "Check and submit", icon: ClipboardCheck },
 ] as const;
 
 
@@ -233,6 +239,7 @@ export function IntakeWizard({
     amount: number;
     currency: string;
     clientInviteSent: boolean;
+    clientAccess: "phone" | "email" | "existing";
   } | null>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
   const confirmationRef = useRef<HTMLButtonElement>(null);
@@ -541,6 +548,7 @@ export function IntakeWizard({
           amount: result.data.amount,
           currency: result.data.currency,
           clientInviteSent: result.data.clientInviteSent,
+          clientAccess: result.data.clientAccess,
         });
         formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
@@ -568,7 +576,7 @@ export function IntakeWizard({
               <div className="grid gap-1">
                 <h2 className="text-xl font-semibold">Booking link ready</h2>
                 <p className="text-sm text-muted-foreground">
-                  Send this secure ZEP payment page to {values.businessName || "the client"}. The client has also been invited to set their own password and follow the project in the portal. Work starts after payment is confirmed. Never send your own UPI, QR code or personal account.
+                  Send this secure ZEP payment page to {values.businessName || "the client"}. The client can also sign in to the portal to follow the project and payments. Work starts after payment is confirmed. Never send your own UPI, QR code or personal account.
                 </p>
               </div>
             </div>
@@ -581,11 +589,24 @@ export function IntakeWizard({
               totalLabel={selectedPackagePrice == null ? undefined : formatMoney(selectedPackagePrice)}
               remainingLabel={selectedPackagePrice == null ? undefined : formatMoney(selectedPackagePrice - bookingShare.amount)}
             />
-            <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
-              {bookingShare.clientInviteSent
-                ? `A secure account setup invitation was sent to ${values.email}. The client creates their own password from that email.`
-                : `The existing client account for ${values.email} can now follow this project in the portal.`}
-            </p>
+            {bookingShare.clientAccess === "phone" ? (
+              <div role="status" className="grid gap-2 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4 text-sm">
+                <p className="flex items-center gap-2 font-semibold"><KeyRound className="size-4 text-primary" /> Client login is ready</p>
+                <dl className="grid gap-1 sm:grid-cols-[auto_1fr] sm:gap-x-4">
+                  <dt className="text-muted-foreground">Email</dt>
+                  <dd className="font-medium break-all">{values.email}</dd>
+                  <dt className="text-muted-foreground">First password</dt>
+                  <dd className="font-medium">Their phone number, digits only{defaultClientPassword(values.phone) ? ` (${defaultClientPassword(values.phone)})` : ""}</dd>
+                </dl>
+                <p className="text-xs text-muted-foreground">Tell the client to sign in at Client sign in and change the password. They can always use &ldquo;Forgot password?&rdquo; with this email.</p>
+              </div>
+            ) : (
+              <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+                {bookingShare.clientInviteSent
+                  ? `A secure account setup invitation was sent to ${values.email}. The client creates their own password from that email.`
+                  : `The existing client account for ${values.email} can now follow this project in the portal.`}
+              </p>
+            )}
             <Button type="button" variant="outline" className="h-12 w-full rounded-xl text-base sm:w-auto" onClick={() => router.push(`/projects/${bookingShare.projectId}`)}>
               Open project
               <ArrowRight className="size-5" />
@@ -598,46 +619,59 @@ export function IntakeWizard({
 
   return (
     <div ref={formTopRef} className="grid gap-6 scroll-mt-20">
-      {/* Stepper */}
-      <div className="grid gap-3">
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-medium">
-            Step {step + 1} of {steps.length}: {steps[step].description}
+      {/* Stepper: icon steps joined by a progress line; done steps can be reopened. */}
+      <div className="grid gap-4 rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-background p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-3">
+          {(() => {
+            const Icon = steps[step].icon;
+            return (
+              <span key={step} className="flex size-11 shrink-0 animate-in zoom-in-75 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/30 duration-300">
+                <Icon className="size-5" />
+              </span>
+            );
+          })()}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold tracking-wide text-primary uppercase">Step {step + 1} of {steps.length} · {steps[step].title}</p>
+            <h2 className="truncate text-lg font-bold sm:text-xl">{steps[step].description}</h2>
+          </div>
+          <span className="hidden rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary tabular-nums sm:inline">
+            {Math.round(((step + 1) / steps.length) * 100)}%
           </span>
-          <span className="text-muted-foreground">{Math.round(((step + 1) / steps.length) * 100)}%</span>
         </div>
-        <Progress value={((step + 1) / steps.length) * 100} aria-label="Form progress" />
-        <ol className="hidden gap-2 sm:flex">
-          {steps.map((s, i) => (
-            <li key={s.title} className="flex-1">
-              <button
-                type="button"
-                onClick={() => (i < step ? goTo(i) : undefined)}
-                disabled={i > step}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
-                  i === step && "border-primary bg-primary/5 font-medium text-primary",
-                  i < step && "hover:bg-muted",
-                  i > step && "text-muted-foreground",
-                )}
-                aria-current={i === step ? "step" : undefined}
-              >
-                <span
+        <ol className="relative flex items-start justify-between" aria-label="Form steps">
+          <span className="absolute top-4 right-4 left-4 h-1 rounded-full bg-muted" aria-hidden="true" />
+          <span
+            className="absolute top-4 left-4 h-1 rounded-full bg-gradient-to-r from-primary to-fuchsia-500 transition-[width] duration-500 ease-out"
+            style={{ width: `calc((100% - 2rem) * ${step / Math.max(1, steps.length - 1)})` }}
+            aria-hidden="true"
+          />
+          {steps.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <li key={s.title} className="relative z-10 flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => (i < step ? goTo(i) : undefined)}
+                  disabled={i > step}
+                  aria-current={i === step ? "step" : undefined}
+                  aria-label={`${s.title}${i < step ? " (done, open)" : ""}`}
                   className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full border text-xs",
-                    i < step && "border-primary bg-primary text-primary-foreground",
+                    "flex size-9 items-center justify-center rounded-full border-2 bg-background transition-all duration-300 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    i < step && "border-primary bg-primary text-primary-foreground hover:scale-110",
+                    i === step && "scale-110 border-primary text-primary shadow-md shadow-primary/30 ring-4 ring-primary/15",
+                    i > step && "border-muted text-muted-foreground",
                   )}
                 >
-                  {i < step ? <Check className="size-3" /> : i + 1}
-                </span>
-                {s.title}
-              </button>
-            </li>
-          ))}
+                  {i < step ? <Check className="size-4" /> : <Icon className="size-4" />}
+                </button>
+                <span className={cn("hidden text-xs sm:block", i === step ? "font-semibold text-foreground" : "text-muted-foreground")}>{s.title}</span>
+              </li>
+            );
+          })}
         </ol>
       </div>
 
-      <Card>
+      <Card key={stepTitle} className="animate-in fade-in-0 slide-in-from-bottom-2 rounded-2xl shadow-sm duration-300">
         <CardContent className="grid gap-6 pt-6">
           {stepTitle === "Client" && (
             <div className="grid gap-5">
@@ -658,8 +692,8 @@ export function IntakeWizard({
                         aria-checked={selected}
                         onClick={() => changeCategory(c)}
                         className={cn(
-                          "flex flex-col items-center gap-2 rounded-xl border p-3 text-center text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                          selected ? "border-primary bg-primary/5 text-primary" : "hover:bg-muted",
+                          "flex flex-col items-center gap-2 rounded-2xl border p-3 text-center text-sm transition-all duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                          selected ? "border-primary bg-primary/10 text-primary shadow-md shadow-primary/15 ring-2 ring-primary/20" : "hover:-translate-y-0.5 hover:border-primary/40 hover:bg-muted hover:shadow-sm",
                         )}
                       >
                         <Icon className="size-5" />
@@ -691,7 +725,7 @@ export function IntakeWizard({
                   htmlFor="email"
                   hint={mode === "correct"
                     ? "This email is used for client portal access and payment updates."
-                    : "Required to continue. Used for client login, payment updates and password reset; the client sets their own password."}
+                    : "Required. This becomes the client's login email; the first password is their phone number (digits only). Also used for payment updates and password reset."}
                 >
                   <Input id="email" type="email" autoComplete="email" {...register("email")} placeholder="client@example.com" maxLength={254} required={mode !== "correct"} />
                 </Field>

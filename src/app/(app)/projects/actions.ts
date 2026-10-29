@@ -12,6 +12,8 @@ import { isSafeGithubRepoUrl, isSafeHttpsUrl } from "@/lib/domain/urls";
 import { getAppOrigin } from "@/lib/app-url";
 import { zepPayPage } from "@/lib/domain/payments";
 import { createLinkForPayment } from "@/lib/payments/service";
+import { defaultClientPassword } from "@/lib/domain/contact";
+import { FIRST_PASSWORD_FLAG } from "@/lib/auth/first-password";
 import {
   ALLOWED_UPLOAD_TYPES,
   ASSET_BUCKET,
@@ -52,7 +54,15 @@ export async function saveDraftAction(projectId: string | null, input: unknown):
 
 export async function submitProjectAction(
   projectId: string,
-): Promise<ActionResult<{ paymentId: string; paymentUrl: string; amount: number; currency: string; clientInviteSent: boolean } | undefined>> {
+): Promise<ActionResult<{
+  paymentId: string;
+  paymentUrl: string;
+  amount: number;
+  currency: string;
+  clientInviteSent: boolean;
+  /** "phone": signs in with the phone number as first password; "email": set-password email; "existing": already had an account. */
+  clientAccess: "phone" | "email" | "existing";
+} | undefined>> {
   const auth = await actionUser("project.create");
   if (auth.error) return auth.error;
   if (!uuid.safeParse(projectId).success) return fail("Invalid project.");
@@ -91,18 +101,40 @@ export async function submitProjectAction(
     const admin = createAdminClient();
     let clientUserId = clientSetup.data.existing_user_id;
     let clientInviteSent = false;
+    let clientAccess: "phone" | "email" | "existing" = "existing";
     if (!clientUserId) {
-      const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(clientSetup.data.email, {
-        redirectTo: await authEmailRedirect(),
-        data: { full_name: clientSetup.data.full_name },
-      });
-      if (invitationError || !invitation.user) {
-        const detail = invitationError?.message.toLowerCase() ?? "";
-        return fail(detail.includes("already") || invitationError?.status === 422
-          ? "An account already exists for this email but is not linked to a client profile. Ask a manager to resolve it before sharing the payment link."
-          : "The booking link is ready, but the client account invitation could not be sent. Check the Supabase email settings, then retry before sharing.");
+      const alreadyExists = (error: { message: string } | null) => /already|registered|exists/i.test(error?.message ?? "");
+      const EXISTS_MESSAGE = "An account already exists for this email but is not linked to a client profile. Ask a manager to resolve it before sharing the payment link.";
+      // First password = the client's phone number (digits only). The client is asked to change it after signing in.
+      const firstPassword = defaultClientPassword(clientSetup.data.phone);
+      const created = firstPassword
+        ? await admin.auth.admin.createUser({
+          email: clientSetup.data.email,
+          password: firstPassword,
+          email_confirm: true,
+          user_metadata: { full_name: clientSetup.data.full_name },
+          app_metadata: { [FIRST_PASSWORD_FLAG]: true },
+        })
+        : null;
+      if (created?.data.user) {
+        clientUserId = created.data.user.id;
+        clientAccess = "phone";
+      } else {
+        if (created?.error && alreadyExists(created.error)) return fail(EXISTS_MESSAGE);
+        if (created?.error) console.error("[projects] phone-password client account refused; sending an invitation instead", { status: created.error.status });
+        // Fallback (invalid phone or the auth password policy refused digits-only): the client sets a password from email.
+        const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(clientSetup.data.email, {
+          redirectTo: await authEmailRedirect(),
+          data: { full_name: clientSetup.data.full_name },
+        });
+        if (invitationError || !invitation.user) {
+          return fail(alreadyExists(invitationError) || invitationError?.status === 422
+            ? EXISTS_MESSAGE
+            : "The booking link is ready, but the client account invitation could not be sent. Check the Supabase email settings, then retry before sharing.");
+        }
+        clientUserId = invitation.user.id;
+        clientAccess = "email";
       }
-      clientUserId = invitation.user.id;
       const { error: profileError } = await admin.rpc("create_staff_profile", {
         p_user_id: clientUserId,
         p_email: clientSetup.data.email,
@@ -117,7 +149,7 @@ export async function submitProjectAction(
         console.error("[projects] client profile creation failed", { code: profileError.code });
         return fail("The booking link is ready, but the client account could not be set up. Ask a manager to check the account before sharing.");
       }
-      clientInviteSent = true;
+      clientInviteSent = clientAccess === "email";
     }
 
     const { error: accessError } = await supabase.rpc("grant_sales_client_project_access", {
@@ -136,10 +168,13 @@ export async function submitProjectAction(
         amount: link.amount,
         currency: link.currency,
         clientInviteSent,
+        clientAccess,
       },
-      clientInviteSent
-        ? `Booking link ready and client invitation sent to ${clientSetup.data.email}. The client sets their own password; the project appears in their private portal.`
-        : `Booking link ready and linked to the existing client account. The project is now visible in their private portal.`,
+      clientAccess === "phone"
+        ? `Booking link ready and client account created for ${clientSetup.data.email}. First password: the client's phone number (digits only).`
+        : clientAccess === "email"
+          ? `Booking link ready and client invitation sent to ${clientSetup.data.email}. The client sets their own password; the project appears in their private portal.`
+          : `Booking link ready and linked to the existing client account. The project is now visible in their private portal.`,
     );
   }
 

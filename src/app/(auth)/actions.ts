@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/env";
 import { authEmailRedirect, getAppOrigin } from "@/lib/app-url";
 import { safeRedirectPath } from "@/lib/domain/urls";
+import { clearFirstPasswordFlag } from "@/lib/auth/clear-first-password";
 import { ACCOUNT_STATUS_COOKIE, signVerifiedAccountStatus, type VerifiedAccountStatus } from "@/lib/auth/verified-account-status";
 
 /** Why a sign-in failed, so the page can say what to do next. */
@@ -247,6 +248,7 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   if (error) {
     return { error: error.message.includes("same") ? "Choose a password different from the old one." : "Could not update the password. Request a new link and try again." };
   }
+  await clearFirstPasswordFlag(data.claims.sub);
   const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
   if (profileError) console.error("[password-reset] account role lookup failed", { code: profileError.code });
   // Global scope revokes refresh tokens on every device and clears this recovery session too.

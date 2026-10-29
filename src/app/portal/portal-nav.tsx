@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 
 const ITEMS = [
   { href: "/portal", label: "My projects" },
+  { href: "/portal/payments", label: "Payments" },
   { href: "/portal/support", label: "Support" },
   { href: "/portal/account", label: "Account" },
 ];

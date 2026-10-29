@@ -95,7 +95,7 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
         <Field
           label="Client email"
           error={e.email}
-          hint="Use the same email for your client login, project updates and password reset. You will set your own password from a secure invitation."
+          hint="Use the same email for your client login, project updates and password reset. Your first password will be your phone number (digits only); you can change it after signing in."
         >
           <input name="email" type="email" className={field} autoComplete="email" maxLength={254} required />
         </Field>

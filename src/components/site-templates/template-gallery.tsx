@@ -117,8 +117,8 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
           />
         </div>
         <div className="grid gap-2">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Website package</p>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter by website package">
+          {props.mode === "browse" && <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Website package</p>}
+          <div className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 pb-1", props.mode === "pick" && "hidden")} role="group" aria-label="Filter by website package">
             {props.mode === "browse" ? (
               <>
                 <CategoryChip active={browseTier === ""} onClick={() => setBrowseTier("")} label="All packages" />
@@ -126,18 +126,15 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
                   <CategoryChip key={tier} active={browseTier === tier} onClick={() => setBrowseTier(tier)} label={WEBSITE_TIER_LABELS[tier]} />
                 ))}
               </>
-            ) : (
-              <>
-                <CategoryChip active={props.packageTier === ""} onClick={() => props.onSelectTier("")} label="All packages" />
-                {(["basic", "standard", "premium", "custom"] as const).map((tier) => (
-                  <CategoryChip key={tier} active={props.packageTier === tier} onClick={() => props.onSelectTier(tier)} label={WEBSITE_TIER_LABELS[tier]} />
-                ))}
-              </>
-            )}
+            ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">Each design card shows its recommended package price. The server checks the package and template match before creating any order or payment.</p>
+          {props.mode === "pick" ? (
+            <PlanPicker tier={props.packageTier} onSelect={props.onSelectTier} prices={props.packagePrices ?? {}} />
+          ) : (
+            <p className="text-xs text-muted-foreground">Each design card shows its recommended package price. The server checks the package and template match before creating any order or payment.</p>
+          )}
         </div>
-        {activeTier && (
+        {props.mode === "browse" && activeTier && (
           <div className={cn("rounded-xl border p-4", activeTier === "premium" ? "border-amber-500/40 bg-amber-500/5" : "bg-muted/35")}>
             <p className="font-semibold">{WEBSITE_TIER_LABELS[activeTier]} website package</p>
             <p className="mt-1 text-sm text-muted-foreground">{WEBSITE_TIER_DETAILS[activeTier]}</p>
@@ -169,8 +166,13 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         </p>
       </div>
 
+      {props.mode === "pick" && !props.packageTier ? (
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Choose the website plan above first. Matching designs appear here.
+        </p>
+      ) : (
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-2">
-        {props.mode === "pick" && (!activeTier || activeTier === "custom") && (
+        {props.mode === "pick" && activeTier === "custom" && (
           <CustomDesignCard selected={props.designMode === "custom"} onSelect={props.onSelectCustom} price={props.packagePrices?.["premium-custom"] ?? null} />
         )}
         {props.mode === "browse" && activeTier === "custom" && (
@@ -286,8 +288,9 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
           );
         })}
       </div>
+      )}
 
-      {visibleCount < results.length && (
+      {!(props.mode === "pick" && !props.packageTier) && visibleCount < results.length && (
         <div className="flex justify-center">
           <Button type="button" variant="outline" onClick={() => setVisibleState({ filterKey, count: Math.min(visibleCount + 12, results.length) })}>
             Show {Math.min(12, results.length - visibleCount)} more designs
@@ -295,7 +298,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
         </div>
       )}
 
-      {results.length === 0 && (
+      {!(props.mode === "pick" && !props.packageTier) && results.length === 0 && (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           {activeTier === "custom" ? "Custom websites are designed from your brief without a template." : `No ${activeTier ? `${WEBSITE_TIER_LABELS[activeTier]} ` : ""}designs match “${query}”. Try another search.`}
         </p>
@@ -437,5 +440,52 @@ function CustomBrowseCard({ canSelect, returnProjectId, price }: { canSelect: bo
       </div>
       {canSelect && <Button size="lg" asChild><Link href={returnProjectId ? `/projects/${returnProjectId}/edit` : "/projects/new"}>Start a custom request</Link></Button>}
     </article>
+  );
+}
+
+const PLAN_SLUGS: Record<WebsiteTier, string> = {
+  basic: "basic-html",
+  standard: "website-hosting",
+  premium: "nextjs-seo",
+  custom: "premium-custom",
+};
+
+/** Step 1 of choosing a design: the website plan. Designs are shown only after a plan is picked. */
+function PlanPicker({ tier, onSelect, prices }: { tier: WebsiteTier | ""; onSelect: (tier: WebsiteTier) => void; prices: Record<string, number | null> }) {
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-1 text-base font-bold">
+        1. Choose the website plan <span className="font-normal text-muted-foreground">— required before choosing a design</span>
+      </legend>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Website plan">
+        {(["basic", "standard", "premium", "custom"] as const).map((t) => {
+          const active = tier === t;
+          const price = prices[PLAN_SLUGS[t]];
+          return (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onSelect(t)}
+              className={cn(
+                "relative grid content-start gap-2 rounded-2xl border-2 bg-card p-4 text-left transition hover:border-primary/60",
+                active ? "border-primary bg-primary/10 ring-3 ring-primary/25" : "border-border",
+              )}
+            >
+              {active && (
+                <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="size-4" />
+                </span>
+              )}
+              <span className="text-lg font-black">{WEBSITE_TIER_LABELS[t]}</span>
+              <span className="text-xl font-bold text-primary tabular-nums">{price != null ? formatPackagePrice(price) : "Price on request"}</span>
+              <span className="text-xs text-muted-foreground">{WEBSITE_TIER_DETAILS[t]}</span>
+            </button>
+          );
+        })}
+      </div>
+      {tier && <p className="text-sm font-semibold">2. Now choose a {WEBSITE_TIER_LABELS[tier]} design below.</p>}
+    </fieldset>
   );
 }

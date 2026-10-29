@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Copy, ExternalLink, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { bookingShareMessage, bookingWhatsAppUrl } from "@/lib/domain/sales-kit";
+import { bookingShareMessage, bookingWhatsAppUrl, type ClientLogin } from "@/lib/domain/sales-kit";
 
 type SharePaymentKind = "advance" | "final" | "milestone" | "other";
 
@@ -17,6 +17,7 @@ export function PaymentShareActions({
   totalLabel,
   remainingLabel,
   bookingRule = 3,
+  login,
 }: {
   url: string;
   phone?: string | null;
@@ -26,6 +27,8 @@ export function PaymentShareActions({
   totalLabel?: string;
   remainingLabel?: string;
   bookingRule?: 1 | 2 | 3;
+  /** Adds the client's email, password (phone number) and login link to the WhatsApp message. */
+  login?: ClientLogin;
 }) {
   const [copied, setCopied] = useState(false);
   const message = bookingShareMessage({
@@ -36,6 +39,7 @@ export function PaymentShareActions({
     total: totalLabel,
     remaining: remainingLabel,
     bookingRule,
+    login,
   });
   const waHref = bookingWhatsAppUrl(phone, message);
 
@@ -70,7 +74,7 @@ export function PaymentShareActions({
         <Button size="default" className="rounded-xl bg-[#25d366] px-4 text-[#062b14] shadow-none hover:bg-[#25d366]/90 hover:shadow-sm" asChild>
           <a href={waHref} target="_blank" rel="noopener noreferrer">
             <MessageCircle className="size-5" />
-            Share on WhatsApp
+            {login ? "Send payment + login on WhatsApp" : "Share on WhatsApp"}
           </a>
         </Button>
       </div>

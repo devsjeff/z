@@ -148,6 +148,30 @@ export function whatsappUrl(phone: string, text: string): string {
 }
 
 /** Short client-facing payment message. Never include commission or discount. */
+/** Portal sign-in details for a client whose first password is their phone number. */
+export interface ClientLogin {
+  email: string;
+  /** The first password: the phone number, digits only. */
+  password: string;
+  loginUrl: string;
+}
+
+/** "Here is your login…" lines for WhatsApp (English + Hindi). */
+export function clientLoginMessage(login: ClientLogin, businessName?: string): string {
+  const business = businessName?.trim();
+  return [
+    `Your ZEP client login${business ? ` for ${business}` : ""} — sign in to track your website status and payments:`,
+    `Login: ${login.loginUrl}`,
+    `Email: ${login.email}`,
+    `Password: ${login.password} (your phone number)`,
+    "Please change the password after you sign in.",
+    "",
+    "आपका ZEP क्लाइंट लॉगिन — वेबसाइट का स्टेटस और पेमेंट देखने के लिए साइन इन करें:",
+    `ईमेल: ${login.email}`,
+    `पासवर्ड: ${login.password} (आपका फ़ोन नंबर)`,
+  ].join("\n");
+}
+
 export function bookingShareMessage(v: {
   businessName: string;
   amount: string;
@@ -156,6 +180,8 @@ export function bookingShareMessage(v: {
   total?: string;
   remaining?: string;
   bookingRule?: 1 | 2 | 3;
+  /** When set, the client's portal sign-in details are added at the end. */
+  login?: ClientLogin;
 }): string {
   const business = v.businessName.trim() || "your business";
   const kind = v.kind ?? "advance";
@@ -169,7 +195,8 @@ export function bookingShareMessage(v: {
     ? `The final payment will be the exact remaining balance: ${v.remaining} (not rounded).`
     : "";
   const opening = kind === "final" ? "Final payment for" : kind === "advance" ? "Website booking for" : "Project payment for";
-  return `Namaste, ${opening} ${business} is ready.\n${amountDescription}: ${v.amount}\n${totalLine}\n${remainingLine}\nPay only on this secure ZEP link:\n${v.url}\nNever pay a person, UPI ID or QR code.\n\nनमस्ते, ${business} की वेबसाइट पेमेंट तैयार है। राशि: ${v.amount}\nपेमेंट सिर्फ़ इस सुरक्षित ZEP लिंक से करें:\n${v.url}`;
+  const payment = `Namaste, ${opening} ${business} is ready.\n${amountDescription}: ${v.amount}\n${totalLine}\n${remainingLine}\nPay only on this secure ZEP link:\n${v.url}\nNever pay a person, UPI ID or QR code.\n\nनमस्ते, ${business} की वेबसाइट पेमेंट तैयार है। राशि: ${v.amount}\nपेमेंट सिर्फ़ इस सुरक्षित ZEP लिंक से करें:\n${v.url}`;
+  return v.login ? `${payment}\n\n${clientLoginMessage(v.login)}` : payment;
 }
 
 /**

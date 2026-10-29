@@ -10,6 +10,7 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  CircleAlert,
   ChefHat,
   Dumbbell,
   ExternalLink,
@@ -254,6 +255,7 @@ export function IntakeWizard({
 
   const isLast = step === steps.length - 1;
   const stepTitle = steps[step].title;
+  const checklistRef = useRef<HTMLDivElement>(null);
 
   function applyIssues(issues: z.core.$ZodIssue[]) {
     for (const issue of issues) {
@@ -263,45 +265,29 @@ export function IntakeWizard({
     }
   }
 
+  /** What a step still needs, in plain words. No side effects: used live and when pressing Continue. */
+  function issuesFor(title: string, v: IntakeFormValues): z.core.$ZodIssue[] {
+    const draft = toDraft(v);
+    const issues = (r: { success: boolean; error?: { issues: z.core.$ZodIssue[] } }) => (r.success ? [] : (r.error?.issues ?? []));
+    if (title === "Client") return issues((mode === "correct" ? clientSchema : projectClientSchema).safeParse(draft));
+    if (title === "Design") return issues(designSchema.safeParse({ ...draft, category: draft.category || undefined }));
+    if (title === "Pages") return issues(pagesSchema.safeParse(draft));
+    if (title === "Details") return issues(detailsSchema.safeParse(draft));
+    if (title === "Review" && mode !== "correct" && !v.confirmed) {
+      return [{ code: "custom", path: ["confirmed"], message: "Tick the confirmation box after checking the details.", input: undefined } as z.core.$ZodIssue];
+    }
+    return [];
+  }
+
   function validateStep(title: string): boolean {
     clearErrors();
-    const v = getValues();
-    const draft = toDraft(v);
-    if (title === "Client") {
-      const r = (mode === "correct" ? clientSchema : projectClientSchema).safeParse(draft);
-      if (!r.success) {
-        applyIssues(r.error.issues);
-        if (r.error.issues.some((issue) => issue.path[0] === "email")) setFocus("email");
-        return false;
-      }
-    }
-    if (title === "Design") {
-      const r = designSchema.safeParse({ ...draft, category: draft.category || undefined });
-      if (!r.success) {
-        applyIssues(r.error.issues);
-        const first = r.error.issues[0];
-        if (first) toast.error(first.message);
-        return false;
-      }
-    }
-    if (title === "Pages") {
-      const r = pagesSchema.safeParse(draft);
-      if (!r.success) return applyIssues(r.error.issues), false;
-    }
-    if (title === "Details") {
-      let okay = true;
-      const r = detailsSchema.safeParse(draft);
-      if (!r.success) {
-        applyIssues(r.error.issues);
-        okay = false;
-      }
-      return okay;
-    }
-    if (title === "Review" && mode !== "correct" && !v.confirmed) {
-      setError("confirmed", { message: "Please confirm you have checked the details." });
-      return false;
-    }
-    return true;
+    const found = issuesFor(title, getValues());
+    if (found.length === 0) return true;
+    applyIssues(found);
+    if (title === "Client" && found.some((issue) => issue.path[0] === "email")) setFocus("email");
+    // Bring the checklist above Continue into view on small screens.
+    requestAnimationFrame(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    return false;
   }
 
   function goTo(next: number) {
@@ -510,7 +496,8 @@ export function IntakeWizard({
           requestAnimationFrame(focusConfirmation);
           toast.error("Please check the confirmation box after reviewing the project details.");
         } else {
-          toast.error("Some details need attention before submitting.");
+          const first = issuesFor(title, getValues())[0];
+          toast.error(`Step “${title}” is not complete${first ? `: ${missingLabel(first)}` : "."}`);
         }
         return;
       }
@@ -1176,7 +1163,8 @@ export function IntakeWizard({
       </Card>
 
       {/* Navigation — sits above the tab bar; right padding keeps Continue clear of the Help FAB */}
-      <div className="sticky z-10 -mx-4 grid grid-cols-2 gap-2 border-t bg-background/95 px-4 py-3 pr-[4.75rem] backdrop-blur bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:pr-[8rem] md:static md:mx-0 md:flex md:items-center md:border-0 md:bg-transparent md:p-0">
+      <div className="sticky z-10 -mx-4 grid grid-cols-2 gap-2 border-t bg-background/95 px-4 py-3 pr-[4.75rem] backdrop-blur bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:pr-[8rem] md:static md:mx-0 md:flex md:flex-wrap md:items-center md:border-0 md:bg-transparent md:p-0">
+        <StepChecklist ref={checklistRef} title={stepTitle} issues={issuesFor(stepTitle, values)} isLast={isLast} />
         <div className="col-span-2 flex items-center gap-2 md:col-span-1">
           {step > 0 && (
             <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={busy} className="h-11 px-4">
@@ -1339,6 +1327,72 @@ function ClientLoginNotice({ email, phone }: { email: string; phone: string }) {
       <p className="text-xs text-muted-foreground">
         Tell the client: sign in with this email and your phone number (10 digits, no +91) to track your website status and payments, then change the password.
       </p>
+    </div>
+  );
+}
+
+/** Plain names for fields, so the checklist says what to fill in. */
+const FIELD_LABELS: Record<string, string> = {
+  contactName: "Contact person's name",
+  phone: "Phone / WhatsApp number",
+  email: "Email",
+  businessName: "Business name",
+  category: "Type of business",
+  city: "City",
+  state: "State",
+  pincode: "PIN code",
+  address: "Address",
+  referenceUrl: "Existing website link",
+  packageName: "Website plan",
+  designMode: "Design",
+  templateId: "Design",
+  pages: "Pages",
+  pageMode: "Pages",
+  deadline: "Deadline",
+  priority: "Priority",
+  referenceUrls: "Reference links",
+  requirements: "Requirements",
+  confirmed: "Confirmation",
+};
+
+function missingLabel(issue: z.core.$ZodIssue): string {
+  const label = FIELD_LABELS[String(issue.path[0] ?? "")];
+  return label ? `${label} — ${issue.message}` : issue.message;
+}
+
+/**
+ * Always-visible list of what the current step still needs, right above
+ * Continue. Turns green when the step is complete.
+ */
+function StepChecklist({ ref, title, issues, isLast }: { ref?: React.Ref<HTMLDivElement>; title: string; issues: z.core.$ZodIssue[]; isLast: boolean }) {
+  // One line per field, first message wins.
+  const seen = new Set<string>();
+  const lines = issues.filter((i) => {
+    const key = FIELD_LABELS[String(i.path[0] ?? "")] ?? i.message;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return (
+    <div ref={ref} className="col-span-2 md:w-full" aria-live="polite">
+      {lines.length === 0 ? (
+        <p className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300">
+          <CheckCircle2 className="size-5 shrink-0" /> {title} step complete — {isLast ? "you can submit" : "tap Continue"}
+        </p>
+      ) : (
+        <div className="grid gap-1 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-3 py-2">
+          <p className="flex items-center gap-2 text-sm font-bold text-amber-200">
+            <CircleAlert className="size-5 shrink-0" /> To continue, complete {lines.length === 1 ? "this" : `these ${lines.length}`}:
+          </p>
+          <ul className="grid max-h-28 gap-0.5 overflow-y-auto pl-7 text-sm">
+            {lines.map((i) => (
+              <li key={missingLabel(i)} className="list-disc">
+                {missingLabel(i)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

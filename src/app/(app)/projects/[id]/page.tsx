@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getAppOrigin } from "@/lib/app-url";
+import { defaultClientPassword } from "@/lib/domain/contact";
 import { moneyJourney, zepPayPage } from "@/lib/domain/payments";
 import { MoneyJourney } from "@/components/payments/money-journey";
 import { PaymentShareActions } from "@/components/payments/payment-share-actions";
@@ -677,6 +678,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                             totalLabel={agreedTotal === null ? undefined : formatMoney(agreedTotal)}
                             remainingLabel={p.kind === "advance" && agreedTotal !== null ? formatMoney(Math.max(0, agreedTotal - p.amount)) : undefined}
                             bookingRule={projectBookingRule}
+                            login={
+                              // Booking message also carries the client's portal login (first password = phone number).
+                              p.kind === "advance" && project.client.email && defaultClientPassword(project.client.phone)
+                                ? { email: project.client.email, password: defaultClientPassword(project.client.phone)!, loginUrl: `${appOrigin}/login?for=client` }
+                                : undefined
+                            }
                           />
                         </div>
                       )}

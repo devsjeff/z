@@ -90,7 +90,7 @@ function instantOrder(slug: string, expectedTotal: number | null, overrides: Rec
       city: "Indore",
       message: "Please use orange colours",
     },
-    p_template: {},
+    p_template: { template_id: "gym-power", template_version: 1, template_snapshot: { id: "gym-power", version: 1, name: "Power Gym", pages: ["Home", "Contact"] } },
     p_referral_code: null,
     p_ip_hash: null,
     ...overrides,
@@ -98,7 +98,7 @@ function instantOrder(slug: string, expectedTotal: number | null, overrides: Rec
 }
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false, fixedPrices: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales");
@@ -384,9 +384,11 @@ describe("quotes", () => {
     await t.rpc(manager, "approve_quote", { p_quote_id: quoteId });
     const token = await t.rpc<string>(manager, "issue_quote_link", { p_quote_id: quoteId, p_days: 7 });
     await t.rpc("anon", "respond_to_quote", { p_token: token, p_version: 1, p_accept: true, p_name: "Asha Rao" });
+    // Prices normally come from the catalog; this quote is the agreed total here.
+    await t.admin("update projects set quote_amount = (select total from quote_versions where quote_id = $2) where id = $1", [projectId, quoteId]);
 
     const [{ total }] = await t.admin<{ total: string }>("select total from quote_versions where quote_id = $1", [quoteId]);
-    const [{ booking }] = await t.admin<{ booking: number }>("select private.exact_booking_amount($1::bigint) as booking", [total]);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.rounded_booking_amount($1::bigint) as booking", [total]);
     await expectDbError(t.rpc(sales, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance" }), /permission/i);
     await expectDbError(
       t.rpc(manager, "request_quote_payment", { p_quote_id: quoteId, p_kind: "advance", p_amount: Number(total) + 1 }),
@@ -465,7 +467,7 @@ describe("instant purchase", () => {
       [order.payment_id],
     );
     expect(payment).toMatchObject({ status: "approved", approved_by: founder, requested_by: founder, paid_at: null });
-    const [{ booking }] = await t.admin<{ booking: number }>("select private.exact_booking_amount($1::bigint) as booking", [preview.price.total]);
+    const [{ booking }] = await t.admin<{ booking: number }>("select private.rounded_booking_amount($1::bigint) as booking", [preview.price.total]);
     expect(Number(payment.amount)).toBe(booking);
     expect(Number(payment.amount_paid)).toBe(0);
 
@@ -564,6 +566,8 @@ describe("booking after online acceptance", () => {
     expect(await t.rpc("service", "prepare_booking_after_acceptance", { p_token: token })).toBeNull();
     await t.rpc("anon", "respond_to_quote", { p_token: token, p_version: 1, p_accept: true, p_name: "Asha Rao" });
 
+    // Prices normally come from the catalog; this quote is the agreed total here.
+    await t.admin("update projects set quote_amount = (select total from quote_versions where quote_id = $2) where id = $1", [projectId, quoteId]);
     await expectDbError(t.rpc("anon", "prepare_booking_after_acceptance", { p_token: token }), /permission denied/);
     await expectDbError(t.rpc(manager, "prepare_booking_after_acceptance", { p_token: token }), /permission denied/);
     const paymentId = await t.rpc<string>("service", "prepare_booking_after_acceptance", { p_token: token });

@@ -5,7 +5,7 @@ let t: TestDb;
 let manager: string, sales: string, client: string;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false, fixedPrices: false });
   await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales");
@@ -45,7 +45,7 @@ describe("booking (advance) payment rule", () => {
   it("refuses a wrong booking amount and hides the rule from outsiders", async () => {
     const id = await project(1600000);
     await expectDbError(
-      t.rpc(manager, "request_payment", { p_project_id: id, p_kind: "advance", p_amount: 500000, p_currency: "INR", p_description: "Booking", p_notify_customer: false }),
+      t.rpc(manager, "request_payment", { p_project_id: id, p_kind: "advance", p_amount: 480000, p_currency: "INR", p_description: "Booking", p_notify_customer: false }),
       /booking payment is INR 5000\.00/,
     );
     await t.rpc(manager, "request_payment", { p_project_id: id, p_kind: "advance", p_amount: 500000, p_currency: "INR", p_description: "Booking", p_notify_customer: false });

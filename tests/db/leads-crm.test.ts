@@ -47,7 +47,7 @@ async function activities(id: string) {
 }
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales");
@@ -229,7 +229,7 @@ describe("owner and attribution", () => {
     expect(founderNotice).toEqual([{ title: "Client wants to discuss", link: `/leads/${callback}` }]);
 
     await expectDbError(t.rpc(sales, "convert_lead_to_project", { p_lead_id: callback }), /manager or founder must handle/);
-    await expectDbError(t.query("service", "update leads set request_type = 'project' where id = $1", [callback]), /request type cannot be changed/);
+    await expectDbError(t.query("service", "update leads set request_type = 'project' where id = $1", [callback]), /request type can only change/);
 
     const projectId = await t.rpc<string>(manager, "convert_lead_to_project", { p_lead_id: callback });
     const [project] = await t.admin<{ acquisition: string; referral_agent_id: string; sales_agent_id: string }>(

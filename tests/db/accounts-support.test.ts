@@ -6,7 +6,7 @@ let founder: string, manager: string, otherManager: string, sales: string, dev: 
 let projectId: string, otherProjectId: string;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   otherManager = await t.createStaff("manager");

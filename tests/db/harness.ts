@@ -103,7 +103,13 @@ export class TestDb {
   }
 }
 
-export async function createTestDb(): Promise<TestDb> {
+/**
+ * `salesHandoffGate: false` switches off the "paid before management" rule,
+ * for tests about later steps that start from an already handed-over project.
+ * The gate itself is tested with the default in sales-handoff.test.ts.
+ * `fixedPrices: false` lets a test choose any project total, for split arithmetic.
+ */
+export async function createTestDb(options: { salesHandoffGate?: boolean; fixedPrices?: boolean } = {}): Promise<TestDb> {
   const db = new PGlite();
   await db.exec(SUPABASE_STUB);
   const files = readdirSync(MIGRATIONS_DIR)
@@ -116,6 +122,11 @@ export async function createTestDb(): Promise<TestDb> {
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
   }
+  // Both the gate and the manager/developer visibility rule ask this one function.
+  if (options.salesHandoffGate === false) {
+    await db.exec("create or replace function private.project_booking_confirmed(p_project_id uuid) returns boolean language sql stable set search_path = '' as 'select true'");
+  }
+  if (options.fixedPrices === false) await db.exec("alter table public.projects disable trigger projects_enforce_template_package_price");
   return new TestDb(db);
 }
 

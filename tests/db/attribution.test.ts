@@ -22,7 +22,7 @@ const lead = (overrides: Record<string, unknown> = {}) => ({
 const code = async (id: string) => (await t.admin<{ referral_code: string }>("select referral_code from profiles where id = $1", [id]))[0].referral_code;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   salesA = await t.createStaff("sales", "Agent A");

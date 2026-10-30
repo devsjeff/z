@@ -31,7 +31,7 @@ const designOf = (who: string, id: string) =>
   t.query<DesignRow>(who, "select design_mode, template_id, template_version, template_snapshot from projects where id = $1", [id]);
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales");
@@ -142,7 +142,7 @@ describe("saving and reopening a template selection", () => {
 });
 
 describe("manager corrections and developer visibility", () => {
-  it("records a template change in the history and audit log, keeping the original submission", async () => {
+  it("locks the design and its price once the project is submitted", async () => {
     const id = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...withTemplate(gymDark) });
     await t.rpc(sales, "submit_project", { p_project_id: id });
 
@@ -152,37 +152,13 @@ describe("manager corrections and developer visibility", () => {
       t.rpc(sales, "update_project_requirements", { p_project_id: id, ...withTemplate(gymBright), p_reason: "x" }),
       /permission/,
     );
-
-    await t.rpc(manager, "update_project_requirements", {
-      p_project_id: id,
-      ...withTemplate(gymBright),
-      p_reason: "Client preferred the brighter design",
-    });
-
-    const [change] = await t.query<{ before: { design: { template_id: string } }; after: { design: { template_id: string } } }>(
-      sales,
-      "select before, after from project_requirement_changes where project_id = $1",
-      [id],
+    // Neither can a manager: the design decides the published price.
+    await expectDbError(
+      t.rpc(manager, "update_project_requirements", { p_project_id: id, ...withTemplate(gymBright), p_reason: "Client preferred the brighter design" }),
+      /locked after submission/,
     );
-    expect(change.before.design.template_id).toBe("gym-dark-studio");
-    expect(change.after.design.template_id).toBe("gym-bright-local");
-
-    const updates = await t.query<{ body: string }>(sales, "select body from project_updates where project_id = $1", [id]);
-    expect(updates.map((u) => u.body)).toContain(`Design changed from ${gymDark.name} to ${gymBright.name}.`);
-
-    const [audit] = await t.query<{ metadata: { design_after: { template_id: string } } }>(
-      founder,
-      "select metadata from audit_logs where entity_id = $1 and action = 'project.requirements_corrected'",
-      [id],
-    );
-    expect(audit.metadata.design_after.template_id).toBe("gym-bright-local");
-
-    const [p] = await t.query<{ original_submission: { design: { template_id: string } } }>(
-      manager,
-      "select original_submission from projects where id = $1",
-      [id],
-    );
-    expect(p.original_submission.design.template_id).toBe("gym-dark-studio");
+    const [row] = await designOf(manager, id);
+    expect(row.template_snapshot?.name).toBe(gymDark.name);
   });
 
   it("shows the selection to the assigned developer only", async () => {
@@ -200,13 +176,15 @@ describe("manager corrections and developer visibility", () => {
     const id = await t.rpc<string>(sales, "save_project_draft", { p_project_id: null, ...intakePayload() });
     await t.rpc(sales, "submit_project", { p_project_id: id });
     // Simulate a record created before the migration (no design recorded).
+    await t.admin("alter table projects disable trigger projects_enforce_template_package_price");
     await t.admin("update projects set design_mode = null where id = $1", [id]);
+    await t.admin("alter table projects enable trigger projects_enforce_template_package_price");
     const [legacy] = await designOf(manager, id);
     expect(legacy.design_mode).toBeNull();
     // A manager can still correct other details without being forced to pick a design.
     await t.rpc(manager, "update_project_requirements", {
       p_project_id: id,
-      ...intakePayload({ client: { city: "Nashik" }, project: { design_mode: null } }),
+      ...intakePayload({ client: { city: "Nashik" }, project: { design_mode: null, package_name: "Custom" } }),
       p_reason: "City corrected",
     });
     const [after] = await designOf(manager, id);

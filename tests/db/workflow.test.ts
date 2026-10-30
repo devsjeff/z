@@ -5,7 +5,7 @@ let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string, otherDev: string, client: string;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales");
@@ -166,7 +166,7 @@ describe("end-to-end project workflow (database level)", () => {
 
   it("records manager corrections with before/after and keeps the original submission", async () => {
     const id = await newSubmittedProject();
-    const payload = intakePayload({ client: { business_name: "Iron Temple Fitness" }, pages: [{ name: "Home", is_default: true }] });
+    const payload = intakePayload({ client: { business_name: "Iron Temple Fitness" }, project: { package_name: "Custom" }, pages: [{ name: "Home", is_default: true }] });
     await expectDbError(
       t.rpc(manager, "update_project_requirements", { p_project_id: id, ...payload, p_reason: "" }),
       /Explain why/,

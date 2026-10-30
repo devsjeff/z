@@ -5,7 +5,7 @@ let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string, dev2: string, client: string;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales", "Agent Earner");
@@ -145,31 +145,31 @@ describe("commission ledger", () => {
     const refund = event({ p_event_type: "refund.processed", p_link_id: linkId, p_refund_id: "rfnd_e1", p_refund_amount: 100000 });
     await t.rpc("service", "apply_payment_event", refund);
     await t.rpc("service", "apply_payment_event", refund); // duplicate delivery
-    expect(await total(id)).toBe(144000 - 30000);
+    expect(await total(id)).toBe(150000 - 30000);
 
     // Dispute: everything left is held, then reinstated when the dispute is won.
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "payment.dispute.created", p_link_id: linkId }));
     expect(await total(id)).toBe(0);
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "payment.dispute.won", p_link_id: linkId }));
-    expect(await total(id)).toBe(114000);
+    expect(await total(id)).toBe(120000);
 
     // Full refund of the rest: commission goes to zero.
-    await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: linkId, p_refund_id: "rfnd_e2", p_refund_amount: 380000 }));
+    await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: linkId, p_refund_id: "rfnd_e2", p_refund_amount: 400000 }));
     expect(await total(id)).toBe(0);
     const allEntries = await entries(id);
     expect(allEntries.filter((r) => r.kind === "commission_earned" || r.kind === "commission_reversed" || r.kind === "commission_reinstated").map((r) => [r.kind, r.amount])).toEqual([
-      ["commission_earned", 144000],
+      ["commission_earned", 150000],
       ["commission_reversed", -30000],
-      ["commission_reversed", -114000],
-      ["commission_reinstated", 114000],
-      ["commission_reversed", -114000],
+      ["commission_reversed", -120000],
+      ["commission_reinstated", 120000],
+      ["commission_reversed", -120000],
     ]);
     expect(allEntries.filter((r) => r.kind.startsWith("commission_founder_")).map((r) => [r.kind, r.amount])).toEqual([
-      ["commission_founder_earned", 144000],
+      ["commission_founder_earned", 150000],
       ["commission_founder_reversed", -30000],
-      ["commission_founder_reversed", -114000],
-      ["commission_founder_reinstated", 114000],
-      ["commission_founder_reversed", -114000],
+      ["commission_founder_reversed", -120000],
+      ["commission_founder_reinstated", 120000],
+      ["commission_founder_reversed", -120000],
     ]);
   });
 
@@ -248,13 +248,13 @@ describe("payouts", () => {
     await expectDbError(t.rpc(otherSales, "create_payout", { p_beneficiary_id: otherSales }), /permission/);
     await expectDbError(t.rpc(dev, "create_payout", { p_beneficiary_id: otherSales }), /permission/);
     const balances = await t.query<{ beneficiary_id: string; ready: number }>(otherSales, "select beneficiary_id, ready::int from get_payout_balances()");
-    expect(balances).toEqual([{ beneficiary_id: otherSales, ready: 144000 }]);
+    expect(balances).toEqual([{ beneficiary_id: otherSales, ready: 150000 }]);
   });
 
   it("allows manager review, keeps transfer authority with the founder, and never pays an entry twice", async () => {
     const payoutId = await t.rpc<string>(manager, "create_payout", { p_beneficiary_id: otherSales, p_note: "October" });
     const [p] = await t.admin<{ amount: number; status: string }>("select amount::int, status from payouts where id = $1", [payoutId]);
-    expect(p).toEqual({ amount: 144000, status: "pending_review" });
+    expect(p).toEqual({ amount: 150000, status: "pending_review" });
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: otherSales }), /already has a payout in progress/);
 
     await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: false }), /reason/);
@@ -283,7 +283,7 @@ describe("payouts", () => {
     const pay = (await t.admin<{ id: string }>("select id from payments where project_id = $1", [earned]))[0].id;
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: await linkOf(pay), p_refund_id: "rfnd_po", p_refund_amount: 100000 }));
     const [bal] = await t.query<{ ready: number; paid: number }>(founder, "select ready::int, paid::int from get_payout_balances() where beneficiary_id = $1", [otherSales]);
-    expect(bal).toEqual({ ready: -30000, paid: 144000 });
+    expect(bal).toEqual({ ready: -30000, paid: 150000 });
     await expectDbError(t.rpc(manager, "create_payout", { p_beneficiary_id: otherSales }), /Nothing is ready/);
   });
 

@@ -5,7 +5,7 @@ let t: TestDb;
 let founder: string, manager: string, sales: string, otherSales: string, dev: string, client: string;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales");
@@ -35,7 +35,8 @@ describe("dashboard payment stages", () => {
     expect((await stages(sales, [id]))[id]).toBe("awaiting_approval");
 
     await t.rpc(founder, "review_payment_request", { p_payment_id: paymentId, p_approve: true, p_note: null });
-    expect((await stages(manager, [id]))[id]).toBe("link_sent");
+    // Approved, but the client has no link yet.
+    expect((await stages(manager, [id]))[id]).toBe("link_pending");
 
     // Customer pays the link; only a verified provider event records it.
     const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
@@ -75,7 +76,7 @@ describe("dashboard payment stages", () => {
   it("report a price that is not agreed yet, and legacy projects as paid", async () => {
     const noPrice = await t.rpc<string>(sales, "save_project_draft", {
       p_project_id: null,
-      ...intakePayload({ project: { quote_amount: null } }),
+      ...intakePayload({ project: { quote_amount: null, design_mode: null } }),
     });
     expect((await stages(sales, [noPrice]))[noPrice]).toBe("no_total");
 

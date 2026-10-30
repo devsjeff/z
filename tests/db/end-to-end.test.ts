@@ -13,7 +13,7 @@ let founder: string, manager: string, sales: string, dev: string, client: string
 let referralCode: string;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  t = await createTestDb({ salesHandoffGate: false });
   founder = await t.createStaff("founder");
   manager = await t.createStaff("manager");
   sales = await t.createStaff("sales", "Riya Agent");
@@ -72,8 +72,8 @@ describe("end-to-end workflow", () => {
       [projectId],
     );
     expect(early).toEqual([
-      { kind: "developer_share", amount: 120000 },
-      { kind: "manager_share", amount: 72000 },
+      { kind: "developer_share", amount: 125000 },
+      { kind: "manager_share", amount: 75000 },
     ]);
     expect(await t.rpc(manager, "project_payment_clearance", { p_project_id: projectId })).toMatch(/final payment is still waiting/);
     await expectDbError(t.rpc(manager, "transition_project", { p_project_id: projectId, p_to: "delivered" }), /live website link/);
@@ -91,8 +91,8 @@ describe("end-to-end workflow", () => {
     // 7. Ledger: booking + final = 30% of INR 16,000, visible to the agent.
     const mine = await t.query<{ kind: string; amount: number }>(sales, "select kind, amount::int from earnings_ledger order by created_at");
     expect(mine).toEqual([
-      { kind: "commission_earned", amount: 144000 },
-      { kind: "commission_earned", amount: 336000 },
+      { kind: "commission_earned", amount: 150000 },
+      { kind: "commission_earned", amount: 330000 },
     ]);
 
     // 7b. The final payment tops the developer (25%) and manager (15%) shares up; the founder also receives 30% per payment.

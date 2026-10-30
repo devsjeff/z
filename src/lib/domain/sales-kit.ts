@@ -109,7 +109,7 @@ export const MESSAGE_LABELS: Record<MessageKind, { en: string; hi: string }> = {
  * the client can read whichever they prefer. Payments always go to ZEP's
  * secure link — never to a person.
  */
-export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: string; link?: string | null; finalPayment?: boolean; amount?: string; projectReference?: string; portalLink?: string | null }): string {
+export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: string; link?: string | null; finalPayment?: boolean; amount?: string; projectReference?: string; portalLink?: string | null; login?: ClientLogin | null }): string {
   const hi = v.name ? `Namaste ${v.name} ji,` : "Namaste,";
   const me = v.me ? `${v.me} from ZEP Tech Solution` : "ZEP Tech Solution";
   const link = v.link ? `\n${v.link}` : "";
@@ -129,7 +129,7 @@ export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: stri
       if (v.finalPayment) {
         return `${hi}\nThe website preview is approved. Please pay the remaining balance through ZEP’s secure payment page.${amount}${reference}\nSecure ZEP link: ${v.link ?? ""}${portal}\nWe will hand over the website after the payment provider confirms it.\n\nआपकी वेबसाइट का प्रीव्यू मंज़ूर हो गया है। कृपया बाकी पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद वेबसाइट सौंपी जाएगी।`;
       }
-      return `${hi}\nYour order is ready. Please pay the booking amount only through ZEP’s secure payment page.${amount}${reference}\nSecure ZEP link: ${v.link ?? ""}\nAfter the payment provider confirms your booking, management receives the order and arranges the work. Never pay a person or a personal account.${portal}\n\nबुकिंग पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद हमारी टीम काम की व्यवस्था करेगी।`;
+      return `${hi}\nYour order is ready. Please pay the booking amount only through ZEP’s secure payment page.${amount}${reference}\nSecure ZEP link: ${v.link ?? ""}\nAfter the payment provider confirms your booking, management receives the order and arranges the work. Never pay a person or a personal account.${v.login ? "" : portal}\n\nबुकिंग पेमेंट सिर्फ़ ZEP के सुरक्षित लिंक से करें। पेमेंट की पुष्टि के बाद हमारी टीम काम की व्यवस्था करेगी।${v.login ? `\n\n${clientLoginMessage(v.login)}` : ""}`;
   }
 }
 
@@ -164,11 +164,12 @@ export function clientLoginMessage(login: ClientLogin, businessName?: string): s
     `Login: ${login.loginUrl}`,
     `Email: ${login.email}`,
     `Password: ${login.password} (your phone number)`,
-    "Please change the password after you sign in.",
+    "Here you can see your project status and pay. Once you pay the booking of around 30%, we start working on your website.",
     "",
     "आपका ZEP क्लाइंट लॉगिन — वेबसाइट का स्टेटस और पेमेंट देखने के लिए साइन इन करें:",
     `ईमेल: ${login.email}`,
     `पासवर्ड: ${login.password} (आपका फ़ोन नंबर)`,
+    "यहाँ आप प्रोजेक्ट का स्टेटस देख सकते हैं और पेमेंट कर सकते हैं। लगभग 30% बुकिंग पेमेंट होते ही हम काम शुरू कर देंगे।",
   ].join("\n");
 }
 

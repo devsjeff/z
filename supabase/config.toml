@@ -183,7 +183,9 @@ enable_manual_linking = false
 minimum_password_length = 10
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-password_requirements = "letters_digits"
+# Empty so client accounts can use numbers only (first password = phone number).
+# Staff still need letters + numbers: enforced in the app (passwordProblem).
+password_requirements = ""
 
 # Configure passkey sign-ins.
 # [auth.passkey]

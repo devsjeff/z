@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { authEmailRedirect } from "@/lib/app-url";
 import { clearFirstPasswordFlag } from "@/lib/auth/clear-first-password";
+import { passwordProblem } from "@/lib/auth/first-password";
 import { PRIORITIES } from "@/lib/validation/intake";
 import { isValidUpiFormat, normalizeUpi } from "@/lib/domain/upi";
 
@@ -76,22 +77,15 @@ export async function markAllNotificationsReadAction(): Promise<ActionResult> {
   return ok(undefined, "All caught up");
 }
 
-const newPasswordSchema = z
-  .string()
-  .min(10, "Use at least 10 characters.")
-  .max(72, "Use at most 72 characters.")
-  .regex(/[A-Za-z]/, "Include at least one letter.")
-  .regex(/[0-9]/, "Include at least one number.");
-
 /** Change your own password while signed in. */
 export async function changeOwnPasswordAction(password: string, confirm: string): Promise<ActionResult> {
   const auth = await actionUser(undefined, { allowClient: true });
   if (auth.error) return auth.error;
-  const parsed = newPasswordSchema.safeParse(password);
-  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  const problem = passwordProblem(password, auth.user.role);
+  if (problem) return fail(problem);
   if (password !== confirm) return fail("The two passwords do not match.");
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: parsed.data });
+  const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     const msg = error.message.toLowerCase();
     if (msg.includes("reauthentication") || msg.includes("recent")) return fail("For security, sign out and sign in again, then change your password.");

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Footprints, MessageCircle, Phone } from "lucide-react";
 import { cn } from "cn";
-import { salesNextStep, whatsappMessage, whatsappUrl } from "@/lib/domain/sales-kit";
+import { salesNextStep, whatsappMessage, whatsappUrl, type ClientLogin } from "@/lib/domain/sales-kit";
 import { telLink } from "@/lib/domain/contact";
 import { CopyTextButton } from "@/components/copy-text-button";
 
@@ -18,6 +18,7 @@ export function SalesNextStep({
   payLink,
   designsLink,
   me,
+  login = null,
 }: {
   lead: { name: string; phone: string; status: string };
   projectId: string | null;
@@ -26,12 +27,14 @@ export function SalesNextStep({
   payLink: string | null;
   designsLink: string | null;
   me: string;
+  /** Portal sign-in details added to the booking message. */
+  login?: ClientLogin | null;
 }) {
   const step = salesNextStep({ leadStatus: lead.status, projectStatus, paymentStage, hasPayLink: Boolean(payLink) });
   const link = step.message === "payment" ? payLink : step.message === "designs" ? designsLink : null;
   const finalPayment = projectStatus === "ready_for_delivery";
   const text = step.message && (step.message !== "payment" || payLink)
-    ? whatsappMessage(step.message, { name: lead.name, me, link, finalPayment })
+    ? whatsappMessage(step.message, { name: lead.name, me, link, finalPayment, login: finalPayment ? null : login })
     : null;
   const tel = telLink(lead.phone);
   const done = step.key === "paid";
@@ -73,10 +76,15 @@ export function SalesNextStep({
             )}
           >
             <MessageCircle className="size-5" />
-            {step.message === "payment" ? (finalPayment ? "Share final payment link" : "Share payment link with customer") : step.message === "designs" ? "Send designs" : "Send on WhatsApp"}
+            {step.message === "payment" ? (finalPayment ? "Share final payment link" : login ? "Send payment + login on WhatsApp" : "Share payment link with customer") : step.message === "designs" ? "Send designs" : "Send on WhatsApp"}
           </a>
         )}
-        {step.message === "payment" && payLink && <CopyTextButton text={payLink} label="Copy payment link" successMessage="Payment link copied" />}
+        {step.message === "payment" && payLink && (
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            {text && <CopyTextButton text={text} label="Copy full message" successMessage="Message copied" />}
+            <CopyTextButton text={payLink} label="Copy payment link" successMessage="Payment link copied" />
+          </div>
+        )}
         {step.key === "finish_brief" && projectId && (
           <Link href={`/projects/${projectId}/edit`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-4 font-extrabold text-primary-foreground">
             Finish details <ArrowRight className="size-4" />

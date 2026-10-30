@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getAppOrigin } from "@/lib/app-url";
 import { zepPayPage } from "@/lib/domain/payments";
+import { defaultClientPassword } from "@/lib/domain/contact";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Check, ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
@@ -157,6 +158,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           payLink={payLink}
           designsLink={kit?.designsLink ?? null}
           me={user.fullName.split(" ")[0]}
+          login={lead.email && defaultClientPassword(lead.phone) ? { email: lead.email, password: defaultClientPassword(lead.phone)!, loginUrl: `${await getAppOrigin().catch(() => "")}/login?for=client` } : null}
         />
       )}
       <PipelineSteps status={lead.status} labels={statusLabels} />

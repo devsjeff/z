@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultClientPassword } from "@/lib/domain/contact";
-import { mustChangePassword } from "@/lib/auth/first-password";
+import { mustChangePassword, passwordProblem } from "@/lib/auth/first-password";
 
 describe("defaultClientPassword", () => {
   it.each([
@@ -28,5 +28,16 @@ describe("mustChangePassword", () => {
     expect(mustChangePassword({ app_metadata: {} })).toBe(false);
     expect(mustChangePassword({ app_metadata: undefined, user_metadata: { must_change_password: true } })).toBe(false);
     expect(mustChangePassword(null)).toBe(false);
+  });
+});
+
+describe("passwordProblem", () => {
+  it("lets clients use numbers only, but keeps staff on letters + numbers", () => {
+    expect(passwordProblem("9876543210", "client")).toBeNull();
+    expect(passwordProblem("12345", "client")).toMatch(/10 digits/);
+    expect(passwordProblem("9876543210", "sales")).toMatch(/letter/);
+    expect(passwordProblem("9876543210", null)).toMatch(/letter/);
+    expect(passwordProblem("abcdefghijkl", "founder")).toMatch(/number/);
+    expect(passwordProblem("abcdefgh1234", "manager")).toBeNull();
   });
 });

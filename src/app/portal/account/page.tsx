@@ -32,7 +32,7 @@ export default async function PortalAccountPage() {
           <CardTitle>Password</CardTitle>
           <CardDescription>
             {firstPassword
-              ? "Your first password is your phone number. Choose a new password of at least 10 characters with a letter and a number. You will sign in again after changing it."
+              ? "Your first password is your phone number. You can keep using it, or choose a new one of at least 10 digits or characters (numbers only is fine). You will sign in again after changing it."
               : "Forgot it later? Use “Forgot password?” on the client sign-in page with your email."}
           </CardDescription>
         </CardHeader>

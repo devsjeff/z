@@ -10,6 +10,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { authEmailRedirect, getAppOrigin } from "@/lib/app-url";
 import { safeRedirectPath } from "@/lib/domain/urls";
 import { clearFirstPasswordFlag } from "@/lib/auth/clear-first-password";
+import { passwordProblem } from "@/lib/auth/first-password";
 import { ACCOUNT_STATUS_COOKIE, signVerifiedAccountStatus, type VerifiedAccountStatus } from "@/lib/auth/verified-account-status";
 
 /** Why a sign-in failed, so the page can say what to do next. */
@@ -227,11 +228,7 @@ async function resendInvitationIfNeeded(email: string, redirectTo: string): Prom
 const passwordSchema = z
   .object({
     password: z
-      .string()
-      .min(10, "Use at least 10 characters.")
-      .max(72, "Use at most 72 characters.")
-      .regex(/[A-Za-z]/, "Include at least one letter.")
-      .regex(/[0-9]/, "Include at least one number."),
+      .string(),
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { message: "The passwords do not match.", path: ["confirm"] });
@@ -244,13 +241,16 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims?.sub) return { error: "Your link has expired. Request a new password reset link." };
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
+  if (profileError) console.error("[password-reset] account role lookup failed", { code: profileError.code });
+  // An unknown role gets the stricter staff rule.
+  const problem = passwordProblem(parsed.data.password, profile?.role);
+  if (problem) return { error: problem };
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     return { error: error.message.includes("same") ? "Choose a password different from the old one." : "Could not update the password. Request a new link and try again." };
   }
   await clearFirstPasswordFlag(data.claims.sub);
-  const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
-  if (profileError) console.error("[password-reset] account role lookup failed", { code: profileError.code });
   // Global scope revokes refresh tokens on every device and clears this recovery session too.
   const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
   if (signOutError) console.error("[password-reset] global sign-out failed", { status: signOutError.status });

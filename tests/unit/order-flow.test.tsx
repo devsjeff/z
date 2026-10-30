@@ -54,3 +54,12 @@ describe("choosing a design in the order form", () => {
     expect(html).not.toContain("Choose the website plan above first");
   });
 });
+
+describe("login text in the booking message", () => {
+  it("says the client can see status and pay, and work starts after about 30%", () => {
+    const text = clientLoginMessage(login);
+    expect(text).toContain("see your project status and pay");
+    expect(text).toContain("around 30%");
+    expect(text).toContain("लगभग 30%");
+  });
+});

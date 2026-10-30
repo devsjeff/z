@@ -193,7 +193,7 @@ export function UpdatePasswordForm() {
         <Label htmlFor="password">New password</Label>
         <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} aria-describedby="password-help" />
         <p id="password-help" className="text-xs text-muted-foreground">
-          At least 10 characters, including a letter and a number.
+          At least 10 characters, including a letter and a number. Client accounts may use numbers only.
         </p>
       </div>
       <div className="grid gap-2">

@@ -96,22 +96,24 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         )}
       </div>
 
-      <Form action="/designs" className="relative mx-auto w-full max-w-xl" role="search">
+      <Form action="/designs" className="mx-auto flex w-full max-w-xl items-center gap-2" role="search">
         {Object.entries(params)
           .filter(([k, v]) => k !== "q" && v)
           .map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
           ))}
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/40" aria-hidden />
-        <input
+        <span className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/40" aria-hidden />
+          <input
           type="search"
           name="q"
           defaultValue={q}
           placeholder="Search: luxury, menu, clean, dark…"
           aria-label="Search designs"
-          className="h-13 w-full rounded-full border border-white/12 bg-[#1c1331] pr-28 pl-12 text-base text-white placeholder:text-white/35 outline-none focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30"
-        />
-        <Button type="submit" className="absolute top-1/2 right-1.5 h-10 -translate-y-1/2 rounded-full px-5">
+          className="h-13 w-full rounded-full border border-white/12 bg-[#1c1331] pr-4 pl-12 text-base text-white placeholder:text-white/35 outline-none focus:border-[#8b5cf6] focus:ring-3 focus:ring-[#8b5cf6]/30"
+          />
+        </span>
+        <Button type="submit" className="h-13 shrink-0 rounded-full px-5">
           Search
         </Button>
       </Form>

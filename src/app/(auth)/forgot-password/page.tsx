@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
         <p className="text-sm text-muted-foreground" lang="hi">
           अपने ZEP क्लाइंट या टीम अकाउंट का ईमेल लिखें। क्लाइंट वही ईमेल इस्तेमाल करें जो Sales ने प्रोजेक्ट में जोड़ा है। सक्रिय अकाउंट के लिए सुरक्षित पासवर्ड लिंक भेजा जाएगा।
         </p>
-        <p className="text-sm text-muted-foreground">Check Inbox and Spam. If you are new to ZEP, request a quote and give Sales the email you want to use for your account.</p>
+        <p className="text-sm text-muted-foreground">Check Inbox and Spam. No email after 5 minutes? Ask your manager for a login link on WhatsApp. If you are new to ZEP, request a quote and give Sales the email you want to use for your account.</p>
         <p className="text-xs text-muted-foreground">Nobody — not even the founder — can see your password. · आपका पासवर्ड कोई नहीं देख सकता।</p>
       </div>
       <ForgotPasswordForm />

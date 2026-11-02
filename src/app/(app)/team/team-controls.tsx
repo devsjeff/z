@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Eye, EyeOff, FolderKey, KeyRound, Mail, MailCheck, Pencil, RefreshCw, ScanEye, Send, Trash2, UserPlus } from "lucide-react";
+import { Ban, Eye, EyeOff, FolderKey, KeyRound, Mail, MailCheck, Pencil, RefreshCw, ScanEye, Send, Trash2, UserPlus, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
   resendInvitationAction,
   revokeClientAccessAction,
   revokeInvitationAction,
+  createLoginLinkAction,
   sendAccessLinkAction,
   setPasswordAction,
   startViewAsAction,
@@ -297,6 +298,33 @@ export function SendAccessLinkButton({ userId, email }: { userId: string; email:
       description={`A secure link to choose a new password will be emailed to ${email}.`}
       confirmLabel="Send email"
       onConfirm={() => sendAccessLinkAction(userId)}
+    />
+  );
+}
+
+/** Copy a one-time "choose your password" link to send on WhatsApp (no email needed). */
+export function CopyLoginLinkButton({ userId, name }: { userId: string; name: string }) {
+  return (
+    <ActionDialog
+      trigger={
+        <Button variant="ghost" size="sm">
+          <Link2 /> Login link
+        </Button>
+      }
+      title={`Login link for ${name}`}
+      description="Use this when the email does not arrive. The link is copied for you: send it to the person privately on WhatsApp. It works once and lets them choose a new password."
+      confirmLabel="Create and copy link"
+      onConfirm={async () => {
+        const result = await createLoginLinkAction(userId);
+        if (result.ok) {
+          try {
+            await navigator.clipboard.writeText(result.data.link);
+          } catch {
+            toast.info(result.data.link, { duration: 60_000 });
+          }
+        }
+        return result;
+      }}
     />
   );
 }

@@ -34,6 +34,7 @@ import {
   RevokeInvitationButton,
   RevokeStaffAccessButton,
   RestoreStaffAccessButton,
+  CopyLoginLinkButton,
   SendAccessLinkButton,
   SetPasswordDialog,
   ViewAsButton,
@@ -356,6 +357,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                       {(manageable || (isSelf && isFounder)) && (
                         <>
                           <SetPasswordDialog userId={s.id} name={s.full_name} />
+                          {s.is_active && !isSelf && <CopyLoginLinkButton userId={s.id} name={s.full_name} />}
                           <ChangeEmailDialog userId={s.id} currentEmail={s.email} />
                         </>
                       )}

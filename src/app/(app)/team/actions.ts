@@ -133,7 +133,9 @@ export async function setPasswordAction(userId: string, password: string): Promi
   if (denied) return fail(denied);
 
   // Auth's admin password update revokes the target account's other sessions.
-  const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: pw.data });
+  // It also confirms the email: someone who was invited but never opened the
+  // email is "unconfirmed", and Supabase refuses their password sign-in.
+  const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: pw.data, email_confirm: true });
   if (error) {
     console.error("[team] set password failed", { status: error.status });
     return fail("Supabase rejected the new password. Try a longer one.");
@@ -200,6 +202,37 @@ export async function updateStaffAction(userId: string, input: unknown): Promise
   const activeProjects = (data as { active_assigned_projects?: number } | null)?.active_assigned_projects ?? 0;
   const note = !parsed.data.isActive && activeProjects > 0 ? ` They still have ${activeProjects} active project(s) — reassign them.` : "";
   return ok(undefined, `Saved.${note}`);
+}
+
+/**
+ * A one-time "choose your password" link the manager can send on WhatsApp,
+ * for when emails do not arrive. It works once and expires (Supabase OTP
+ * expiry). Only people the caller may manage; never shown to anyone else.
+ */
+export async function createLoginLinkAction(userId: string): Promise<ActionResult<{ link: string }>> {
+  const auth = await actionUser("accounts.manage");
+  if (auth.error) return auth.error;
+  if (!uuid.safeParse(userId).success) return fail("Invalid account.");
+  const denied = await assertCanManage(null, userId);
+  if (denied) return fail(denied);
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("profiles").select("email, is_active").eq("id", userId).maybeSingle();
+  if (!profile) return fail("Account not found.");
+  if (!profile.is_active) return fail("Reactivate this person before creating a login link.");
+
+  const admin = createAdminClient();
+  // An invited-but-unconfirmed account could not use the link otherwise.
+  const { error: confirmError } = await admin.auth.admin.updateUserById(userId, { email_confirm: true });
+  if (confirmError) console.error("[team] could not confirm email before login link", { status: confirmError.status });
+  const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email: profile.email });
+  const tokenHash = data?.properties?.hashed_token;
+  if (error || !tokenHash) {
+    console.error("[team] login link failed", { status: error?.status });
+    return fail("The login link could not be created. Set a password instead.");
+  }
+  await logAccountAction(userId, "account.login_link_created");
+  const link = `${await authEmailRedirect()}?token_hash=${encodeURIComponent(tokenHash)}&type=recovery`;
+  return ok({ link }, "Login link copied. Send it to the person on WhatsApp — it works once.");
 }
 
 /** Email a secure "set your password" link. */

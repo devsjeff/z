@@ -37,6 +37,11 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error?.code === "email_not_confirmed") {
+    return {
+      error: "Your account is not activated yet. Ask your manager to set your password again, or to send you a login link on WhatsApp. · आपका अकाउंट अभी चालू नहीं है। मैनेजर से पासवर्ड दोबारा सेट करवाएँ या WhatsApp पर लॉगिन लिंक मँगवाएँ।",
+    };
+  }
   if (error) {
     return {
       error: "Could not sign in.",

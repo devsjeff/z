@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   // Components (static shell + streaming) is intentionally left disabled.
   poweredByHeader: false,
   experimental: {
+    agentUpgrade: "security",
     // Client router cache: a page you visited in the last 30 s opens instantly
     // (back/forward, sidebar hops) instead of waiting for the server again.
     // Saving anything calls router.refresh(), which clears this cache.

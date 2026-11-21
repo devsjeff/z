@@ -246,7 +246,7 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims?.sub) return { error: "Your link has expired. Request a new password reset link." };
-  const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("role, is_active").eq("id", data.claims.sub).maybeSingle();
   if (profileError) console.error("[password-reset] account role lookup failed", { code: profileError.code });
   // An unknown role gets the stricter staff rule.
   const problem = passwordProblem(parsed.data.password, profile?.role);
@@ -258,8 +258,20 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   await clearFirstPasswordFlag(data.claims.sub);
   // Global scope revokes refresh tokens on every device and clears this recovery session too.
   const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
-  if (signOutError) console.error("[password-reset] global sign-out failed", { status: signOutError.status });
-  redirect(profileError ? "/login/choose?passwordChanged=1" : profile?.role === "client" ? "/login?for=client&passwordChanged=1" : "/login?passwordChanged=1");
+  const signInAgain = profileError || !profile ? "/login/choose?passwordChanged=1" : profile.role === "client" ? "/login?for=client&passwordChanged=1" : "/login?passwordChanged=1";
+  if (signOutError) {
+    console.error("[password-reset] global sign-out failed", { status: signOutError.status });
+    redirect(signInAgain);
+  }
+  const email = data.claims.email;
+  if (!profile?.is_active || typeof email !== "string" || !email) redirect(signInAgain);
+
+  const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: parsed.data.password });
+  if (signInError) {
+    console.error("[password-reset] sign-in after reset failed", { status: signInError.status, code: signInError.code });
+    redirect(signInAgain);
+  }
+  redirect(profile.role === "client" ? "/portal" : "/dashboard");
 }
 
 export async function signOutAction() {

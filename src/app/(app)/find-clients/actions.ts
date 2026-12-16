@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { actionUser, dbErrorMessage, fail, ok, type ActionResult } from "@/lib/actions";
 import { parsePhone } from "@/lib/domain/contact";
+import { upiBlockMessage } from "@/lib/payouts/upi-gate";
 import { BUSINESS_CATEGORIES } from "@/lib/domain/page-templates";
 import { parseNumberList } from "@/lib/domain/sales-kit";
 import type { LeadDuplicate } from "@/lib/domain/leads";
@@ -74,6 +75,8 @@ async function saveOne(
 export async function quickSaveNumberAction(input: z.input<typeof quickSchema>): Promise<ActionResult<{ id: string }>> {
   const auth = await actionUser("leads.view");
   if (auth.error) return auth.error;
+  const blocked = await upiBlockMessage(auth.user);
+  if (blocked) return fail(blocked);
   const parsed = quickSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the details.");
   const v = parsed.data;
@@ -114,6 +117,8 @@ const bulkSchema = z.object({
 export async function bulkSaveNumbersAction(input: z.input<typeof bulkSchema>): Promise<ActionResult<{ saved: number; skipped: string[] }>> {
   const auth = await actionUser("leads.view");
   if (auth.error) return auth.error;
+  const blocked = await upiBlockMessage(auth.user);
+  if (blocked) return fail(blocked);
   const parsed = bulkSchema.safeParse(input);
   if (!parsed.success) return fail("Please check the list.");
   const rows = parseNumberList(parsed.data.text, 25);

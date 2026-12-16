@@ -110,7 +110,7 @@ describe("founder daily check", () => {
   it("links each row to what is waiting, most urgent first", () => {
     const steps = dailyCheckSteps(numbers({ payments_to_approve: 0, payouts_to_review: 2, to_check: 1, payment_problems: 3, unowned_leads: 4 }), true);
     const by = Object.fromEntries(steps.map((s) => [s.key, s]));
-    expect(by.money).toMatchObject({ count: 2, href: "/payouts?status=pending_review", detail: "2 staff payouts" });
+    expect(by.money).toMatchObject({ count: 2, href: "/payouts?status=pending_review", detail: "2 staff payouts to review" });
     expect(by.projects).toMatchObject({ count: 1, href: "/projects?stage=request" });
     expect(by.problems).toMatchObject({ count: 3, href: "/issues" });
     expect(by.team).toMatchObject({ count: 4, href: "/leads?status=new" });

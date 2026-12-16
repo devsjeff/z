@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { registrationBlockedByUpi } from "@/lib/domain/payout-rules";
+import { getMyUpiStatus } from "@/lib/queries/payouts";
+import { UpiReminderBanner } from "@/components/earnings/upi-required";
 import Link from "next/link";
 import { BookOpen, ClipboardCopy, Link2, MapPinned, MessageSquareText, Search, UserPlus } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
@@ -19,11 +22,12 @@ const STEPS = [
 /** Find customer: pick a business type, Google Maps opens, copy a number, register it. */
 export default async function FindCustomerPage() {
   const user = await requireCapability("leads.view");
-  const kit = await getSalesKit(user.id);
+  const [kit, upi] = await Promise.all([getSalesKit(user.id), getMyUpiStatus(user.id)]);
   const me = user.fullName.split(" ")[0];
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-6">
       <Greeting name={me} title="Find customer" line="ग्राहक ढूँढें · Pick a business type. Google Maps opens with that search in your city." />
+      {upi !== null && registrationBlockedByUpi(user.role, upi) && <UpiReminderBanner status={upi} />}
 
       <Card className="edge-gradient rounded-3xl">
         <CardHeader>

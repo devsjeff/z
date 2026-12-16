@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
  * clear (green tick) or says what is waiting, with one button to it.
  */
 export function DailyCheckCard({ check, founder }: { check: DailyCheck; founder: boolean }) {
-  const steps = dailyCheckSteps(check.today, founder);
+  const steps = dailyCheckSteps(check.today, founder, check.payoutsReady ?? 0);
   const open = steps.filter((s) => s.count > 0).length;
   const { today, yesterday } = check;
   const idle = salesWithoutCalls(today);

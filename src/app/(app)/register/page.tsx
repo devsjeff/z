@@ -6,6 +6,9 @@ import { getSalesKit } from "@/lib/queries/sales-kit";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Greeting } from "@/components/workspace/blocks";
 import { NotListedHint, PasteListCard, QuickSaveCard } from "@/components/workspace/sales-kit";
+import { UpiRequiredCard } from "@/components/earnings/upi-required";
+import { getMyUpiStatus, getPayoutSettings } from "@/lib/queries/payouts";
+import { registrationBlockedByUpi } from "@/lib/domain/payout-rules";
 
 export const metadata: Metadata = { title: "Register customer" };
 
@@ -17,7 +20,8 @@ export const metadata: Metadata = { title: "Register customer" };
  */
 export default async function RegisterCustomerPage() {
   const user = await requireCapability("leads.view");
-  const kit = await getSalesKit(user.id);
+  const [kit, upi, payoutSettings] = await Promise.all([getSalesKit(user.id), getMyUpiStatus(user.id), getPayoutSettings()]);
+  const blocked = upi !== null && registrationBlockedByUpi(user.role, upi);
   const me = user.fullName.split(" ")[0];
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
@@ -27,6 +31,10 @@ export default async function RegisterCustomerPage() {
         line="ग्राहक रजिस्टर करें · Only the business name and phone number are needed. The customer goes to your call list and is credited to you."
       />
 
+      {blocked && upi ? (
+        <UpiRequiredCard role={user.role} status={upi} settings={payoutSettings} />
+      ) : (
+      <>
       <Card className="edge-gradient rounded-3xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-3 text-xl">
@@ -92,6 +100,8 @@ export default async function RegisterCustomerPage() {
       <Link href="/find-clients" className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-sm font-semibold text-muted-foreground transition hover:border-primary/50 hover:text-primary">
         <MapPinned className="size-4" /> Need more customers? Find customer on Google Maps
       </Link>
+      </>
+      )}
     </div>
   );
 }

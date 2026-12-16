@@ -38,10 +38,12 @@ export interface DailyNumbers {
 export interface DailyCheck {
   today: DailyNumbers;
   yesterday: DailyNumbers;
+  /** People with money ready to pay out (past the refund window, a usable UPI ID, nothing open). */
+  payoutsReady?: number;
 }
 
 export interface CheckStep {
-  key: "money" | "projects" | "problems" | "team";
+  key: "money" | "payouts" | "projects" | "problems" | "team";
   title: string;
   /** What is waiting, in a few words ("2 payment links · 1 payout"). */
   detail: string;
@@ -52,7 +54,7 @@ export interface CheckStep {
 const part = (n: number | undefined, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : null);
 
 /** The rows of the check. A row with count 0 is clear. */
-export function dailyCheckSteps(n: DailyNumbers, founder: boolean): CheckStep[] {
+export function dailyCheckSteps(n: DailyNumbers, founder: boolean, payoutsReady = 0): CheckStep[] {
   const steps: CheckStep[] = [];
   if (founder) {
     const payments = n.payments_to_approve;
@@ -62,11 +64,20 @@ export function dailyCheckSteps(n: DailyNumbers, founder: boolean): CheckStep[] 
       key: "money",
       title: "Approve money",
       detail:
-        [part(payments, "payment link", "payment links"), part(payouts, "staff payout", "staff payouts"), part(refunds, "refund", "refunds")]
+        [part(payments, "payment link", "payment links"), part(payouts, "staff payout to review", "staff payouts to review"), part(payoutsReady, "person ready to be paid", "people ready to be paid"), part(refunds, "refund", "refunds")]
           .filter(Boolean)
           .join(" · ") || "No payment links, payouts or refunds waiting",
-      count: payments + payouts + refunds,
-      href: payments ? "/payments?status=awaiting_approval" : payouts ? "/payouts?status=pending_review" : refunds ? "/refunds" : "/payments",
+      count: payments + payouts + payoutsReady + refunds,
+      href: payments ? "/payments?status=awaiting_approval" : payouts ? "/payouts?status=pending_review" : payoutsReady ? "/payouts" : refunds ? "/refunds" : "/payments",
+    });
+  } else {
+    // Managers prepare the payouts; the founder sends them.
+    steps.push({
+      key: "payouts",
+      title: "Pay the team",
+      detail: part(payoutsReady, "person is ready to be paid", "people are ready to be paid") ?? "Nobody is waiting to be paid",
+      count: payoutsReady,
+      href: "/payouts",
     });
   }
   steps.push({

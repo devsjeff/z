@@ -1,5 +1,6 @@
 "use server";
 
+import { upiBlockMessage } from "@/lib/payouts/upi-gate";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -117,6 +118,8 @@ export type NewLeadInput = z.input<typeof newLeadSchema>;
 export async function createLeadAction(input: NewLeadInput): Promise<ActionResult<{ id: string }>> {
   const auth = await actionUser("leads.view");
   if (auth.error) return auth.error;
+  const blocked = await upiBlockMessage(auth.user);
+  if (blocked) return fail(blocked);
   const parsed = newLeadSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors = Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));

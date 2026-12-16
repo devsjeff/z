@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { DEFAULT_PAYOUT_SETTINGS, settingNumber } from "@/lib/domain/payout-rules";
+import { PayoutRulesList } from "@/components/earnings/upi-required";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -27,6 +29,12 @@ export default async function SettingsPage() {
   const me = meRow as { city?: string | null; district?: string | null } | null;
   const map = Object.fromEntries((settings ?? []).map((s) => [s.key, s.value]));
   const env = getServerEnv();
+  // Already loaded above: the payout rules shown next to the UPI form use the founder's real settings.
+  const payoutSettings = {
+    holdDays: settingNumber(map.payout_hold_days, DEFAULT_PAYOUT_SETTINGS.holdDays),
+    minAmount: settingNumber(map.payout_min_amount, DEFAULT_PAYOUT_SETTINGS.minAmount),
+    coolingHours: settingNumber(map.payout_upi_cooling_hours, DEFAULT_PAYOUT_SETTINGS.coolingHours),
+  };
   // Own payout destination (RLS: only the owner and the founder can read it).
   const { data: payoutRow, error: payoutError } = await supabase
     .from("payout_accounts")
@@ -106,6 +114,12 @@ export default async function SettingsPage() {
               </dl>
             )}
             <UpiForm current={payout?.upi_id ? { upi: payout.upi_id, name: payout.account_name ?? "" } : null} />
+            <details className="group rounded-xl border p-4" open={!payout?.upi_id}>
+              <summary className="cursor-pointer list-none text-sm font-semibold marker:hidden">How you get paid · आपको पैसा कैसे मिलता है</summary>
+              <div className="mt-3">
+                <PayoutRulesList role={user.role} settings={payoutSettings} />
+              </div>
+            </details>
           </CardContent>
         </Card>
       )}

@@ -198,13 +198,19 @@ export const getCallList = cache(async (userId: string): Promise<{ due: CallLead
       .in("status", [...OPEN_LEAD_STATUSES])
       .or(mine)
       .gt("follow_up_on", today),
-    supabase
+    // Different customers called today; falls back to counting taps on a database without the new function.
+    supabase.rpc("get_my_calls_today"),
+  ]);
+  if (list.error) return isMissingSchema(list.error) ? null : { due: [], later: 0, callsToday: 0 };
+  let callsToday = typeof calls.data === "number" ? calls.data : 0;
+  if (calls.error) {
+    const { count } = await supabase
       .from("lead_activities")
       .select("id", { count: "exact", head: true })
       .eq("actor_id", userId)
       .eq("kind", "call")
-      .gte("created_at", indiaMidnightIso()),
-  ]);
-  if (list.error) return isMissingSchema(list.error) ? null : { due: [], later: 0, callsToday: 0 };
-  return { due: (list.data ?? []) as CallLead[], later: later.count ?? 0, callsToday: calls.count ?? 0 };
+      .gte("created_at", indiaMidnightIso());
+    callsToday = count ?? 0;
+  }
+  return { due: (list.data ?? []) as CallLead[], later: later.count ?? 0, callsToday };
 });

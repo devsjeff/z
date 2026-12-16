@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { registrationBlockedByUpi } from "@/lib/domain/payout-rules";
+import { getMyUpiStatus } from "@/lib/queries/payouts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireCapability } from "@/lib/auth/session";
@@ -29,6 +31,11 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
   if (showSalesChoices) redirect("/register");
   const needsDesignFirst = user.role === "sales" && projectIntent && !selectedTemplate;
   const manager = can(user.role, "leads.manage");
+  // No UPI ID, no registering: the Register page explains what to do.
+  if (user.role === "sales") {
+    const upi = await getMyUpiStatus(user.id);
+    if (upi !== null && registrationBlockedByUpi(user.role, upi)) redirect("/register");
+  }
   const templatePackage = selectedTemplate ? getTemplatePackage(templateTier(selectedTemplate)) : null;
   const displayPackages = templatePackage ? await getDisplayPackages() : [];
   const displayPackage = templatePackage ? displayPackages.find((item) => item.slug === templatePackage.slug) : null;

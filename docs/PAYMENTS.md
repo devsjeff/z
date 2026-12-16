@@ -143,6 +143,14 @@ Every founder, manager, sales agent and developer adds their UPI ID under **Sett
 4. **Verification** (founder, on *Staff payouts → UPI IDs to verify*): with RazorpayX enabled, *Validate with RazorpayX* registers a contact + VPA fund account and runs a fund-account validation; compare the registered name, then approve. Without RazorpayX, verify manually (e.g. an INR 1 test transfer) and approve with a note. Nobody can verify their own UPI ID; a founder's own ID needs another founder.
 5. Only the person and the founder can read a UPI ID (RLS); managers and other staff cannot.
 
+**Rules that keep payouts free of arguments.**
+- **No UPI ID, no registering customers (Sales).** A sales person without a usable UPI ID (none saved, or rejected) cannot register customers: *Register customer*, the paste list and *Make order* all stop with a clear message and a button to Settings → Payout details. A UPI ID that is added and waiting for the founder is enough. This is enforced in the Server Actions (`upiBlockMessage`) and shown on the Register page; customers who register through a sales person's own link are never blocked, their money is simply held until a UPI ID exists.
+- **One UPI ID, one ZEP account.** `set_my_payout_upi` refuses a UPI ID that is already saved on another account.
+- **Reminders.** Everyone except the founder without a usable UPI ID gets a daily morning reminder (Sales: "you cannot register customers"). Someone who already added one and is waiting for verification is not reminded; a rejected one is.
+- **"How you get paid"** (Settings and My earnings) shows each role's percent (30 / 30 / 25 / 15), when it is credited, the refund hold, the minimum payout, who sends it and the UPI cooling-off, using the founder's real settings.
+- **Calls are counted per customer.** "Calls today" counts different customers called, so tapping an outcome ten times on one customer is one call (`get_my_calls_today`, team activity, daily check and the morning summary all agree).
+- **Pay the team.** The founder's and managers' daily check shows how many people are ready to be paid (money past the refund window, a usable UPI ID, nothing open) with a link to *Staff payouts*.
+
 **Held money.** While someone has no UPI ID, an unverified/rejected one, or is in cooling-off, their earnings stay in the ledger as owed and **held in the company account**: no payout can be prepared, recorded or sent, nothing is marked paid, and nothing moves to anyone else. Their *My earnings* page and the founder dashboard show the held amount and the reason. Once the UPI ID is verified (and cooling-off has passed), the held amount becomes payable.
 
 ## Automatic payouts

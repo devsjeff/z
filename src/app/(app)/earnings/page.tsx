@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getPayoutSettings } from "@/lib/queries/payouts";
+import { PayoutRulesList } from "@/components/earnings/upi-required";
 import Link from "next/link";
 import { Wallet } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
@@ -42,7 +44,7 @@ export default async function EarningsPage() {
   const user = await requireCapability("earnings.view");
   const supabase = await createClient();
   // Filter by the person explicitly: the founder's "view as" reads with founder rights.
-  const [entries, payouts, balance, pending] = await Promise.all([
+  const [entries, payouts, balance, pending, payoutSettings] = await Promise.all([
     supabase
       .from("earnings_ledger")
       .select("id, reference, kind, amount, base_amount, rate_percent, stage, payment_mode, note, created_at, project:projects(id, reference, title)")
@@ -52,6 +54,7 @@ export default async function EarningsPage() {
     supabase.from("payouts").select("id, reference, amount, status, paid_on, created_at").eq("beneficiary_id", user.id).order("created_at", { ascending: false }).limit(50),
     loadMyBalance(supabase, user.id),
     supabase.rpc("get_my_pending_shares"),
+    getPayoutSettings(),
   ]);
   // Developer / manager shares that are credited when the project is completed.
   const pendingShares = (pending.data ?? []) as { project_id: string; reference: string; title: string; role: string; amount: number }[];
@@ -82,6 +85,12 @@ export default async function EarningsPage() {
         }
       />
       {balance && <HeldNotice balance={balance} />}
+      <details className="surface group rounded-2xl border p-4">
+        <summary className="cursor-pointer list-none font-semibold marker:hidden">How you get paid · आपको पैसा कैसे मिलता है</summary>
+        <div className="mt-3">
+          <PayoutRulesList role={user.role} settings={payoutSettings} />
+        </div>
+      </details>
       {balance && <EarningsTiles balance={balance} />}
       {pendingShares.length > 0 && (
         <Card>

@@ -1,29 +1,21 @@
 import type { Metadata } from "next";
+import { registrationBlockedByUpi } from "@/lib/domain/payout-rules";
+import { getMyUpiStatus } from "@/lib/queries/payouts";
+import { UpiReminderBanner } from "@/components/earnings/upi-required";
 import { cache, Suspense } from "react";
 import {
-  BadgeIndianRupee,
   BellRing,
-  CalendarClock,
   CheckCircle2,
-  ClipboardCheck,
   FolderKanban,
   Hammer,
-  HandCoins,
-  GraduationCap,
-  Headset,
-  Inbox,
-  LayoutTemplate,
   Link2,
   MapPinned,
   ListChecks,
   NotebookPen,
   PhoneCall,
   Rocket,
-  ShieldCheck,
-  Undo2,
   UserPlus,
   UserX,
-  UsersRound,
   Wrench,
 } from "lucide-react";
 import { requireUser, type CurrentUser } from "@/lib/auth/session";
@@ -36,13 +28,13 @@ import { DEVELOPER_QUICK_TODOS, TASK_AUDIENCE_LABELS, type TaskAudience } from "
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
-import { getJourneyCounts, getOpenProjects, loadPaymentStages, type DashboardProject, type DashboardScope } from "@/lib/queries/dashboard";
-import { getCallList, getMyAnnouncements, getMyBadges, getMyNotes, getMyTasks, getTeamActivity, getTeamTasks, todayInIndia } from "@/lib/queries/workspace";
+import { getOpenProjects, loadPaymentStages, type DashboardProject, type DashboardScope } from "@/lib/queries/dashboard";
+import { getCallList, getMyAnnouncements, getMyNotes, getMyTasks, getTeamActivity, getTeamTasks, todayInIndia } from "@/lib/queries/workspace";
 import { loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
-import { ActionList, FlowProjectList, JourneyStrip, PaymentMix, SectionSkeleton, type ActionItem } from "@/components/dashboard/flow";
+import { ActionList, FlowProjectList, SectionSkeleton, type ActionItem } from "@/components/dashboard/flow";
 import type { QuickViewEntry } from "@/components/dashboard/quick-view";
-import { BigTiles, Greeting, HeroActions, PeopleSearch, QuickActions, SectionTitle, type Tile } from "@/components/workspace/blocks";
+import { BigTiles, Greeting, HeroActions, PeopleSearch, SectionTitle, type Tile } from "@/components/workspace/blocks";
 import { AnnouncementStrip } from "@/components/workspace/announcements";
 import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
@@ -111,9 +103,36 @@ async function Announcements() {
   return <AnnouncementStrip items={await getMyAnnouncements()} />;
 }
 
-async function MyTasksSection({ emptyText }: { emptyText?: string }) {
+/** Tasks from a manager, shown only when there is something to do. */
+async function TasksIfAny({ title = "Tasks for me" }: { title?: string }) {
   const tasks = await getMyTasks();
-  return <TaskList tasks={tasks} today={todayInIndia()} emptyText={emptyText} />;
+  if (!tasks.some((t) => !t.done)) return null;
+  return (
+    <section className="grid content-start gap-4">
+      <SectionTitle icon={ListChecks} title={title} count={tasks.filter((t) => !t.done).length} href="/tasks" />
+      <TaskList tasks={tasks} today={todayInIndia()} />
+    </section>
+  );
+}
+
+/** Personal to-do list, folded away until it is needed. */
+function NotesFold({ user, quick }: { user: CurrentUser; quick?: readonly string[] }) {
+  return (
+    <details className="surface group rounded-2xl border p-4">
+      <summary className="flex cursor-pointer list-none items-center gap-3 font-semibold marker:hidden">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <NotebookPen className="size-[1.15rem]" aria-hidden />
+        </span>
+        My to-do list
+        <span className="text-sm font-normal text-muted-foreground">Only you see this</span>
+      </summary>
+      <div className="mt-4">
+        <Suspense fallback={<SectionSkeleton rows={2} />}>
+          <MyNotesSection user={user} quick={quick} />
+        </Suspense>
+      </div>
+    </details>
+  );
 }
 
 async function MyNotesSection({ user, quick }: { user: CurrentUser; quick?: readonly string[] }) {
@@ -138,41 +157,19 @@ function previewOf(projects: DashboardProject[], payments: Record<string, Paymen
   }));
 }
 
-async function JourneySection({ scope, title, description }: { scope: DashboardScope; title: string; description?: string }) {
-  return <JourneyStrip counts={await getJourneyCounts(scope)} title={title} description={description} />;
-}
-
 /* ------------------------------------------------------------------ sales */
-
-const salesLeadCounts = cache(async (userId: string) => {
-  const supabase = await createClient();
-  const myLeads = () => supabase.from("leads").select("id", { count: "exact", head: true }).eq("assigned_to", userId);
-  const [newEnquiries, contacted, qualified, quotesSent, won] = await Promise.all([
-    count(myLeads().eq("status", "new")),
-    count(myLeads().eq("status", "contacted")),
-    count(myLeads().eq("status", "qualified")),
-    count(myLeads().eq("status", "quote_sent")),
-    count(myLeads().eq("status", "won")),
-  ]);
-  return { newEnquiries, contacted, qualified, quotesSent, won };
-});
 
 function SalesDashboard({ user }: { user: CurrentUser }) {
   return (
     <>
       <Greeting name={firstName(user)} line="Find a customer, register them, call, and tap what happened. · ग्राहक ढूँढें, रजिस्टर करें, कॉल करें।" />
+      <Suspense fallback={null}>
+        <SalesUpiBanner userId={user.id} role={user.role} />
+      </Suspense>
       <HeroActions
         actions={[
           { label: "Find customer", hi: "ग्राहक ढूँढें", hint: "Opens Google Maps for any business type", href: "/find-clients", icon: MapPinned, primary: true },
           { label: "Register customer", hi: "ग्राहक रजिस्टर करें", hint: "Only name and phone are needed", href: "/register", icon: UserPlus },
-        ]}
-      />
-      <QuickActions
-        actions={[
-          { label: "Website order", href: "/templates?startProject=1", icon: LayoutTemplate },
-          { label: "My customers", href: "/leads?status=all&owner=me", icon: Inbox },
-          { label: "Sales training", href: "/training", icon: GraduationCap },
-          { label: "My earnings", href: "/earnings", icon: HandCoins },
         ]}
       />
       <Suspense fallback={null}>
@@ -186,20 +183,14 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
           <SalesCalls user={user} />
         </Suspense>
       </section>
-      <Suspense fallback={<TilesSkeleton n={3} />}>
-        <SalesTiles userId={user.id} />
-      </Suspense>
       <section className="grid content-start gap-4">
         <Suspense fallback={<SectionSkeleton rows={3} />}>
           <SalesClientTrack userId={user.id} />
         </Suspense>
       </section>
-      <section className="grid content-start gap-4">
-        <SectionTitle icon={ListChecks} title="Tasks from your manager" href="/tasks" />
-        <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <MyTasksSection emptyText="No tasks from your manager right now." />
-        </Suspense>
-      </section>
+      <Suspense fallback={null}>
+        <TasksIfAny title="Tasks from your manager" />
+      </Suspense>
       <Suspense fallback={null}>
         <SalesMoney user={user} />
       </Suspense>
@@ -213,8 +204,7 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
 /** Live, actionable reminders for Sales. The only saved state is the browser-local welcome guide. */
 async function SalesActionCenter({ user }: { user: CurrentUser }) {
   const supabase = await createClient();
-  const [calls, tasks, projectResult, payoutResult] = await Promise.all([
-    getCallList(user.id),
+  const [tasks, projectResult] = await Promise.all([
     getMyTasks(),
     supabase
       .from("projects")
@@ -223,7 +213,6 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
       .not("status", "in", "(completed,cancelled)")
       .order("updated_at", { ascending: false })
       .limit(40),
-    supabase.from("payout_accounts").select("upi_id").eq("profile_id", user.id).maybeSingle(),
   ]);
 
   type ProjectRow = {
@@ -298,26 +287,6 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
     }
   }
 
-  if (calls && calls.due.length > 0) {
-    actions.push({
-      id: "calls:due",
-      kind: "call",
-      title: `${calls.due.length} ${calls.due.length === 1 ? "customer" : "customers"} to call`,
-      detail: "Call them, then tap what happened. Your call list updates from that result.",
-      href: "/calls",
-      buttonLabel: "Open calls",
-    });
-  } else if (calls && calls.callsToday === 0) {
-    actions.push({
-      id: "calls:start",
-      kind: "call",
-      title: "No call logged today yet",
-      detail: "Find one customer, register them, call, then tap what happened.",
-      href: "/find-clients",
-      buttonLabel: "Find customer",
-    });
-  }
-
   const openTasks = tasks.filter((task) => !task.done);
   if (openTasks.length) {
     actions.push({
@@ -330,40 +299,17 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
     });
   }
 
-  if (!payoutResult.error && !payoutResult.data?.upi_id) {
-    actions.push({
-      id: "upi:add",
-      kind: "upi",
-      title: "Add your UPI ID for payouts",
-      detail: "Add it in Settings. Your earnings remain recorded while it is checked.",
-      href: "/settings#payout-details",
-      buttonLabel: "Add UPI ID",
-    });
-  }
-
   const ordered = [
     ...actions.filter((action) => action.kind === "payment"),
-    ...actions.filter((action) => action.kind === "call"),
     ...actions.filter((action) => action.kind === "task"),
-    ...actions.filter((action) => action.kind === "upi"),
   ].slice(0, 4);
 
   return <DashboardActionCenter role="sales" userId={user.id} actions={ordered} />;
 }
 
-async function SalesTiles({ userId }: { userId: string }) {
-  const [badges, leads, projects] = await Promise.all([
-    getMyBadges(),
-    salesLeadCounts(userId),
-    getOpenProjects(`sales:${userId}`, "updated"),
-  ]);
-  const paymentDue = projects.rows.filter((project) => projects.payments[project.id] === "link_sent").length;
-  const tiles: Tile[] = [
-    { label: "Calls to make", count: badges.calls_due ?? 0, href: "/calls", icon: PhoneCall, tone: "red", hint: "Due today or late" },
-    { label: "Interested", count: leads.qualified, href: "/leads?status=qualified&owner=me", icon: CheckCircle2, tone: "green", hint: "Want to hear more" },
-    { label: "Payment link due", count: paymentDue, href: "/leads?owner=me", icon: HandCoins, tone: "amber", hint: "Open the client record to share it" },
-  ];
-  return <BigTiles tiles={tiles} className="xl:grid-cols-3" />;
+async function SalesUpiBanner({ userId, role }: { userId: string; role: Role }) {
+  const status = await getMyUpiStatus(userId);
+  return status !== null && registrationBlockedByUpi(role, status) ? <UpiReminderBanner status={status} /> : null;
 }
 
 async function SalesCalls({ user }: { user: CurrentUser }) {
@@ -463,27 +409,19 @@ function DeveloperDashboard({ user }: { user: CurrentUser }) {
       <Suspense fallback={null}>
         <Announcements />
       </Suspense>
-      <Suspense fallback={<TilesSkeleton n={5} />}>
+      <Suspense fallback={null}>
+        <DeveloperUpiBanner userId={user.id} />
+      </Suspense>
+      <Suspense fallback={<TilesSkeleton n={3} />}>
         <DeveloperTiles scope={scope} />
       </Suspense>
-      <QuickActions
-        actions={[
-          { label: "My work", href: "/projects?status=active", icon: Hammer, primary: true },
-          { label: "My tasks", href: "/tasks", icon: ListChecks },
-          { label: "Designs", href: "/templates", icon: LayoutTemplate },
-          { label: "Help", href: "/help", icon: Headset },
-        ]}
-      />
       <Suspense fallback={<SectionSkeleton rows={4} />}>
         <DeveloperProjects scope={scope} />
       </Suspense>
       <div className="grid gap-8 lg:grid-cols-2">
-        <section className="grid content-start gap-4">
-          <SectionTitle icon={ListChecks} title="Tasks for me" href="/tasks" />
-          <Suspense fallback={<SectionSkeleton rows={2} />}>
-            <MyTasksSection emptyText="No tasks from your manager right now." />
-          </Suspense>
-        </section>
+        <Suspense fallback={null}>
+          <TasksIfAny title="Tasks from your manager" />
+        </Suspense>
         <section className="grid content-start gap-4">
           <SectionTitle icon={NotebookPen} title="Note on a project" hint="Progress or a problem. Your manager sees it on the project." />
           <Suspense fallback={<SectionSkeleton rows={2} />}>
@@ -491,34 +429,29 @@ function DeveloperDashboard({ user }: { user: CurrentUser }) {
           </Suspense>
         </section>
       </div>
-      <section className="grid gap-4">
-        <SectionTitle icon={NotebookPen} title="My to-do list" hint="Only you see this. Up to 50 open items." />
-        <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <MyNotesSection user={user} quick={DEVELOPER_QUICK_TODOS} />
-        </Suspense>
-      </section>
-      <Suspense fallback={<SectionSkeleton rows={2} tall />}>
-        <JourneySection scope={scope} title="Where your projects are" description="You build in step 3. Step 4 is the manager's review; changes come back to you." />
-      </Suspense>
       <Suspense fallback={null}>
         <DeveloperEarnings user={user} />
       </Suspense>
+      <NotesFold user={user} quick={DEVELOPER_QUICK_TODOS} />
     </>
   );
 }
 
+async function DeveloperUpiBanner({ userId }: { userId: string }) {
+  const status = await getMyUpiStatus(userId);
+  return status === "missing" || status === "rejected" ? <UpiReminderBanner status={status} audience="paid" /> : null;
+}
+
 async function DeveloperTiles({ scope }: { scope: DashboardScope }) {
-  const [{ rows, payments }, badges] = await Promise.all([getOpenProjects(scope, "deadline"), getMyBadges()]);
+  const { rows, payments } = await getOpenProjects(scope, "deadline");
   const work = rows.filter((p) => p.status !== "delivered" && p.status !== "draft");
   const step = (p: DashboardProject) => nextStep(p.status, payments[p.id] ?? null).key;
   const tiles: Tile[] = [
     { label: "Changes asked", count: work.filter((p) => step(p) === "make_changes").length, href: "/projects?status=revision_requested", icon: Wrench, tone: "red", hint: "Fix and send back" },
-    { label: "Late", count: work.filter((p) => isOverdue(p.deadline, p.status)).length, href: "/projects?overdue=1", icon: CalendarClock, tone: "red", hint: "Past the deadline" },
     { label: "Ready to start", count: work.filter((p) => step(p) === "start_building").length, href: "/projects?status=assigned", icon: Rocket, tone: "green", hint: "Booking is paid" },
-    { label: "My tasks", count: badges.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet" },
-    { label: "Active work", count: work.length, href: "/projects?status=active", icon: Hammer, tone: "blue" },
+    { label: "Active work", count: work.length, href: "/projects?status=active", icon: Hammer, tone: "blue", hint: `${work.filter((p) => isOverdue(p.deadline, p.status)).length} late` },
   ];
-  return <BigTiles tiles={tiles} className="xl:grid-cols-5" />;
+  return <BigTiles tiles={tiles} className="xl:grid-cols-3" />;
 }
 
 async function DeveloperProjects({ scope }: { scope: DashboardScope }) {
@@ -611,10 +544,7 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
         <Announcements />
       </Suspense>
       <Suspense fallback={<SectionSkeleton rows={4} />}>
-        <DailyCheckSection founder={founder} />
-      </Suspense>
-      <Suspense fallback={<TilesSkeleton n={8} />}>
-        <ManagerTiles founder={founder} />
+        <DailyCheckSection founder={founder} userId={user.id} />
       </Suspense>
       <Suspense fallback={<SectionSkeleton rows={4} />}>
         <ManagerTodo user={user} />
@@ -631,40 +561,22 @@ function ManagerDashboard({ user }: { user: CurrentUser }) {
           </Suspense>
         </section>
       </div>
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section className="grid content-start gap-4">
-          <SectionTitle icon={ListChecks} title="Tasks for me" href="/tasks" />
-          <Suspense fallback={<SectionSkeleton rows={2} />}>
-            <MyTasksSection emptyText={founder ? "Nothing assigned to you." : "No tasks from the founder right now."} />
-          </Suspense>
-        </section>
-        <section className="grid content-start gap-4">
-          <SectionTitle icon={NotebookPen} title="My notes" hint="Only you see these." />
-          <Suspense fallback={<SectionSkeleton rows={2} />}>
-            <MyNotesSection user={user} />
-          </Suspense>
-        </section>
-      </div>
-      <Suspense fallback={<SectionSkeleton rows={2} tall />}>
-        <JourneySection scope="all" title="Where every project is" />
+      <Suspense fallback={<SectionSkeleton rows={3} />}>
+        <DeveloperWorkloadCard />
       </Suspense>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <ManagerPayments />
-        </Suspense>
-        <Suspense fallback={<SectionSkeleton rows={3} />}>
-          <DeveloperWorkloadCard />
-        </Suspense>
-      </div>
       <Suspense fallback={<SectionSkeleton rows={5} />}>
         <ManagerProjects user={user} />
       </Suspense>
+      <Suspense fallback={null}>
+        <TasksIfAny />
+      </Suspense>
+      <NotesFold user={user} />
     </>
   );
 }
 
-async function DailyCheckSection({ founder }: { founder: boolean }) {
-  const check = await getDailyCheck();
+async function DailyCheckSection({ founder, userId }: { founder: boolean; userId: string }) {
+  const check = await getDailyCheck(userId);
   return check ? <DailyCheckCard check={check} founder={founder} /> : null;
 }
 
@@ -676,29 +588,6 @@ async function ManagerComposers({ founder }: { founder: boolean }) {
       <AnnouncementComposer people={people} isFounder={founder} />
     </>
   );
-}
-
-async function ManagerTiles({ founder }: { founder: boolean }) {
-  const [b, { rows }] = await Promise.all([getMyBadges(), getOpenProjects("all", "activity")]);
-  const late = rows.filter((p) => p.status !== "draft" && isOverdue(p.deadline, p.status)).length;
-  const tiles: Tile[] = [
-    ...(founder
-      ? ([
-          { label: "Payments to approve", count: b.payments_approve ?? 0, href: "/payments?status=awaiting_approval", icon: ShieldCheck, tone: "red", hint: "Only you can approve" },
-          { label: "Staff payouts", count: b.payouts ?? 0, href: "/payouts?status=pending_review", icon: HandCoins, tone: "amber", hint: "To approve" },
-          { label: "Refunds", count: b.refunds ?? 0, href: "/refunds", icon: Undo2, tone: "amber", hint: "To decide" },
-          { label: "UPI IDs to check", count: b.upi_verify ?? 0, href: "/payouts#destinations", icon: BadgeIndianRupee, tone: "violet", hint: "Before payouts" },
-        ] satisfies Tile[])
-      : []),
-    { label: "To check", count: b.reviews ?? 0, href: "/projects?stage=request", icon: ClipboardCheck, tone: "amber", hint: "Requests and previews" },
-    { label: "Need a developer", count: b.to_assign ?? 0, href: "/projects?status=awaiting_assignment", icon: UsersRound, tone: "blue", hint: "Booking paid" },
-    { label: "Late projects", count: late, href: "/projects?overdue=1", icon: CalendarClock, tone: "red", hint: "Past the deadline" },
-    { label: "New enquiries", count: b.leads_new ?? 0, href: "/leads?status=new", icon: Inbox, tone: "green", hint: "Give each an owner" },
-    { label: "Not active 2+ days", count: b.quiet_staff ?? 0, href: "/team/activity", icon: UserX, tone: "pink", hint: "Call them" },
-    { label: "Support", count: b.support ?? 0, href: "/support", icon: Headset, tone: "slate", hint: "Client questions" },
-    ...(!founder ? ([{ label: "My tasks", count: b.tasks ?? 0, href: "/tasks", icon: ListChecks, tone: "violet" }] satisfies Tile[]) : []),
-  ];
-  return <BigTiles tiles={tiles} />;
 }
 
 async function ManagerTodo({ user }: { user: CurrentUser }) {
@@ -805,12 +694,6 @@ async function TeamTasksSection() {
       )}
     </>
   );
-}
-
-async function ManagerPayments() {
-  const { rows, payments } = await getOpenProjects("all", "activity");
-  const stages = rows.filter((p) => p.status !== "draft" && payments[p.id]).map((p) => payments[p.id]);
-  return <PaymentMix payments={stages} title="Payments across open projects" description="Where the money stands." />;
 }
 
 async function ManagerProjects({ user }: { user: CurrentUser }) {

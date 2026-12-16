@@ -162,10 +162,16 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Check the live Auth session so global sign-out/password changes are
-  // honored even when a previously issued access token has not expired.
-  const { data } = await supabase.auth.getUser();
-  const signedIn = Boolean(data.user?.id);
+  // Every page and Server Action re-checks the live Auth session (see
+  // getSessionState), so this layer only needs to know "is there a session?"
+  // and to refresh an expiring token. getClaims does that without an extra
+  // round trip to the Auth server on every navigation. /login keeps the live
+  // check: a signed-out-everywhere person must not be bounced to /dashboard and
+  // back while an old access token has not expired.
+  const signedIn =
+    pathname === "/login"
+      ? Boolean((await supabase.auth.getUser()).data.user?.id)
+      : Boolean((await supabase.auth.getClaims()).data?.claims?.sub);
 
   if (!signedIn && !isPublic(pathname)) {
     const login = request.nextUrl.clone();

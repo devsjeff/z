@@ -27,6 +27,7 @@ export type NavIcon =
   | "announcements"
   | "activity"
   | "find"
+  | "register"
   | "guide";
 
 export interface NavItem {
@@ -34,7 +35,7 @@ export interface NavItem {
   label: string;
   icon: NavIcon;
   roles: Role[];
-  section: "Overview" | "Projects" | "Clients" | "Payments" | "Templates" | "Reports" | "Team" | "More";
+  section: "Overview" | "Projects" | "Customers" | "Payments" | "Templates" | "Reports" | "Team" | "More";
   /** Key in get_my_badges() whose number is shown next to this item. */
   badge?: string;
 }
@@ -46,17 +47,19 @@ const ALL: Role[] = ["founder", "manager", "sales", "developer"];
 
 export const NAV_ITEMS: NavItemDef[] = [
   // Overview items are always visible at the top of the menu.
-  { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: ALL, section: "Overview" },
+  { href: "/dashboard", label: "Home", icon: "dashboard", roles: ALL, section: "Overview" },
+  { href: "/find-clients", label: "Find customer", icon: "find", roles: ["sales"], section: "Overview" },
+  { href: "/register", label: "Register customer", icon: "register", roles: ["sales"], section: "Overview" },
   { href: "/calls", label: "Today's calls", icon: "calls", roles: ["sales"], section: "Overview", badge: "calls_due" },
-  { href: "/find-clients", label: "Find clients", icon: "find", roles: ["sales"], section: "Overview" },
+  { href: "/leads", label: "My customers", icon: "leads", roles: ["sales"], section: "Overview", badge: "leads_new" },
   { href: "/training", label: "Sales training", icon: "guide", roles: ["sales", "manager", "founder"], section: "Overview" },
   { href: "/tasks", label: "My tasks", icon: "tasks", roles: ALL, section: "Overview", badge: "tasks" },
   { href: "/announcements", label: "Announcements", icon: "announcements", roles: ALL, section: "Overview", badge: "announcements" },
   { href: "/projects", label: "All projects", icon: "projects", roles: ["founder", "manager", "developer"], section: "Projects", badge: (r) => (r === "developer" ? "changes" : "to_assign") },
   { href: "/projects/new", label: "New project request", icon: "new", roles: ["manager", "founder"], section: "Projects" },
   { href: "/support", label: "Client support", icon: "support", roles: ALL, section: "Projects", badge: "support" },
-  { href: "/leads", label: "Enquiries", icon: "leads", roles: ["founder", "manager", "sales"], section: "Clients", badge: "leads_new" },
-  { href: "/quotes", label: "Quotes", icon: "quotes", roles: ["founder", "manager"], section: "Clients" },
+  { href: "/leads", label: "Customers", icon: "leads", roles: ["founder", "manager"], section: "Customers", badge: "leads_new" },
+  { href: "/quotes", label: "Quotes", icon: "quotes", roles: ["founder", "manager"], section: "Customers" },
   { href: "/payments", label: "Payment activity", icon: "payments", roles: ["manager", "founder"], section: "Payments", badge: "payments_approve" },
   { href: "/refunds", label: "Refund requests", icon: "refunds", roles: ["manager", "founder"], section: "Payments", badge: "refunds" },
   { href: "/issues", label: "Payment issues", icon: "issues", roles: ["manager", "founder", "developer"], section: "Payments" },
@@ -79,7 +82,7 @@ export const NAV_ITEMS: NavItemDef[] = [
 export function navFor(role: Role): NavItem[] {
   return NAV_ITEMS.filter((item) => item.roles.includes(role)).map((item) => ({
     ...item,
-    label: role === "sales" && item.href === "/leads" ? "Client book" : item.label,
+    label: item.label,
     badge: typeof item.badge === "function" ? item.badge(role) : item.badge,
   }));
 }
@@ -94,16 +97,18 @@ export interface TabItem {
   label: string;
   icon: NavIcon;
   badge?: string;
+  /** Raised centre button (the one thing this role does most). */
+  emphasis?: boolean;
 }
 
 /** Big bottom tabs on phones: the 4–5 places each role uses most. */
 export const MOBILE_TABS: Record<Exclude<Role, "client">, TabItem[]> = {
   sales: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },
-    { href: "/calls", label: "Calls", icon: "calls", badge: "calls_due" },
-    { href: "/leads", label: "Clients", icon: "leads", badge: "leads_new" },
     { href: "/find-clients", label: "Find", icon: "find" },
-    { href: "/tasks", label: "Tasks", icon: "tasks", badge: "tasks" },
+    { href: "/register", label: "Register", icon: "register", emphasis: true },
+    { href: "/calls", label: "Calls", icon: "calls", badge: "calls_due" },
+    { href: "/leads", label: "Customers", icon: "leads", badge: "leads_new" },
   ],
   developer: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },
@@ -114,7 +119,7 @@ export const MOBILE_TABS: Record<Exclude<Role, "client">, TabItem[]> = {
   manager: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },
     { href: "/projects", label: "Projects", icon: "projects", badge: "to_assign" },
-    { href: "/leads", label: "Clients", icon: "leads", badge: "leads_new" },
+    { href: "/leads", label: "Customers", icon: "leads", badge: "leads_new" },
     { href: "/tasks", label: "Tasks", icon: "tasks", badge: "tasks" },
     { href: "/team/activity", label: "Team", icon: "activity", badge: "quiet_staff" },
   ],
@@ -122,7 +127,7 @@ export const MOBILE_TABS: Record<Exclude<Role, "client">, TabItem[]> = {
     { href: "/dashboard", label: "Home", icon: "dashboard" },
     { href: "/payments", label: "Approve", icon: "payments", badge: "payments_approve" },
     { href: "/projects", label: "Projects", icon: "projects", badge: "to_assign" },
-    { href: "/leads", label: "Clients", icon: "leads", badge: "leads_new" },
+    { href: "/leads", label: "Customers", icon: "leads", badge: "leads_new" },
     { href: "/team/activity", label: "Team", icon: "activity", badge: "quiet_staff" },
   ],
 };

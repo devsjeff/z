@@ -30,7 +30,7 @@ export function SectionHeading({
   return (
     <div className={cn("grid gap-3", align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-xl")}>
       <Eyebrow center={align === "center"}>{eyebrow}</Eyebrow>
-      <h2 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">{title}</h2>
+      <h2 className="text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">{title}</h2>
       {text && <p className="text-base text-pretty text-white/65 sm:text-lg">{text}</p>}
     </div>
   );
@@ -164,7 +164,7 @@ export function PageHero({ eyebrow, title, text, children }: { eyebrow: string; 
       </div>
       <div className="relative mx-auto grid max-w-6xl gap-5 px-4 py-16 text-center sm:py-20">
         <Eyebrow center>{eyebrow}</Eyebrow>
-        <h1 className="mx-auto max-w-3xl text-4xl font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl">{title}</h1>
+        <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl lg:text-6xl">{title}</h1>
         <p className="mx-auto max-w-2xl text-lg text-pretty text-white/65">{text}</p>
         {children}
       </div>
@@ -179,11 +179,11 @@ export function CtaBand({ title = "Ready to grow your business online?", text = 
       <div className="relative mx-auto grid max-w-6xl gap-6 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#5b21b6] via-[#3b1d78] to-[#1c1331] p-8 sm:p-12 lg:grid-cols-[1.4fr_1fr] lg:items-center">
         <div aria-hidden className="absolute -top-20 -right-20 size-72 rounded-full bg-[#c6f432]/20 blur-[90px]" />
         <div className="relative grid gap-3">
-          <h2 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{title}</h2>
+          <h2 className="text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl">{title}</h2>
           <p className="text-white/75">{text}</p>
         </div>
         <div className="relative flex flex-wrap gap-3 lg:justify-end">
-          <Button asChild size="lg" className="h-13 rounded-full px-7 text-base tracking-wide uppercase">
+          <Button asChild size="lg" className="h-13 rounded-full px-7 text-base">
             <Link href="/contact">
               Get a free quote <ArrowRight />
             </Link>
@@ -228,7 +228,7 @@ export function FloatingActions() {
         </a>
       )}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#120a22] p-3 sm:hidden">
-        <Button asChild className="h-12 w-full rounded-full text-base tracking-wide uppercase">
+        <Button asChild className="h-12 w-full rounded-full text-base">
           <Link href="/contact">Get a free quote</Link>
         </Button>
       </div>

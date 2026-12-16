@@ -127,11 +127,11 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "find-clients",
     question: "How do I find new businesses to call?",
     answer:
-      "Open “Find clients”. Tap a business type (gym, salon, clinic, restaurant…) and Google Maps opens with that search in your city. Choose businesses with no website or an old one, then type the name and number in “Save a number”, or paste a whole list at once. The same page has a short call script, answers to common replies and ready WhatsApp messages. · Find clients खोलें, Google Maps से नंबर लें, सेव करें और स्क्रिप्ट से कॉल करें।",
+      "Open “Find customer”. Tap a business type (gym, salon, clinic, restaurant…) and Google Maps opens with that search in your city. Choose businesses with no website or an old one, then type the name and number in “Save a number”, or paste a whole list at once. The same page has a short call script, answers to common replies and ready WhatsApp messages. · Find clients खोलें, Google Maps से नंबर लें, सेव करें और स्क्रिप्ट से कॉल करें।",
     keywords: ["find", "google maps", "maps", "numbers", "new numbers", "prospects", "where to find", "script", "what to say", "cold call", "dhundhe", "kaise dhundhe"],
     roles: ["sales", "manager", "founder"],
     related: ["daily-routine", "sales-calls"],
-    link: { href: "/find-clients", label: "Open Find clients" },
+    link: { href: "/find-clients", label: "Open Find customer" },
   },
   {
     id: "sales-training",
@@ -555,11 +555,11 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "lead-add",
     question: "How do I add an enquiry from a phone call or walk-in?",
     answer:
-      "Open Enquiries and press “Add enquiry”. Enter the customer's name, phone and what they need, and plan the first follow-up. You are recorded as the person who added it; if you are a sales agent it is also credited to you. Managers can choose who owns it.",
+      "Open Customers and press “Add customer”. Enter the customer's name, phone and what they need, and plan the first follow-up. You are recorded as the person who added it; if you are a sales agent it is also credited to you. Managers can choose who owns it.",
     keywords: ["add enquiry", "new enquiry", "phone call", "walk in", "walk-in", "manual", "create lead", "add lead"],
     roles: ["founder", "manager", "sales"],
     related: ["lead-duplicates"],
-    link: { href: "/leads/new", label: "Add enquiry" },
+    link: { href: "/leads/new", label: "Add customer" },
   },
   {
     id: "lead-duplicates",

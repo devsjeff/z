@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ClipboardPaste, Copy, ExternalLink, Loader2, MapPin, MessageCircle, Save } from "lucide-react";
+import { Check, ClipboardPaste, Copy, ExternalLink, Loader2, MapPin, MessageCircle, Save, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/domain/sales-kit";
 import { bulkSaveNumbersAction, quickSaveNumberAction } from "@/app/(app)/find-clients/actions";
 
-const field = "h-12 w-full min-w-0 rounded-xl border-2 bg-background px-3 text-base outline-none focus:border-primary";
+const field = "h-12 w-full min-w-0 rounded-xl border bg-background/60 px-3.5 text-base transition outline-none placeholder:text-muted-foreground/60 hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/15";
 
 function TypeSelect({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
   return (
@@ -36,6 +36,27 @@ function TypeSelect({ value, onChange, id }: { value: string; onChange: (v: stri
       ))}
       <option value="other">Other · अन्य</option>
     </select>
+  );
+}
+
+/**
+ * Shown wherever a list of business types appears, so nobody is stuck when
+ * their customer's business is not in it.
+ */
+export function NotListedHint({ where }: { where: "find" | "register" | "design" }) {
+  const lines = {
+    find: { en: "Your customer's business is not in the list? Type any business below, for example “tent house” or “dental clinic”. Google Maps will find it.", hi: "लिस्ट में बिज़नेस नहीं है? नीचे कोई भी बिज़नेस लिखें, Google Maps ढूँढ देगा।" },
+    register: { en: "Business not in the list? Choose “Other” and write what kind of business it is. You can still register the customer.", hi: "लिस्ट में नहीं है? “Other” चुनें और बिज़नेस का नाम लिखें। ग्राहक फिर भी रजिस्टर होगा।" },
+    design: { en: "No design matches this business? Choose “Custom design” on the design page. Any business can have one.", hi: "कोई डिज़ाइन मेल नहीं खाता? डिज़ाइन पेज पर “Custom design” चुनें। किसी भी बिज़नेस के लिए बन सकता है।" },
+  }[where];
+  return (
+    <p role="note" className="flex gap-2.5 rounded-xl border border-sky-400/30 bg-sky-400/[0.07] p-3 text-sm">
+      <Lightbulb className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden />
+      <span className="grid gap-0.5">
+        <span>{lines.en}</span>
+        <span className="text-muted-foreground">{lines.hi}</span>
+      </span>
+    </p>
   );
 }
 
@@ -52,6 +73,7 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
   const [category, setCategory] = useState("");
+  const [customType, setCustomType] = useState("");
   const [city, setCity] = useState(defaultCity);
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<(typeof STATUSES)[number]["value"]>("not_called");
@@ -61,25 +83,25 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
   const router = useRouter();
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {saved && (
-        <div role="status" className="grid gap-2 rounded-xl border-2 border-emerald-500/50 bg-emerald-500/10 p-3">
-          <p className="flex items-center gap-2 font-extrabold">
-            <Check className="size-5 text-emerald-500" /> {saved.name} saved · सेव हो गया
+        <div role="status" className="grid gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
+          <p className="flex items-center gap-2 font-semibold">
+            <Check className="size-5 text-emerald-500" /> {saved.name} registered · रजिस्टर हो गया
           </p>
           <div className="flex flex-wrap gap-2">
             <a href={`/leads/${saved.id}`} className="inline-flex min-h-11 items-center gap-1 rounded-xl border-2 px-3 text-sm font-bold">
-              Open client <ExternalLink className="size-3.5" />
+              Open customer <ExternalLink className="size-3.5" />
             </a>
           </div>
         </div>
       )}
     <form
-      className="grid gap-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const res = await quickSaveNumberAction({ business, owner, phone, category: category as BusinessCategory | "", city, note, status });
+          const res = await quickSaveNumberAction({ business, owner, phone, category: category as BusinessCategory | "", customType: category === "other" ? customType : "", city, note, status });
           if (res.ok) {
             toast.success(res.message ?? "Saved");
             if (res.data) setSaved({ id: res.data.id, name: business.trim() });
@@ -87,6 +109,7 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
             setOwner("");
             setPhone("");
             setNote("");
+            setCustomType("");
             setStatus("not_called");
             router.refresh();
           } else toast.error(res.error);
@@ -94,16 +117,16 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm font-bold">
+        <label className="grid gap-1.5 text-sm font-semibold">
           Business name · बिज़नेस का नाम
           <input className={field} value={business} onChange={(e) => setBusiness(e.target.value)} maxLength={160} required placeholder="Power Gym" />
         </label>
-        <label className="grid gap-1 text-sm font-bold">
+        <label className="grid gap-1.5 text-sm font-semibold">
           Phone number · फ़ोन नंबर
           <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} required type="tel" inputMode="tel" placeholder="98765 43210" />
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Call result">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="What did the customer say?">
         {STATUSES.map((s) => (
           <button
             key={s.value}
@@ -112,8 +135,8 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
             aria-checked={status === s.value}
             onClick={() => setStatus(s.value)}
             className={cn(
-              "min-h-14 rounded-xl border-2 px-1 text-xs leading-tight font-extrabold sm:text-sm",
-              status === s.value ? "border-primary bg-primary/15 text-primary" : "border-border",
+              "min-h-14 rounded-xl border px-1 text-xs leading-tight font-semibold transition sm:text-sm",
+              status === s.value ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20" : "border-border hover:border-primary/40",
             )}
           >
             {s.en}
@@ -124,6 +147,9 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
       {more ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <TypeSelect id="qs-type" value={category} onChange={setCategory} />
+          {category === "other" && (
+            <input className={field} value={customType} onChange={(e) => setCustomType(e.target.value)} maxLength={80} placeholder="What kind of business? · कौन सा बिज़नेस?" aria-label="What kind of business is it?" />
+          )}
           <input className={field} value={city} onChange={(e) => setCity(e.target.value)} maxLength={120} placeholder="City · शहर" aria-label="City" />
           <input className={field} value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={120} placeholder="Owner name (optional) · मालिक का नाम" aria-label="Owner name" />
           <input className={field} value={note} onChange={(e) => setNote(e.target.value.slice(0, 500))} maxLength={500} placeholder="Note (optional) · नोट" aria-label="Note" />
@@ -133,8 +159,9 @@ export function QuickSaveCard({ defaultCity = "" }: { defaultCity?: string }) {
           + Type, city, owner name, note (optional) · और जानकारी
         </button>
       )}
-      <Button type="submit" size="lg" className="h-13 rounded-xl text-base font-extrabold" disabled={pending || business.trim().length < 2 || phone.trim().length < 6}>
-        {pending ? <Loader2 className="animate-spin" /> : <Save />} Save number · नंबर सेव करें
+      {more && <NotListedHint where="register" />}
+      <Button type="submit" size="lg" className="h-auto min-h-13 rounded-xl py-2.5 text-center text-base leading-tight font-semibold whitespace-normal" disabled={pending || business.trim().length < 2 || phone.trim().length < 6}>
+        {pending ? <Loader2 className="animate-spin" /> : <Save />} Register customer · ग्राहक रजिस्टर करें
       </Button>
     </form>
     </div>
@@ -227,7 +254,7 @@ export function MapsLauncher({ defaultCity = "" }: { defaultCity?: string }) {
         href={mapsSearchUrl(search, city)}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex min-h-14 items-center gap-2 rounded-xl border-2 bg-card px-3 text-sm font-extrabold hover:border-primary"
+        className="flex min-h-14 items-center gap-2 rounded-xl border bg-card/60 px-3 text-sm font-semibold transition hover:border-primary hover:bg-primary/5 active:scale-[0.98]"
       >
         <MapPin className="size-5 shrink-0 text-red-400" aria-hidden />
         <span className="min-w-0">
@@ -240,24 +267,26 @@ export function MapsLauncher({ defaultCity = "" }: { defaultCity?: string }) {
   );
   return (
     <div className="grid gap-3">
-      <label className="grid gap-1 text-sm font-bold">
+      <label className="grid gap-1.5 text-sm font-semibold">
         Your city or area · आपका शहर या इलाका
         <input className={field} value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} placeholder="Indore" />
       </label>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{PROSPECT_TYPES.map((t) => chip(t.category, t.search, t.en, t.hi))}</ul>
       <form
-        className="grid gap-2 rounded-xl border-2 border-dashed p-3 sm:grid-cols-[1fr_auto]"
+        className="grid gap-2 rounded-xl border border-dashed p-3 sm:grid-cols-[1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           if (custom.trim().length >= 2) window.open(mapsSearchUrl(custom.trim(), city), "_blank", "noopener,noreferrer");
         }}
       >
-        <label className="grid gap-1 text-sm font-bold sm:col-span-2">
+        <div className="sm:col-span-2">
+          <NotListedHint where="find" />
+        </div>
+        <label className="text-sm font-semibold sm:col-span-2" htmlFor="maps-custom">
           Any other business · कोई भी और बिज़नेस
-          <span className="text-xs font-semibold text-muted-foreground">Type any business in English, for example “dental clinic” or “tent house”. · कोई भी बिज़नेस लिखें।</span>
         </label>
-        <input className={field} value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={60} placeholder="dental clinic" aria-label="Business type to search" />
-        <Button type="submit" size="lg" className="h-12 rounded-xl font-extrabold" disabled={custom.trim().length < 2}>
+        <input id="maps-custom" className={field} value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={60} placeholder="dental clinic" />
+        <Button type="submit" size="lg" className="h-12 rounded-xl font-semibold" disabled={custom.trim().length < 2}>
           <MapPin /> Search on Maps
         </Button>
       </form>

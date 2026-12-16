@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { cache, Suspense } from "react";
 import {
   BadgeIndianRupee,
@@ -10,6 +9,7 @@ import {
   FolderKanban,
   Hammer,
   HandCoins,
+  GraduationCap,
   Headset,
   Inbox,
   LayoutTemplate,
@@ -21,6 +21,7 @@ import {
   Rocket,
   ShieldCheck,
   Undo2,
+  UserPlus,
   UserX,
   UsersRound,
   Wrench,
@@ -32,7 +33,6 @@ import { STATUS_LABELS } from "@/lib/domain/project-status";
 import { isMyTurn, journeyStageOf, nextStep, type PaymentStage } from "@/lib/domain/project-flow";
 import { isOverdue } from "@/lib/format";
 import { DEVELOPER_QUICK_TODOS, TASK_AUDIENCE_LABELS, type TaskAudience } from "@/lib/domain/workspace";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getDeveloperWorkload, type DeveloperLoad } from "@/lib/queries/projects";
@@ -42,7 +42,7 @@ import { loadDueFollowUps } from "@/components/leads/follow-ups-card";
 import { EarningsSummaryCard, loadMyBalance } from "@/components/earnings/earnings-summary";
 import { ActionList, FlowProjectList, JourneyStrip, PaymentMix, SectionSkeleton, type ActionItem } from "@/components/dashboard/flow";
 import type { QuickViewEntry } from "@/components/dashboard/quick-view";
-import { BigTiles, Greeting, PeopleSearch, QuickActions, SectionTitle, type Tile } from "@/components/workspace/blocks";
+import { BigTiles, Greeting, HeroActions, PeopleSearch, QuickActions, SectionTitle, type Tile } from "@/components/workspace/blocks";
 import { AnnouncementStrip } from "@/components/workspace/announcements";
 import { TaskList } from "@/components/workspace/task-list";
 import { MyNotes } from "@/components/workspace/notes";
@@ -160,33 +160,35 @@ const salesLeadCounts = cache(async (userId: string) => {
 function SalesDashboard({ user }: { user: CurrentUser }) {
   return (
     <>
-      <Greeting name={firstName(user)} line="Find a business, share designs, and start an order only when the customer is ready. · ग्राहक तैयार हो तभी ऑर्डर शुरू करें।">
-        <Button asChild size="lg" className="min-h-12 rounded-xl px-5 text-base font-extrabold">
-          <Link href="/templates?startProject=1">
-            <LayoutTemplate /> New website order
-          </Link>
-        </Button>
-        <Button asChild size="lg" variant="outline" className="min-h-12 rounded-xl border-2 px-5 text-base font-bold">
-          <Link href="/find-clients">
-            <MapPinned /> Find businesses
-          </Link>
-        </Button>
-        <ShareDesigns />
-      </Greeting>
+      <Greeting name={firstName(user)} line="Find a customer, register them, call, and tap what happened. · ग्राहक ढूँढें, रजिस्टर करें, कॉल करें।" />
+      <HeroActions
+        actions={[
+          { label: "Find customer", hi: "ग्राहक ढूँढें", hint: "Opens Google Maps for any business type", href: "/find-clients", icon: MapPinned, primary: true },
+          { label: "Register customer", hi: "ग्राहक रजिस्टर करें", hint: "Only name and phone are needed", href: "/register", icon: UserPlus },
+        ]}
+      />
+      <QuickActions
+        actions={[
+          { label: "Website order", href: "/templates?startProject=1", icon: LayoutTemplate },
+          { label: "My customers", href: "/leads?status=all&owner=me", icon: Inbox },
+          { label: "Sales training", href: "/training", icon: GraduationCap },
+          { label: "My earnings", href: "/earnings", icon: HandCoins },
+        ]}
+      />
       <Suspense fallback={null}>
         <Announcements />
       </Suspense>
       <Suspense fallback={<SectionSkeleton rows={2} />}>
         <SalesActionCenter user={user} />
       </Suspense>
-      <Suspense fallback={<TilesSkeleton n={3} />}>
-        <SalesTiles userId={user.id} />
-      </Suspense>
       <section className="grid gap-4">
         <Suspense fallback={<SectionSkeleton rows={3} tall />}>
           <SalesCalls user={user} />
         </Suspense>
       </section>
+      <Suspense fallback={<TilesSkeleton n={3} />}>
+        <SalesTiles userId={user.id} />
+      </Suspense>
       <section className="grid content-start gap-4">
         <Suspense fallback={<SectionSkeleton rows={3} />}>
           <SalesClientTrack userId={user.id} />
@@ -201,6 +203,9 @@ function SalesDashboard({ user }: { user: CurrentUser }) {
       <Suspense fallback={null}>
         <SalesMoney user={user} />
       </Suspense>
+      <div className="flex justify-center">
+        <ShareDesigns />
+      </div>
     </>
   );
 }
@@ -307,9 +312,9 @@ async function SalesActionCenter({ user }: { user: CurrentUser }) {
       id: "calls:start",
       kind: "call",
       title: "No call logged today yet",
-      detail: "Find one business, call, then save the result so you remember it later.",
+      detail: "Find one customer, register them, call, then tap what happened.",
       href: "/find-clients",
-      buttonLabel: "Find a business",
+      buttonLabel: "Find customer",
     });
   }
 
@@ -365,7 +370,7 @@ async function SalesCalls({ user }: { user: CurrentUser }) {
   const [data, kit] = await Promise.all([getCallList(user.id), getSalesKit(user.id)]);
   return (
     <>
-      <SectionTitle icon={PhoneCall} title="Today's calls" count={data?.due.length ?? 0} href="/calls" hint="Call, then tap what happened. The client moves on automatically." />
+      <SectionTitle icon={PhoneCall} title="Today's calls" count={data?.due.length ?? 0} href="/calls" hint="Call, then tap what happened. The customer moves on automatically." />
       {data === null ? (
         <p className="text-sm text-muted-foreground">The call list needs the latest database update.</p>
       ) : (
@@ -389,14 +394,14 @@ async function SalesMoney({ user }: { user: CurrentUser }) {
         <Card className="border-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl font-black">
-              <Link2 className="size-5 text-primary" /> My client link
+              <Link2 className="size-5 text-primary" /> My customer link
             </CardTitle>
-            <CardDescription>Send it to customers. Enquiries from it are yours. Customers never see anything about commission.</CardDescription>
+            <CardDescription>Send it to customers. Anyone who registers through it is yours. Customers never see anything about commission.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <ShareLinkCard link={kit.designsLink} me={firstName(user)} />
             <p className="text-sm">
-              Enquiries from your link: <strong className="text-lg">{referred}</strong>
+              Customers from your link: <strong className="text-lg">{referred}</strong>
             </p>
           </CardContent>
         </Card>

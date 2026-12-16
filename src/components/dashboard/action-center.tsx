@@ -34,7 +34,7 @@ const guideCopy: Record<GuideRole, { title: string; steps: string[] }> = {
   sales: {
     title: "New here? Start with these 3 steps",
     steps: [
-      "Call a business and save what happened.",
+      "Find a customer on Google Maps, register them and call.",
       "When the customer is ready, choose a design and make the order.",
       "Send the secure ZEP payment link. Work starts after payment is confirmed.",
     ],

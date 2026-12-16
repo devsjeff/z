@@ -29,8 +29,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await recordPresence(realUser.id, Boolean(user.viewedBy));
 
   return (
-    <div className="flex min-h-svh">
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
+    <div className="app-shell flex min-h-svh">
+      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r border-white/[0.06] bg-sidebar lg:flex">
         <Link href="/dashboard" className="flex h-16 items-center border-b px-5" aria-label="ZEP home">
           <ZepLogo />
         </Link>
@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center gap-1 border-b bg-background/80 px-2.5 backdrop-blur sm:gap-2 sm:px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center gap-1 border-b border-white/[0.07] bg-background/65 px-2.5 backdrop-blur-xl sm:gap-2 sm:px-4 md:px-6">
           <Suspense fallback={<MobileNav items={items} agencyName={DEFAULT_AGENCY} />}>
             <MobileNavWithData items={items} />
           </Suspense>
@@ -78,7 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             Payments are in <strong>SIMULATED</strong> mode — no real money moves. Configure Razorpay to collect real payments.
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 md:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-28 md:px-8 md:py-8">{children}</main>
       </div>
       {tabs && (
         <Suspense fallback={<MobileTabBar tabs={tabs} />}>

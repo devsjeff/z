@@ -47,25 +47,22 @@ export default function HomePage() {
         </div>
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pt-14 pb-20 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
           <div className="grid gap-6">
-            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold text-white/80">
+            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-4 py-1.5 text-xs font-medium text-white/80 backdrop-blur">
               <Sparkles className="size-3.5 text-primary" /> Informational websites for Indian businesses
             </p>
-            <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-6xl">
+            <h1 className="text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.25rem]">
               A clear website for <Hl>your business.</Hl>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-white/70">
               ZEP builds mobile-friendly business websites, with scoped full-stack options when you need a feature connected to business data. Browse sample designs, request a written quote or place an eligible package order online.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Button asChild size="lg" className="h-13 rounded-full px-7 text-base tracking-wide uppercase">
-                <Link href="/pricing">
-                  Request a quote <ArrowRight />
+              <Button asChild size="lg" className="h-13 rounded-full px-7 text-base">
+                <Link href="/contact">
+                  Get a free quote <ArrowRight />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/20 bg-white/5 px-7 text-base text-white hover:bg-white/10 hover:text-white">
-                <Link href="#pricing">View pricing</Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/20 bg-white/5 px-7 text-base text-white hover:bg-white/10 hover:text-white">
+              <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/15 bg-white/[0.05] px-7 text-base text-white hover:bg-white/10 hover:text-white">
                 <Link href="/designs">
                   <Eye /> Browse {SITE_TEMPLATES.length}+ designs
                 </Link>

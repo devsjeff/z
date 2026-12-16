@@ -120,27 +120,37 @@ export function CallList({
 
   return (
     <div className="grid gap-4">
-      <div className="rounded-2xl border-2 bg-card p-4">
-        <div className="flex items-end justify-between gap-3">
-          <p className="text-base font-extrabold">Calls made today</p>
-          <span className={cn(
-            "rounded-full px-3 py-1 text-2xl font-black tabular-nums",
-            pace === "red" && "bg-red-500/15 text-red-300",
-            pace === "yellow" && "bg-amber-400/15 text-amber-200",
-            pace === "green" && "bg-emerald-500/15 text-emerald-300",
-          )}>{made}</span>
-          <p className="text-sm font-bold text-muted-foreground">{visible.length} left to call</p>
+      <div className="surface flex items-center gap-4 rounded-3xl border p-4 sm:gap-6 sm:p-5">
+        <div className="relative size-24 shrink-0 sm:size-28" role="img" aria-label={`${made} of ${DAILY_CALL_GOAL} calls made today`}>
+          <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+            <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-white/10" />
+            <circle
+              cx="50"
+              cy="50"
+              r="42"
+              fill="none"
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray={2 * Math.PI * 42}
+              strokeDashoffset={2 * Math.PI * 42 * (1 - Math.min(1, made / DAILY_CALL_GOAL))}
+              className={cn("transition-[stroke-dashoffset] duration-700", pace === "red" ? "stroke-red-400" : pace === "yellow" ? "stroke-amber-300" : "stroke-emerald-400")}
+            />
+          </svg>
+          <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+            <span className="text-3xl font-semibold tracking-tight tabular-nums">{made}</span>
+            <span className="mt-1 text-[0.7rem] font-medium text-muted-foreground">of {DAILY_CALL_GOAL}</span>
+          </span>
         </div>
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div
-            className={cn("h-full rounded-full", pace === "red" ? "bg-red-500" : pace === "yellow" ? "bg-amber-400" : "bg-emerald-500")}
-            style={{ width: `${Math.min(100, Math.round((made / DAILY_CALL_GOAL) * 100))}%` }}
-          />
+        <div className="grid min-w-0 gap-1">
+          <p className="text-lg leading-tight font-semibold tracking-tight">Calls today · आज की कॉल</p>
+          <p className={cn("text-sm font-medium", pace === "red" ? "text-red-300" : pace === "yellow" ? "text-amber-200" : "text-emerald-300")}>
+            {levelInfo.label.en}
+            <span className="block text-xs font-normal text-muted-foreground">{levelInfo.label.hi}</span>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <strong className="font-semibold text-foreground">{visible.length}</strong> left to call · 100 में से सिर्फ़ 2–3 हाँ कहते हैं, इसलिए ज़्यादा कॉल ज़रूरी हैं।
+          </p>
         </div>
-        <p className="mt-2 text-sm font-semibold">
-          Goal {DAILY_CALL_GOAL} · {levelInfo.label.en}
-          <span className="block text-xs text-muted-foreground">{levelInfo.label.hi} · 100 में से सिर्फ़ 2–3 हाँ कहते हैं, इसलिए ज़्यादा कॉल ज़रूरी हैं।</span>
-        </p>
       </div>
 
       {categories.length > 1 && (
@@ -167,8 +177,8 @@ export function CallList({
             {later > 0 ? `${later} client${later === 1 ? " is" : "s are"} planned for later.` : "Add a new client to start calling."}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Link href="/leads/new" className="rounded-xl bg-primary px-4 py-3 text-base font-bold text-primary-foreground">
-              Add new client
+            <Link href="/register" className="rounded-xl bg-primary px-4 py-3 text-base font-bold text-primary-foreground">
+              Register customer
             </Link>
             {later > 0 && (
               <Link href="/leads?due=upcoming&owner=me" className="rounded-xl border-2 px-4 py-3 text-base font-bold">

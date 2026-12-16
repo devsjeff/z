@@ -15,6 +15,8 @@ const quickSchema = z.object({
   owner: z.string().trim().max(120),
   phone: z.string().trim().min(6, "Write the phone number.").max(30),
   category: z.union([z.enum(BUSINESS_CATEGORIES), z.literal("")]),
+  /** What the business is, when it is not in the category list ("Other"). */
+  customType: z.string().trim().max(80).optional(),
   city: z.string().trim().max(120),
   note: z.string().trim().max(500),
   status: z.enum(["not_called", "interested", "not_interested", "call_later"]),
@@ -76,7 +78,9 @@ export async function quickSaveNumberAction(input: z.input<typeof quickSchema>):
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the details.");
   const v = parsed.data;
   const supabase = await createClient();
-  const saved = await saveOne(supabase, { ...v, followUp: v.status === "call_later" ? tomorrowInIndia() : undefined });
+  // A business that is not in the category list keeps its own description in the customer's note.
+  const leadNote = [v.customType ? `Business type: ${v.customType}` : "", v.note].filter(Boolean).join(" · ").slice(0, 500);
+  const saved = await saveOne(supabase, { ...v, note: leadNote, followUp: v.status === "call_later" ? tomorrowInIndia() : undefined });
   if ("error" in saved) return fail(saved.error);
   if (v.status !== "not_called") {
     const { error } = await supabase.rpc("record_lead_call", {

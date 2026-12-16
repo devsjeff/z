@@ -102,7 +102,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   return (
     <div className="grid gap-6">
       <PageHeader
-        back={{ href: "/leads", label: user.role === "sales" ? "Client book" : "Enquiries" }}
+        back={{ href: "/leads", label: user.role === "sales" ? "My customers" : "Customers" }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {lead.name}

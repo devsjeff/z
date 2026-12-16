@@ -99,7 +99,7 @@ describe("dashboard blocks", () => {
     expect(html).toContain('href="https://wa.me/919876543210?text=Namaste%20Ramesh%20ji');
     expect(html).toContain("Introduce ZEP");
     for (const label of ["Interested", "Call back", "No answer", "Busy", "Not interested", "Wrong number"]) expect(html).toContain(label);
-    expect(html).toContain("Calls made today");
+    expect(html).toContain("Calls today");
     expect(html).toContain("NEW");
   });
 

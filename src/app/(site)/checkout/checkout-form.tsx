@@ -319,7 +319,7 @@ export function CheckoutForm({
       </fieldset>
 
       {editing ? (
-        <Button type="submit" size="lg" disabled={pending} className="h-13 rounded-full text-base tracking-wide uppercase">
+        <Button type="submit" size="lg" disabled={pending} className="h-13 rounded-full text-base">
           {pending ? <Loader2 className="animate-spin" /> : <ReceiptText />} Review price
         </Button>
       ) : (
@@ -351,7 +351,7 @@ export function CheckoutForm({
               size="lg"
               disabled={pending}
               onClick={confirm}
-              className="h-13 flex-1 rounded-full text-base tracking-wide uppercase"
+              className="h-13 flex-1 rounded-full text-base"
             >
               {pending ? <Loader2 className="animate-spin" /> : <Lock />} Confirm order & view payment
             </Button>

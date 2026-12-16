@@ -33,6 +33,7 @@ import {
   Activity,
   MapPinned,
   Compass,
+  UserPlus,
 } from "lucide-react";
 import { cn } from "cn";
 import { badgeFor, type NavIcon, type NavItem } from "./nav-items";
@@ -64,6 +65,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   announcements: Megaphone,
   activity: Activity,
   find: MapPinned,
+  register: UserPlus,
   guide: Compass,
 };
 
@@ -81,10 +83,10 @@ export function CountBubble({ count, className }: { count: number; className?: s
   );
 }
 
-const SECTION_ORDER: NavItem["section"][] = ["Projects", "Clients", "Payments", "Templates", "Reports", "Team", "More"];
+const SECTION_ORDER: NavItem["section"][] = ["Projects", "Customers", "Payments", "Templates", "Reports", "Team", "More"];
 const SECTION_ICONS: Partial<Record<NavItem["section"], LucideIcon>> = {
   Projects: FolderKanban,
-  Clients: Users,
+  Customers: Users,
   Payments: ReceiptText,
   Templates: LayoutTemplate,
   Reports: BarChart3,
@@ -142,7 +144,7 @@ function SidebarNavContent({
               aria-controls={expanded ? sectionId(section) : undefined}
               onClick={() => setOpenSection(expanded ? null : section)}
               className={cn(
-                "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors",
+                "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition-colors",
                 expanded ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
               )}
             >
@@ -176,8 +178,8 @@ function NavLink({ item, active, onNavigate, count = 0, big = false }: { item: N
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex min-h-10 min-w-0 items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-sm font-medium transition-colors",
-        active ? "border-primary/10 bg-primary/10 text-primary shadow-xs" : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+        "group relative flex min-h-10 min-w-0 items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm font-medium transition-colors",
+        active ? "bg-primary/12 text-primary before:absolute before:top-2 before:bottom-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary" : "text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground",
       )}
     >
       <Icon className={cn("shrink-0 transition-transform", big ? "size-5" : "size-4", active ? "text-primary" : "group-hover:scale-105")} />

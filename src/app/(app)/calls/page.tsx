@@ -19,8 +19,8 @@ export default async function CallsPage() {
     <div className="grid gap-6">
       <Greeting name={user.fullName.split(" ")[0]} title="Today's calls" line="Call each client, then tap what happened. They leave this list until their next call is due.">
         <Button asChild size="lg" className="h-12 rounded-xl text-base font-bold">
-          <Link href="/leads/new">
-            <UserPlus /> Add new client
+          <Link href="/register">
+            <UserPlus /> Register customer
           </Link>
         </Button>
         <Button asChild size="lg" variant="outline" className="h-12 rounded-xl border-2 text-base font-bold">
@@ -30,7 +30,7 @@ export default async function CallsPage() {
         </Button>
         <Button asChild size="lg" variant="outline" className="h-12 rounded-xl border-2 text-base font-bold">
           <Link href="/find-clients">
-            <MapPinned /> Find new clients
+            <MapPinned /> Find customer
           </Link>
         </Button>
       </Greeting>

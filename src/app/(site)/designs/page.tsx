@@ -78,11 +78,11 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
     `/contact?service=website&package=${(pkg ?? packageFor(t)).slug}&design=${t.id}&category=${t.category}#form`;
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-14">
       {pkg && <OrderSteps current={2} packageSlug={pkg.slug} />}
       <div className="grid gap-3 text-center">
         <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">{pkg ? "Step 2 · Choose a design" : "Website designs"}</p>
-        <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
+        <h1 className="text-4xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
         <p className="mx-auto max-w-2xl text-white/65">
           {SITE_TEMPLATES.length} visual sample designs for {TEMPLATE_CATEGORIES.length} types of business. Each design shows the current price of a compatible website package. Scope-based packages are clearly marked for a written quote.
         </p>

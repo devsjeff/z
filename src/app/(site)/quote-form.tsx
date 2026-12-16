@@ -142,7 +142,7 @@ function QuoteFormInner({ designs, params }: { designs: { id: string; name: stri
           {e.consent && <span className="block text-xs text-red-300">{e.consent}</span>}
         </span>
       </label>
-      <Button type="submit" size="lg" disabled={pending} className="h-13 rounded-full text-base tracking-wide uppercase">
+      <Button type="submit" size="lg" disabled={pending} className="h-13 rounded-full text-base">
         {pending ? <Loader2 className="animate-spin" /> : <Send />} Get my free quote
       </Button>
       <p className="text-center text-xs text-white/45">No spam. We only use your details to respond to this request.</p>

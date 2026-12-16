@@ -33,7 +33,7 @@ export default function SupportCentrePage() {
     <div className="mx-auto grid max-w-6xl gap-16 px-4 py-14">
       <div className="grid gap-4 text-center">
         <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">Support centre</p>
-        <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">We are here to help</h1>
+        <h1 className="text-4xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl">We are here to help</h1>
         <p className="mx-auto max-w-2xl text-white/65">
           Every ZEP client has a private portal to raise and track support requests — so nothing gets lost in calls or chats.
         </p>

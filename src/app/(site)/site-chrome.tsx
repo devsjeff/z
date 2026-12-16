@@ -24,57 +24,57 @@ const LEGAL = [
   { href: "/sitemap.xml", label: "Sitemap" },
 ];
 
+/** The seven links most visitors need, in the order they decide. Jobs and Login are quieter. */
+const NAV = [
+  { href: "/services", label: "Services" },
+  { href: "/designs", label: "Designs" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/how-we-work", label: "How we work" },
+  { href: "/about", label: "About" },
+  { href: "/support-centre", label: "Support" },
+  { href: "/contact", label: "Contact" },
+];
+
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#120a22] sm:bg-[#120a22]/85 sm:backdrop-blur-md print:hidden">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
-        <Link href="/" aria-label={`${COMPANY.name} home`}>
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#120a22]/80 backdrop-blur-xl print:hidden">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 lg:gap-8">
+        <Link href="/" aria-label={`${COMPANY.name} home`} className="shrink-0">
           <ZepLogo />
         </Link>
-        <nav aria-label="Main" className="ml-auto hidden items-center gap-5 text-sm text-white/75 lg:flex">
-          {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={l.href === "/careers"
-                ? "rounded-full bg-primary px-4 py-2 font-bold text-primary-foreground shadow-[0_3px_0_0_var(--primary-shadow)] transition hover:brightness-110"
-                : "transition-colors hover:text-white"}
-            >
+        <nav aria-label="Main" className="hidden items-center gap-1 text-sm lg:flex">
+          {NAV.map((l) => (
+            <Link key={l.href} href={l.href} className="rounded-full px-3.5 py-2 font-medium text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white">
               {l.label}
             </Link>
           ))}
-          <Button asChild className="h-10 rounded-full px-5 text-sm">
-            <Link href="/login/choose">Login</Link>
-          </Button>
         </nav>
-        <Button asChild className="ml-auto hidden h-11 rounded-full px-6 text-sm tracking-wide uppercase sm:inline-flex lg:ml-0">
-          <Link href="/contact">Get started</Link>
-        </Button>
-        <Button asChild variant="outline" className="ml-auto h-10 shrink-0 rounded-full px-3 text-sm lg:hidden">
-          <Link href="/login/choose">
-            <LogIn className="size-4 sm:hidden" />
-            <span className="sr-only sm:not-sr-only">Login</span>
+        <div className="ml-auto flex items-center gap-2">
+          <Link href="/careers" className="hidden rounded-full px-3 py-2 text-sm font-medium text-white/60 transition-colors hover:text-white xl:block">
+            Jobs
           </Link>
-        </Button>
-        <Link href="/designs" className="shrink-0 text-xs font-semibold text-white/85 hover:text-primary sm:text-sm lg:hidden">
-          Designs
-        </Link>
-        <Link href="/careers" className="shrink-0 rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-[0_3px_0_0_var(--primary-shadow)] transition hover:brightness-110 sm:text-sm lg:hidden">
-          Jobs
-        </Link>
-        <details className="group relative ml-auto lg:hidden">
-          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/15 text-white marker:hidden" aria-label="Open or close menu">
-            <Menu className="size-5 group-open:hidden" />
-            <X className="hidden size-5 group-open:block" />
-          </summary>
-          <div className="absolute right-0 mt-2 grid w-60 gap-1 rounded-2xl border border-white/10 bg-[#1c1331] p-2 shadow-2xl">
-            {[...LINKS.filter((link) => link.href !== "/designs" && link.href !== "/careers"), { href: "/how-we-work", label: "How we work" }, { href: "/contact", label: "Get a free quote" }].map((l) => (
-              <Link key={l.href + l.label} href={l.href} className="rounded-xl px-3 py-2.5 text-sm text-white/85 hover:bg-white/10">
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </details>
+          <Button asChild variant="outline" className="h-10 rounded-full border-white/15 bg-white/[0.04] px-4 text-sm text-white hover:bg-white/10 hover:text-white">
+            <Link href="/login/choose">
+              <LogIn className="size-4" /> Login
+            </Link>
+          </Button>
+          <Button asChild className="hidden h-10 rounded-full px-5 text-sm sm:inline-flex">
+            <Link href="/contact">Get a free quote</Link>
+          </Button>
+          <details className="group relative lg:hidden">
+            <summary className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white marker:hidden" aria-label="Open or close menu">
+              <Menu className="size-5 group-open:hidden" />
+              <X className="hidden size-5 group-open:block" />
+            </summary>
+            <div className="absolute right-0 mt-2 grid w-64 gap-0.5 rounded-2xl border border-white/10 bg-[#1c1331]/95 p-2 shadow-2xl backdrop-blur-xl">
+              {[...NAV, { href: "/careers", label: "Jobs" }].map((l) => (
+                <Link key={l.href} href={l.href} className="rounded-xl px-3 py-2.5 text-sm text-white/85 hover:bg-white/10">
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </details>
+        </div>
       </div>
     </header>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { NotListedHint } from "@/components/workspace/sales-kit";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Download, ExternalLink, Eye, MessageCircle, PencilRuler, Search } from "lucide-react";
@@ -97,6 +98,7 @@ export function TemplateGallery(props: BrowseProps | PickProps) {
               Pick the design and fixed package price you discussed. You will add the customer details and website brief next, then share the official ZEP payment link. Do not collect money yourself.
             </p>
           </div>
+          <NotListedHint where="design" />
           <ol className="grid gap-2 text-sm sm:grid-cols-3">
             <li className="rounded-xl border bg-background/70 p-3"><strong>1. Choose a design</strong><br /><span className="text-muted-foreground">Share the sample first if needed.</span></li>
             <li className="rounded-xl border bg-background/70 p-3"><strong>2. Add customer details</strong><br /><span className="text-muted-foreground">Complete the website brief after.</span></li>

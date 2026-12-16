@@ -93,7 +93,7 @@ function PaymentPanel({ quote }: { quote: PublicQuote }) {
             <FlaskConical className="size-4" /> Test mode — no real money
           </p>
         )}
-        <Button asChild size="lg" className="h-13 rounded-full text-base tracking-wide uppercase">
+        <Button asChild size="lg" className="h-13 rounded-full text-base">
           <a href={p.pay_url} rel="noopener noreferrer">
             <CreditCard /> Pay {p.kind === "final" ? "final balance" : "booking amount"} · {formatMoney(p.amount, p.currency)}
           </a>
@@ -157,7 +157,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposal/[tok
           {isOrder ? "Your order" : "Your quote"} · {q.reference}
           {q.version > 1 && ` · version ${q.version}`}
         </p>
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+        <h1 className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">
           {q.package.name} for {q.customer_business || q.customer_name}
         </h1>
         <p className="text-white/65">

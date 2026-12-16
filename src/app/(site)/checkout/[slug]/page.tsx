@@ -83,7 +83,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
             </Link>
           ))}
         </nav>
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{pkg.name}</h1>
+        <h1 className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">{pkg.name}</h1>
         {pkg.description && <p className="text-white/65">{pkg.description}</p>}
         <p className="text-3xl font-extrabold text-primary tabular-nums">{formatMoney(pkg.starting_total, pkg.currency)}</p>
         <p className="-mt-3 text-xs text-white/50">

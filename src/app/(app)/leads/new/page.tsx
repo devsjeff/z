@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireCapability } from "@/lib/auth/session";
 import { can } from "@/lib/domain/roles";
 import { createClient } from "@/lib/supabase/server";
 import { todayIso } from "@/lib/format";
-import { ArrowRight, MessageCircle, Phone, Rocket } from "lucide-react";
+import { ArrowRight, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
@@ -24,6 +25,8 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
   const projectIntent = can(user.role, "project.create") && (params.intent === "project" || (user.role === "sales" && Boolean(selectedTemplate)));
   const discussionIntent = params.intent === "discussion" && user.role === "sales";
   const showSalesChoices = user.role === "sales" && !projectIntent && !discussionIntent && !selectedTemplate;
+  // Sales register customers on one short page; this form only handles the bigger steps.
+  if (showSalesChoices) redirect("/register");
   const needsDesignFirst = user.role === "sales" && projectIntent && !selectedTemplate;
   const manager = can(user.role, "leads.manage");
   const templatePackage = selectedTemplate ? getTemplatePackage(templateTier(selectedTemplate)) : null;
@@ -38,8 +41,8 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
   return (
     <div className="grid max-w-3xl gap-6">
       <PageHeader
-        back={{ href: "/leads", label: user.role === "sales" ? "Client book" : "Enquiries" }}
-        title={needsDesignFirst ? "Choose a website design" : projectIntent ? "Start a website order" : discussionIntent ? "Client wants to discuss" : showSalesChoices ? "Make a lead" : user.role === "sales" ? "Add a contact" : "Add enquiry"}
+        back={{ href: "/leads", label: user.role === "sales" ? "My customers" : "Customers" }}
+        title={needsDesignFirst ? "Choose a website design" : projectIntent ? "Start a website order" : discussionIntent ? "Client wants to discuss" : user.role === "sales" ? "Register customer" : "Add customer"}
         description={
           needsDesignFirst
             ? "Choose the design and fixed price the customer agreed to. You will enter their details after selecting it."
@@ -47,41 +50,12 @@ export default async function NewLeadPage({ searchParams }: PageProps<"/leads/ne
             ? "The design is selected. Add the customer’s details, then complete the website brief and attach optional photos or files. The official payment link is created after the brief is submitted."
             : discussionIntent
             ? "Save just their name and number. The manager or founder will contact them; your referral remains linked if they later start a project."
-            : showSalesChoices
-            ? "Choose what the client needs. You can save a full website request or ask management to call them."
             : user.role === "sales"
             ? "Save someone you are speaking with. Only their name and phone are needed; add the rest later. People you add are credited to you."
             : "For customers who called, messaged or walked in. You are recorded as the person who added it; choose who should follow it up."
         }
       />
-      {showSalesChoices ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Card className="border-2 border-primary/35 bg-primary/5">
-            <CardHeader>
-              <Rocket className="size-6 text-primary" />
-              <CardTitle>Customer is ready to order</CardTitle>
-              <CardDescription>Choose a design with its fixed price first. Then enter the customer details and website requirements to create the secure ZEP payment link.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild className="w-full">
-                <Link href="/templates?startProject=1">Choose a design <ArrowRight /></Link>
-              </Button>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <MessageCircle className="size-6 text-primary" />
-              <CardTitle>They want to discuss</CardTitle>
-              <CardDescription>Only enter their name and phone. A manager or founder will call. Your referral stays attached if it becomes a project.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/leads/new?intent=discussion"><Phone /> Ask management to call <ArrowRight /></Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      ) : needsDesignFirst ? (
+      {needsDesignFirst ? (
         <Card className="border-2 border-primary/40 bg-primary/5">
           <CardHeader>
             <Rocket className="size-6 text-primary" />

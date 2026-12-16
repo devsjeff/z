@@ -97,7 +97,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   if (isMissingSchema(error) || isMissingSchema(summary.error)) {
     return (
       <div className="grid gap-6">
-        <PageHeader title={user.role === "sales" ? "Client book" : "Enquiries"} description="Your saved client records and follow-ups." />
+        <PageHeader title={user.role === "sales" ? "My customers" : "Customers"} description="Your registered customers and follow-ups." />
         <DbUpdateNotice feature="Enquiry follow-ups" />
       </div>
     );
@@ -127,7 +127,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={user.role === "sales" ? "Client book" : "Enquiries"}
+        title={user.role === "sales" ? "My customers" : "Customers"}
         description={
           user.role === "sales"
             ? "Keep the people you speak with in one place. Save a note now, follow up later, and start a website request when they are ready."
@@ -142,7 +142,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             )}
             <Button asChild>
               <Link href="/leads/new">
-                <Plus /> {user.role === "sales" ? "Add contact" : "Add enquiry"}
+                <Plus /> {user.role === "sales" ? "Register customer" : "Add customer"}
               </Link>
             </Button>
           </>

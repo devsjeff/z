@@ -54,7 +54,7 @@ export async function PublicTeamCounts() {
       <div className="relative mx-auto grid max-w-6xl gap-8">
         <div className="mx-auto grid max-w-2xl gap-3 text-center">
           <p className="text-xs font-bold tracking-[0.22em] text-primary uppercase">Our team</p>
-          <h2 id="team-counts-title" className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+          <h2 id="team-counts-title" className="text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-4xl">
             The people behind your project
           </h2>
           <p className="text-white/65">Current numbers of active, registered team members.</p>

@@ -43,7 +43,7 @@ export default function ServicesPage() {
               <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-[#8b5cf6]/20 text-[#c4b5fd]">
                 <Icon className="size-7" />
               </span>
-              <h2 className="text-3xl font-extrabold tracking-tight">{title}</h2>
+              <h2 className="text-3xl font-semibold tracking-[-0.025em]">{title}</h2>
               <p className="mt-3 text-white/70">{detail}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {points.map((p) => (
@@ -77,7 +77,7 @@ export default function ServicesPage() {
       <section className="px-4 pb-8">
         <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2">
           <div className="grid gap-4">
-            <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h2 className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">
               Every project comes with a <Hl>client portal</Hl>
             </h2>
             <p className="text-white/65">Follow project progress, review previews and raise support requests in one place.</p>

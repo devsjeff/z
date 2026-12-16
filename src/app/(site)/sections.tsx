@@ -71,7 +71,7 @@ export function AboutSection({ more = true }: { more?: boolean }) {
       <div className="grid items-center gap-12 lg:grid-cols-2">
         <div className="grid gap-5">
           <Eyebrow>About us</Eyebrow>
-          <h2 className="text-3xl font-extrabold tracking-tight text-balance sm:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl">
             Your growth partner in the <Hl>digital era</Hl>
           </h2>
           <p className="text-lg text-white/70">
@@ -336,7 +336,7 @@ export function PortalSection() {
       <div className="grid items-center gap-12 lg:grid-cols-2">
         <div className="grid gap-5">
           <Eyebrow>Client portal app</Eyebrow>
-          <h2 className="text-3xl font-extrabold tracking-tight text-balance sm:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl">
             Track your project <Hl>live</Hl>, from any device
           </h2>
           <p className="text-white/65">
@@ -451,7 +451,7 @@ export function SupportSection() {
       <div className="grid items-center gap-12 lg:grid-cols-2">
         <div className="grid gap-5">
           <Eyebrow>Support desk</Eyebrow>
-          <h2 className="text-3xl font-extrabold tracking-tight text-balance sm:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl">
             Help for every ZEP <Hl>website project</Hl>
           </h2>
           <p className="text-white/65">Raise a request, ask a question or book a remote session — everything is handled from one central support desk and tracked until it is solved.</p>
@@ -494,7 +494,7 @@ export function OverviewSection() {
       <div className="grid items-center gap-10 rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1c1331] to-[#120a22] p-8 sm:p-12 lg:grid-cols-2">
         <div className="grid gap-4">
           <Eyebrow>Services overview</Eyebrow>
-          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h2 className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">
             Download our <Hl>services overview</Hl>
           </h2>
           <p className="text-white/65">One page with all ZEP services, packages and how we work — share it with your partners or save it as a PDF.</p>
@@ -554,7 +554,7 @@ export function QuoteSection({ id = "quote" }: { id?: string }) {
       <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-20 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="grid content-start gap-5">
           <Eyebrow>Free quote</Eyebrow>
-          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tell us about your business</h2>
+          <h2 className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">Tell us about your business</h2>
           <p className="text-white/65">Share your name and phone number — no account or login needed. Our team will call you with ideas, a timeline and a clear price.</p>
           <ul className="grid gap-3 text-sm text-white/80">
             {["No obligation — the quote is free", "Clear pricing in rupees", "Talk in English or Hindi", "Reply within one working day"].map((t) => (

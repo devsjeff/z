@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Eye, Smartphone, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, Smartphone, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTemplate, SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import {
@@ -45,16 +45,16 @@ export default function HomePage() {
           <div className="absolute top-40 -right-40 size-96 rounded-full bg-[#c6f432]/10 blur-[100px]" />
           <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
         </div>
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pt-14 pb-20 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pt-10 pb-14 lg:grid-cols-[0.9fr_1.1fr] lg:pt-20 lg:pb-24">
           <div className="grid gap-6">
             <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-4 py-1.5 text-xs font-medium text-white/80 backdrop-blur">
-              <Sparkles className="size-3.5 text-primary" /> Informational websites for Indian businesses
+              <Sparkles className="size-3.5 text-primary" /> Web design for Indian businesses
             </p>
             <h1 className="text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.25rem]">
-              A clear website for <Hl>your business.</Hl>
+              A website that fits <Hl>your business.</Hl>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-white/70">
-              ZEP builds mobile-friendly business websites, with scoped full-stack options when you need a feature connected to business data. Browse sample designs, request a written quote or place an eligible package order online.
+              Explore working previews, choose a style and get a written quote. We build your site around the services you offer and the people you serve.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-13 rounded-full px-7 text-base">
@@ -64,13 +64,10 @@ export default function HomePage() {
               </Button>
               <Button asChild size="lg" variant="outline" className="h-13 rounded-full border-white/15 bg-white/[0.05] px-7 text-base text-white hover:bg-white/10 hover:text-white">
                 <Link href="/designs">
-                  <Eye /> Browse {SITE_TEMPLATES.length}+ designs
+                  <Eye /> Browse {SITE_TEMPLATES.length} designs
                 </Link>
               </Button>
             </div>
-            <p className="-mt-3 text-sm text-white/55">
-              Already working with ZEP? Use Login in the header to choose Client or Team.
-            </p>
             <ul className="grid gap-3 pt-2 text-sm text-white/75 sm:grid-cols-2">
               {[
                 { icon: Smartphone, text: "Mobile-first and fast" },
@@ -87,26 +84,12 @@ export default function HomePage() {
               ))}
             </ul>
           </div>
-          <div className="relative pb-10 sm:pr-10">
+          <div className="relative min-w-0 pb-10 pr-12 sm:pr-20">
             <LaptopMockup template={laptop} />
-            <PhoneMockup template={phone} className="absolute -right-1 -bottom-2 w-[30%] min-w-28 sm:right-0" />
-            <div className="absolute -top-4 left-4 hidden items-center gap-2 rounded-2xl border border-white/10 bg-[#1c1331]/95 px-4 py-3 shadow-xl backdrop-blur sm:flex">
-              <TrendingUp className="size-5 text-primary" />
-              <div className="text-xs">
-                <p className="font-bold">Easy to contact</p>
-                <p className="text-white/55">Call, WhatsApp & form</p>
-              </div>
-            </div>
-            <div className="absolute bottom-6 -left-4 hidden items-center gap-3 rounded-2xl border border-white/10 bg-[#1c1331]/95 px-4 py-3 shadow-xl backdrop-blur sm:flex">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <CheckCircle2 className="size-5" />
-              </span>
-              <div className="text-xs">
-                <p className="font-bold">Live progress tracking</p>
-                <p className="text-white/55">In your client portal</p>
-              </div>
-            </div>
-            <p className="absolute -top-3 right-14 rounded-full bg-[#8b5cf6] px-3 py-1 text-xs font-semibold shadow-lg">Sample designs</p>
+            <PhoneMockup template={phone} className="absolute -right-1 -bottom-2 w-[26%] min-w-24 sm:right-0" />
+            <Link href={`/demo/${laptop.slug}`} target="_blank" rel="noopener noreferrer" className="absolute bottom-0 left-0 inline-flex items-center gap-2 text-sm font-medium text-white/80 hover:text-primary">
+              <Eye className="size-4"/> Preview {laptop.demo.businessName} <ArrowRight className="size-4"/>
+            </Link>
           </div>
         </div>
       </section>

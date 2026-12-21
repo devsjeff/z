@@ -25,8 +25,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2.5 font-medium">
               <KeyRound className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               <span>
-                First time? Your password is your phone number, digits only (e.g. 9876543210, without +91 or 0). Change it after you sign in.
-                <span lang="hi" className="mt-0.5 block font-normal text-muted-foreground">पहली बार? पासवर्ड आपका फ़ोन नंबर है (सिर्फ़ अंक, जैसे 9876543210)। लॉग-इन के बाद इसे बदलें।</span>
+                First time? Open your invitation email to set a password. If you used a phone number as your password, choose Forgot password below.
+                <span lang="hi" className="mt-0.5 block font-normal text-muted-foreground">पहली बार ईमेल के लिंक से अपना पासवर्ड बनाएँ।</span>
               </span>
             </p>
             <p className="text-muted-foreground">Forgot your password, or already changed it? Use &ldquo;Forgot password?&rdquo; below with the same email, then check Inbox and Spam.</p>

@@ -42,6 +42,12 @@ test.describe("public ZEP website (no Supabase required)", () => {
     await expect(page.getByRole("heading", { name: "Find a design you love" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: /Skyline Estates/ })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: /Frames & Vows/ })).toHaveCount(0);
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: /Skyline Estates/ }) });
+    await card.getByText("Share design", { exact: true }).click();
+    const share = card.getByRole("link", { name: "WhatsApp", exact: true });
+    await expect(share).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+    const message = new URL((await share.getAttribute("href"))!).searchParams.get("text");
+    expect(message).toMatch(/https?:\/\/[^/\s]+\/demo\/realestate-premium$/);
     const res = await page.request.get("/demo/realestate-premium");
     expect(res.status()).toBe(200);
   });

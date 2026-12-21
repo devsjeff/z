@@ -38,11 +38,11 @@ const NAV = [
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#120a22]/80 backdrop-blur-xl print:hidden">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 lg:gap-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-5 lg:gap-5">
         <Link href="/" aria-label={`${COMPANY.name} home`} className="shrink-0">
           <ZepLogo />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 text-sm lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 text-sm whitespace-nowrap xl:flex">
           {NAV.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-full px-3.5 py-2 font-medium text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white">
               {l.label}
@@ -61,7 +61,7 @@ export function SiteHeader() {
           <Button asChild className="hidden h-10 rounded-full px-5 text-sm sm:inline-flex">
             <Link href="/contact">Get a free quote</Link>
           </Button>
-          <details className="group relative lg:hidden">
+          <details className="group relative xl:hidden">
             <summary className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white marker:hidden" aria-label="Open or close menu">
               <Menu className="size-5 group-open:hidden" />
               <X className="hidden size-5 group-open:block" />

@@ -5,7 +5,7 @@
  */
 
 /** name@handle — mirrors the database CHECK. Format only: it does not prove the ID exists or is yours. */
-export const UPI_PATTERN = /^[a-z0-9._-]{2,100}@[a-z][a-z0-9.-]{1,63}$/;
+export const UPI_PATTERN = /^(?=[a-z0-9._-]{2,100}@)(?=[^@]*[a-z0-9])[a-z0-9._-]+@[a-z][a-z0-9.-]{0,62}[a-z0-9]$/;
 
 export function normalizeUpi(value: string): string {
   return value.trim().toLowerCase();

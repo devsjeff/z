@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SITE_TEMPLATES } from "@/lib/site-templates/catalog";
+import { demoPagePath, SITE_TEMPLATES } from "@/lib/site-templates/catalog";
 import { SiteRenderer } from "@/components/site-templates/site-renderer";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -25,7 +25,8 @@ describe("template renderer", () => {
     const html = renderToStaticMarkup(<SiteRenderer template={template} />);
     expect(html).toContain('data-motion="depth"');
     expect(html).toContain("template-scroll-reveal");
-    expect(html).toContain("text-9xl");
+    expect(html).toContain("5.6cqw");
+    expect(html).toContain("viewBox=\"0 0 640 500\"");
     expect(html).toContain("max-w-[1600px]");
     expect(html).toContain("template-hero-copy");
   });
@@ -43,6 +44,13 @@ describe("template renderer", () => {
     }
     expect(html).not.toMatch(/tel:|wa\.me|maps\.google|<img|<script/);
     // Multi-page designs distribute sections across their sample pages.
+    if(template.pageMode==="multi"){
+      const contactPage=template.sections.find(s=>s.kind==="contact")?.page ?? template.pages.at(-1)!;
+      const target=contactPage===template.pages[0]?"#contact":demoPagePath(template.slug,contactPage)+"#contact";
+      expect(hrefs).toContain(target);
+      for (const page of template.pages) expect(hrefs).toContain(demoPagePath(template.slug,page));
+      expect(renderToStaticMarkup(<SiteRenderer template={template} page={contactPage}/>)).toContain('id="contact"');
+    }
     const visibleKinds = new Set<string>();
     for (const page of template.pages) {
       const pageHtml = renderToStaticMarkup(<SiteRenderer template={template} page={page} />);

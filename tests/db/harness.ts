@@ -184,7 +184,7 @@ export async function expectDbError(promise: Promise<unknown>, pattern: RegExp) 
  * Pay for a project the only legitimate way: request → founder approval →
  * payment link → verified provider event (apply_payment_event).
  */
-export async function payProject(t: TestDb, projectId: string, manager: string, founder: string) {
+export async function payProject(t: TestDb, projectId: string, manager: string, founder: string, mode: "live" | "test" | "simulated" = "test") {
   const [project] = await t.admin<{ status: string; payment_plan_version: number; quote_amount: number }>(
     "select status, payment_plan_version, quote_amount from projects where id = $1",
     [projectId],
@@ -219,7 +219,7 @@ export async function payProject(t: TestDb, projectId: string, manager: string, 
   if (!existing?.razorpay_payment_link_id) {
     await t.rpc("service", "attach_payment_link", {
       p_payment_id: id,
-      p_mode: "test",
+      p_mode: mode,
       p_link_id: linkId,
       p_link_url: "https://rzp.io/i/test",
       p_expires_at: null,
@@ -251,13 +251,14 @@ export async function payProject(t: TestDb, projectId: string, manager: string, 
 export async function verifyUpi(t: TestDb, person: string, founder: string, options: { fundAccountId?: string } = {}) {
   const upi = `${person.slice(0, 8)}@okbank`;
   await t.rpc(person, "set_my_payout_upi", { p_upi_id: upi, p_account_name: "Test Person", p_confirmed: true });
+  const p_version = await destinationVersion(t,person);
   if (options.fundAccountId) {
     await t.rpc("service", "record_upi_validation", {
-      p_profile_id: person, p_upi_id: upi, p_contact_id: "cont_TEST000001", p_fund_account_id: options.fundAccountId,
+      p_version, p_profile_id: person, p_upi_id: upi, p_contact_id: "cont_TEST000001", p_fund_account_id: options.fundAccountId,
       p_validation_id: "fav_TEST000001", p_account_status: "active", p_registered_name: "TEST PERSON",
     });
   }
-  await t.rpc(founder, "review_payout_destination", { p_profile_id: person, p_approve: true, p_note: "Name matches, INR 1 test received" });
+  await t.rpc(founder, "review_payout_destination", { p_version, p_profile_id: person, p_approve: true, p_note: "Name matches, INR 1 test received" });
   return upi;
 }
 
@@ -266,4 +267,8 @@ export async function makeLegacyProject(t: TestDb, projectId: string) {
   await t.admin("select set_config('zep.attribution_change', 'on', false)");
   await t.admin("update projects set commission_split = null where id = $1", [projectId]);
   await t.admin("select set_config('zep.attribution_change', 'off', false)");
+}
+
+export async function destinationVersion(t: TestDb, person: string) {
+  return (await t.admin<{ destination_version: string }>("select destination_version from payout_accounts where profile_id = $1",[person]))[0].destination_version;
 }

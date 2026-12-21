@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, intakePayload, makeLegacyProject, payProject, verifyUpi, type TestDb } from "./harness";
+import { destinationVersion, createTestDb, expectDbError, intakePayload, makeLegacyProject, payProject, verifyUpi, type TestDb } from "./harness";
 
 /**
  * 30 / 30 / 15 / 25 split, UPI payout destinations, held commissions and
@@ -40,13 +40,13 @@ async function newProject(quote = 1600000, by = sales) {
 
 /** Booking → assign → preview → final → delivered → completed. Returns [bookingId, finalId]. */
 async function completeProject(id: string) {
-  const booking = await payProject(t, id, manager, founder);
+  const booking = await payProject(t, id, manager, founder, "live");
   await t.rpc(manager, "assign_project_team", { p_project_id: id, p_developer_ids: `{${dev}}`, p_note: null });
   await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "in_progress" });
   await t.rpc(dev, "set_project_links", { p_project_id: id, p_repo_url: "https://github.com/zep/upi", p_preview_url: "https://preview.example.com", p_live_url: null });
   await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" });
   await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "ready_for_delivery" });
-  const final = await payProject(t, id, manager, founder);
+  const final = await payProject(t, id, manager, founder, "live");
   await t.rpc(manager, "set_project_links", { p_project_id: id, p_preview_url: "https://preview.example.com", p_live_url: "https://site.example.com" });
   await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" });
   await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "completed" });
@@ -113,7 +113,7 @@ describe("commission split 30 / 30 / 15 / 25", () => {
 
   it("credits the sales share at payment time but developer/manager shares only at completion", async () => {
     const id = await newProject(400000);
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
     expect(await allocations(id)).toEqual({ sales: 30000, developer: 25000, manager: 15000, founder: 30000 });
     expect(await credited(id)).toEqual({ commission_earned: 30000, commission_founder_earned: 30000 });
     await t.rpc(manager, "assign_project_team", { p_project_id: id, p_developer_ids: `{${dev}}`, p_note: null });
@@ -134,7 +134,7 @@ describe("commission split 30 / 30 / 15 / 25", () => {
   it("decides the agent per payment, so a later attribution change never adds commission to money already split", async () => {
     const id = await newProject(1600000);
     await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "direct", p_agent_id: null, p_reason: "Ordered directly on the website" });
-    const booking = await payProject(t, id, manager, founder); // INR 5,000, direct
+    const booking = await payProject(t, id, manager, founder, "live"); // INR 5,000, direct
     await t.rpc(founder, "set_project_acquisition", { p_project_id: id, p_acquisition: "agent", p_agent_id: otherSales, p_reason: "Agent proved they brought this client" });
     // A refund on the direct booking must not create a commission now that an agent is set.
     await t.rpc("service", "apply_payment_event", event({ p_event_type: "refund.processed", p_link_id: await linkOf(booking), p_refund_id: "rfnd_direct1", p_refund_amount: 100000 }));
@@ -170,7 +170,7 @@ describe("commission split 30 / 30 / 15 / 25", () => {
 
     // Booking paid through the provider: no Sales commission is created; the founder receives the unused Sales share.
     const linkId = `plink_${crypto.randomUUID().slice(0, 12)}`;
-    await t.rpc("service", "attach_payment_link", { p_payment_id: order.payment_id, p_mode: "test", p_link_id: linkId, p_link_url: "https://rzp.io/i/d", p_expires_at: null, p_actor: founder });
+    await t.rpc("service", "attach_payment_link", { p_payment_id: order.payment_id, p_mode: "live", p_link_id: linkId, p_link_url: "https://rzp.io/i/d", p_expires_at: null, p_actor: founder });
     await t.rpc("service", "apply_payment_event", event({ p_link_id: linkId, p_amount: 100000 }));
     expect(await allocations(order.project_id)).toEqual({ developer: 25000, manager: 15000, founder: 60000 });
     expect((await credited(order.project_id)).commission_founder_earned).toBe(60000);
@@ -181,7 +181,7 @@ describe("commission split 30 / 30 / 15 / 25", () => {
 
   it("never re-allocates a replayed or duplicate provider event", async () => {
     const id = await newProject(900000);
-    const booking = await payProject(t, id, manager, founder);
+    const booking = await payProject(t, id, manager, founder, "live");
     const before = await t.admin("select id from payment_allocations where payment_id = $1", [booking]);
     const replay = event({ p_link_id: await linkOf(booking), p_amount: 250000 });
     await t.rpc("service", "apply_payment_event", replay);
@@ -237,7 +237,7 @@ describe("UPI payout destinations", () => {
 
   it("holds commission while the UPI ID is missing or unverified, without moving it to anyone", async () => {
     const id = await newProject(400000);
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
     expect(await balance(sales)).toMatchObject({ hold_reason: "No UPI ID added", destination_status: "missing" });
     await expectDbError(t.rpc(founder, "create_payout", { p_beneficiary_id: sales }), /Payout held: No UPI ID added/);
 
@@ -248,7 +248,7 @@ describe("UPI payout destinations", () => {
     await expectDbError(t.rpc(founder, "create_payout", { p_beneficiary_id: sales }), /Payout held: UPI ID not verified/);
 
     // Rejected → still held. The agent's money is still theirs.
-    await t.rpc(founder, "review_payout_destination", { p_profile_id: sales, p_approve: false, p_note: "Name in UPI app does not match" });
+    await t.rpc(founder, "review_payout_destination", { p_version: await destinationVersion(t,sales), p_profile_id: sales, p_approve: false, p_note: "Name in UPI app does not match" });
     expect((await balance(sales)).hold_reason).toMatch(/rejected/);
     const [{ total }] = await t.admin<{ total: number }>("select sum(amount)::int as total from earnings_ledger where beneficiary_id = $1", [sales]);
     expect(total).toBeGreaterThan(0);
@@ -277,7 +277,7 @@ describe("UPI payout destinations", () => {
     expect(told).toHaveLength(1);
 
     // Verified again, but the cooling-off still holds payouts.
-    await t.rpc(founder, "review_payout_destination", { p_profile_id: otherSales, p_approve: true, p_note: "Confirmed new UPI by phone call" });
+    await t.rpc(founder, "review_payout_destination", { p_version: await destinationVersion(t,otherSales), p_profile_id: otherSales, p_approve: true, p_note: "Confirmed new UPI by phone call" });
     const [reason] = await t.admin<{ r: string }>("select private.payout_hold_reason($1) as r", [otherSales]);
     expect(reason.r).toMatch(/changed recently/);
     await t.admin("update payout_accounts set cooling_off_until = now() - interval '1 minute' where profile_id = $1", [otherSales]);
@@ -291,11 +291,11 @@ describe("UPI payout destinations", () => {
 
     await t.rpc(founder, "set_my_payout_upi", { p_upi_id: "founder@okicici", p_account_name: "The Founder", p_confirmed: true });
     await expectDbError(
-      t.rpc(founder, "review_payout_destination", { p_profile_id: founder, p_approve: true, p_note: "It is my own account" }),
+      t.rpc(founder, "review_payout_destination", { p_version: await destinationVersion(t,founder), p_profile_id: founder, p_approve: true, p_note: "It is my own account" }),
       /cannot verify your own/,
     );
     await expectDbError(
-      t.rpc(manager, "review_payout_destination", { p_profile_id: sales, p_approve: true, p_note: "Looks fine to me" }),
+      t.rpc(manager, "review_payout_destination", { p_version: await destinationVersion(t,sales), p_profile_id: sales, p_approve: true, p_note: "Looks fine to me" }),
       /permission/,
     );
     for (const fn of ["record_upi_validation", "prepare_automatic_payouts", "flag_payout_reconciliation"]) {
@@ -319,7 +319,7 @@ describe("automatic payouts", () => {
     const agent = await t.createStaff("sales", "Auto Agent");
     const id = await t.rpc<string>(agent, "save_project_draft", { p_project_id: null, ...intakePayload({ project: { quote_amount: 500000 } }) });
     await t.rpc(agent, "submit_project", { p_project_id: id });
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
 
     expect(await t.rpc<string[]>("service", "prepare_automatic_payouts")).toEqual([]); // off by default
     await t.rpc(founder, "update_app_setting", { p_key: "payouts_automatic", p_value: true });
@@ -367,16 +367,16 @@ describe("automatic payouts", () => {
     await t.rpc("service", "flag_payout_reconciliation", { p_reference: payoutRef, p_note: "Timeout from RazorpayX" });
     expect(await status()).toEqual({ status: "queued", needs_reconciliation: true });
     // An unknown provider status changes nothing but keeps the flag.
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_provider_payout_id: "pout_AUTO000001", p_provider_status: "on_hold_weird" })).toBe("unknown");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_amount:45000, p_currency:"INR", p_fund_account_id:"fa_AUTO00000001", p_provider_payout_id: "pout_AUTO000001", p_provider_status: "on_hold_weird" })).toBe("unknown");
     expect(await status()).toEqual({ status: "queued", needs_reconciliation: true });
     // Reconciled: pending → processing → processed.
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_provider_payout_id: "pout_AUTO000001", p_provider_status: "pending" })).toBe("processing");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_amount:45000, p_currency:"INR", p_fund_account_id:"fa_AUTO00000001", p_provider_payout_id: "pout_AUTO000001", p_provider_status: "pending" })).toBe("processing");
     expect(await status()).toEqual({ status: "processing", needs_reconciliation: false });
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_provider_payout_id: "pout_AUTO000001", p_provider_status: "processed" })).toBe("paid");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_amount:45000, p_currency:"INR", p_fund_account_id:"fa_AUTO00000001", p_provider_payout_id: "pout_AUTO000001", p_provider_status: "processed" })).toBe("paid");
     // Duplicate webhook: no change.
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_provider_payout_id: "pout_AUTO000001", p_provider_status: "processed" })).toBe("no_change");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_amount:45000, p_currency:"INR", p_fund_account_id:"fa_AUTO00000001", p_provider_payout_id: "pout_AUTO000001", p_provider_status: "processed" })).toBe("no_change");
     // Reversed later by the bank: the money is owed again, not lost.
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_provider_payout_id: "pout_AUTO000001", p_provider_status: "reversed", p_failure: "Beneficiary bank returned it" })).toBe("reversed");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: payoutRef, p_amount:45000, p_currency:"INR", p_fund_account_id:"fa_AUTO00000001", p_provider_payout_id: "pout_AUTO000001", p_provider_status: "reversed", p_failure: "Beneficiary bank returned it" })).toBe("reversed");
     const [{ beneficiary_id }] = await t.admin<{ beneficiary_id: string }>("select beneficiary_id from payouts where reference = $1", [payoutRef]);
     expect((await balance(beneficiary_id)).ready).toBe(45000);
     const told = await t.admin("select title from notifications where user_id = $1 and title in ('Payout on its way', 'Payout sent', 'Payout reversed')", [beneficiary_id]);

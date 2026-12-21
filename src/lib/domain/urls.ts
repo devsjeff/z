@@ -43,6 +43,6 @@ export function normalizeOptionalUrl(value: string | null | undefined): string |
 
 /** Only allow same-origin relative redirects (prevents open redirects). */
 export function safeRedirectPath(next: string | null | undefined, fallback = "/dashboard"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  if (typeof next !== "string" || /[\\\s]/.test(next) || !next.startsWith("/") || next.startsWith("//") || new URL(next,"https://local.invalid").origin !== "https://local.invalid") return fallback;
   return next;
 }

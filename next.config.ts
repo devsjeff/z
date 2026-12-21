@@ -20,10 +20,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
     agentUpgrade: "security",
-    // Client router cache: a page you visited in the last 30 s opens instantly
-    // (back/forward, sidebar hops) instead of waiting for the server again.
-    // Saving anything calls router.refresh(), which clears this cache.
-    staleTimes: { dynamic: 30, static: 300 },
+    // Recheck the session and financial state on dynamic navigations.
+    staleTimes: { dynamic: 0, static: 300 },
   },
   turbopack: {
     root: process.cwd(),

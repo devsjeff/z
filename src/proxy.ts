@@ -142,6 +142,7 @@ export async function proxy(request: NextRequest) {
   if (isPublic(pathname) && pathname !== "/login") return await withReferral(request, response);
 
   if (!url || !key) {
+    if (pathname === "/login") return response;
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";

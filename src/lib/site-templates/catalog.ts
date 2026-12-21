@@ -77,7 +77,7 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...template,
   // The refreshed visual system and expanded page structure are a new design
   // revision. Existing projects keep their stored template snapshot.
-  version: template.version + 1,
+  version: template.version + 2,
   demo: {
     ...template.demo,
     about: template.demo.about ?? {

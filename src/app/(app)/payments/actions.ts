@@ -83,7 +83,7 @@ export async function createSalesBookingLinkAction(projectId: string): Promise<A
 export async function reviewPaymentAction(paymentId: string, approve: boolean, note: string): Promise<ActionResult> {
   const auth = await actionUser("payment.approve");
   if (auth.error) return auth.error;
-  if (!uuid.safeParse(paymentId).success) return fail("Invalid payment.");
+  if (!uuid.safeParse(paymentId).success || typeof approve !== "boolean" || !z.string().max(1000).safeParse(note).success) return fail("Invalid payment.");
   const supabase = await createClient();
   // The database function re-checks that the caller is an active founder.
   const { error } = await supabase.rpc("review_payment_request", { p_payment_id: paymentId, p_approve: approve, p_note: note || null });

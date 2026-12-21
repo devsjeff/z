@@ -56,14 +56,14 @@ describe("payout vocabulary", () => {
 });
 
 describe("RazorpayX payout webhooks", () => {
-  const body = (entity: Record<string, unknown>) => JSON.stringify({ event: "payout.processed", payload: { payout: { entity } } });
+  const body = (entity: Record<string, unknown>) => JSON.stringify({ event: "payout."+String(entity.status), payload: { payout: { entity } } });
 
   it("recognises payout events only", () => {
     expect(isPayoutEvent("payout.processed")).toBe(true);
     expect(isPayoutEvent("payment_link.paid")).toBe(false);
   });
 
-  it("keeps only the ids, status and a short failure text", () => {
+  it("keeps only reconciliation details", () => {
     const parsed = parsePayoutWebhook(
       body({
         id: "pout_ABC123456",
@@ -73,7 +73,7 @@ describe("RazorpayX payout webhooks", () => {
         fund_account: { bank_account: { account_number: "1234567890" } },
       }),
     );
-    expect(parsed).toEqual({ id: "pout_ABC123456", reference: "PO-1A2B3C4D", status: "reversed", failure: "Beneficiary bank rejected" });
+    expect(parsed).toEqual({ id: "pout_ABC123456", reference: "PO-1A2B3C4D", amount:null,currency:null,fundAccountId:null,utr:null,status: "reversed", failure: "Beneficiary bank rejected" });
     expect(JSON.stringify(parsed)).not.toContain("1234567890");
   });
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { mustChangePassword } from "./first-password";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,6 +20,7 @@ export interface CurrentUser {
 
 type SessionState =
   | { kind: "signed_out" }
+  | { kind: "needs_recovery" }
   | { kind: "no_profile"; id: string }
   | { kind: "inactive"; id: string }
   | { kind: "active"; user: CurrentUser };
@@ -42,6 +44,7 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   const sub = data.user?.id;
   if (error || !sub) return { kind: "signed_out" };
 
+  if (mustChangePassword(data.user)) return {kind:"needs_recovery"};
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, email, full_name, role, phone, is_active")
@@ -80,6 +83,7 @@ export const getViewAsTarget = cache(async (real: CurrentUser): Promise<CurrentU
 
 async function requireSignedIn(): Promise<CurrentUser> {
   const state = await getSessionState();
+  if (state.kind === "needs_recovery") redirect("/forgot-password");
   if (state.kind === "signed_out") redirect("/login");
   if (state.kind === "no_profile") redirect("/forbidden?reason=no-profile");
   if (state.kind === "inactive") redirect("/forbidden?reason=inactive");

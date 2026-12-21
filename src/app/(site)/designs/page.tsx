@@ -36,7 +36,8 @@ function packageFor(t: SiteTemplate) {
 
 export default async function DesignsPage({ searchParams }: PageProps<"/designs">) {
   const sp = await searchParams;
-  const appOrigin = await getAppOrigin();
+  // Public samples can use the visitor's browser origin if no canonical URL is configured.
+  const appOrigin = await getAppOrigin().catch(() => "");
   const livePackages = await getDisplayPackages();
   const q = one(sp.q).trim();
   const rawCategory = one(sp.category);
@@ -55,6 +56,18 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
   if (tierFilter) results = results.filter((t) => templateTier(t) === tierFilter);
   if (styleFilter) results = results.filter((t) => templateStyles(t).includes(styleFilter));
   if (sort === "newest") results = latestTemplates(results, results.length);
+  else if (!category) {
+    // Give each industry a turn before repeating one on the gallery's opening row.
+    const seen = new Map<string, number>();
+    results = results
+      .map((template) => {
+        const rank = seen.get(template.category) ?? 0;
+        seen.set(template.category, rank + 1);
+        return { template, rank };
+      })
+      .sort((a, b) => a.rank - b.rank)
+      .map((item) => item.template);
+  }
   const shown = Math.min(Math.max(Number.parseInt(one(sp.n), 10) || PAGE_SIZE, PAGE_SIZE), results.length);
   const visible = results.slice(0, shown);
 
@@ -75,16 +88,16 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
       active ? "border-[#8b5cf6] bg-[#8b5cf6]/25 text-white" : "border-white/12 text-white/70 hover:text-white",
     );
   const enquiryHrefFor = (t: SiteTemplate) =>
-    `/contact?service=website&package=${(pkg ?? packageFor(t)).slug}&design=${t.id}&category=${t.category}#form`;
+    `/contact?service=website&package=${(pkg?.designTiers.includes(templateTier(t)) ? pkg : packageFor(t)).slug}&design=${t.id}&category=${t.category}#form`;
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-14">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-10">
       {pkg && <OrderSteps current={2} packageSlug={pkg.slug} />}
       <div className="grid gap-3 text-center">
         <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">{pkg ? "Step 2 · Choose a design" : "Website designs"}</p>
         <h1 className="text-4xl font-semibold tracking-[-0.025em] text-balance sm:text-5xl">{pkg ? `Pick a design for your ${pkg.name}` : "Find a design you love"}</h1>
         <p className="mx-auto max-w-2xl text-white/65">
-          {SITE_TEMPLATES.length} visual sample designs for {TEMPLATE_CATEGORIES.length} types of business. Each design shows the current price of a compatible website package. Scope-based packages are clearly marked for a written quote.
+          {SITE_TEMPLATES.length} sample sites across {TEMPLATE_CATEGORIES.length} industries. Open a preview to explore each page, then share your pick or ask for a quote.
         </p>
         {pkg && (
           <p className="mx-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm">
@@ -105,6 +118,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         <span className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/40" aria-hidden />
           <input
+          key={q}
           type="search"
           name="q"
           defaultValue={q}
@@ -138,7 +152,9 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         </ul>
       </nav>
 
-      <div className="grid gap-3 rounded-2xl border border-white/10 bg-[#140c27] p-4 sm:grid-cols-[auto_1fr] sm:items-center">
+      <details open={Boolean(tierFilter || styleFilter || sort==="newest")} className="rounded-2xl border border-white/10 bg-[#140c27] px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium text-white/85">Filter by style or level, or sort designs</summary>
+        <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr] sm:items-center">
         <span className="text-xs font-semibold tracking-wider text-white/50 uppercase">Level</span>
         <div className="flex flex-wrap gap-2">
           <Link href={href({ tier: "" })} className={smallChip(!tierFilter)}>
@@ -169,13 +185,14 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
           <Link href={href({ sort: "newest" })} className={smallChip(sort === "newest")}>
             Newest
           </Link>
-          {(q || category || tierFilter || styleFilter) && (
+          {!(q || category) && (tierFilter || styleFilter) && (
             <Link href={href({ q: "", category: "", tier: "", style: "" })} className="ml-auto inline-flex items-center gap-1 text-xs text-white/60 hover:text-white">
               <X className="size-3.5" /> Clear filters
             </Link>
           )}
         </div>
       </div>
+      </details>
 
       {category && (
         <p className="text-center text-sm text-white/55" lang="hi">
@@ -183,7 +200,8 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
         </p>
       )}
 
-      <p className="text-sm text-white/55" aria-live="polite">
+      <p className="text-sm text-white/70" aria-live="polite">
+        {(q || category) && <Link className="mr-3 text-primary underline" href={href({q:"",category:"",style:"",tier:""})}>Clear filters</Link>}
         Showing {shown < results.length ? `${shown} of ${results.length}` : results.length} design{results.length === 1 ? "" : "s"}
         {pkg && !showAll && !tierFilter && (
           <>
@@ -202,7 +220,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
           <p className="text-white/60">Try another word or filter, or ask us about a custom website design.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
-              <Link href={href({ q: "", tier: "", style: "" })}>Clear filters</Link>
+              <Link href={href({ q: "", category:"", tier: "", style: "" })}>Clear filters</Link>
             </Button>
             <Button asChild className="rounded-full">
               <Link href="/contact?service=website&package=premium-custom&design=custom#form">Ask about a custom design</Link>
@@ -210,7 +228,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
           </div>
         </div>
       ) : (
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((t) => {
             const tier = templateTier(t);
             const suggestedPackage = pkg?.designTiers.includes(tier) ? pkg : packageFor(t);
@@ -218,19 +236,20 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
             return (
               <li key={t.id} className="min-w-0">
                 <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#1c1331] transition hover:border-[#8b5cf6]/60 hover:shadow-2xl hover:shadow-[#7c3aed]/20">
-                  {/* Not a link: the preview contains the sample site's own anchors (nested <a> is invalid). */}
+                  {/* Place the link over the inert preview so anchors are never nested. */}
                   <div className="relative overflow-hidden">
                     <div className="transition duration-500 group-hover:scale-[1.03]">
                       <TemplateThumbnail template={t} />
                     </div>
                     <span
                       className={cn(
-                        "absolute top-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow",
+                        "absolute top-1.5 right-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow",
                         tier === "premium" ? "bg-[#c6f432] text-[#150b26]" : tier === "standard" ? "bg-[#8b5cf6] text-white" : "bg-white text-[#150b26]",
                       )}
                     >
                       {DESIGN_TIER_LABELS[tier]}
                     </span>
+                    <Link href={`/demo/${t.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${t.name} preview in a new tab`} className="absolute inset-0 rounded-t-3xl focus-visible:ring-4 focus-visible:ring-primary focus-visible:ring-inset"/>
                   </div>
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <div>
@@ -238,9 +257,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                       <h2 className="text-lg font-bold">{t.name}</h2>
                       <p className="text-sm text-white/60">{t.style}</p>
                     </div>
-                    <p className="text-xs text-white/55">
-                      <strong className="text-white/70">Pages:</strong> {t.pages.join(" · ")}
-                    </p>
+                    <details className="text-sm text-white/70"><summary className="cursor-pointer hover:text-white">{t.pageMode==="multi"?`${t.pages.length} pages`:"Single page"} · View sections</summary><p className="mt-2 text-xs leading-relaxed">{t.pageMode==="multi"?t.pages.join(" · "):t.sections.map(s=>s.title).join(" · ")}</p></details>
                     <div className="rounded-xl border border-[#c6f432]/35 bg-[#c6f432]/[.08] px-4 py-3">
                       <p className="text-xs font-semibold tracking-wide text-white/65 uppercase">
                         {livePrice?.mode === "quote" ? "Scope-based package price" : "Fixed package price"}
@@ -263,7 +280,7 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                     </ul>
                     <div className="mt-auto flex flex-wrap gap-2 pt-2">
                       <Button asChild size="sm" variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
-                        <Link href={`/demo/${t.slug}`} target="_blank">
+                        <Link href={`/demo/${t.slug}`} target="_blank" rel="noopener noreferrer">
                           <Eye /> Sample preview
                         </Link>
                       </Button>
@@ -273,9 +290,12 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                         </Link>
                       </Button>
                     </div>
-                    <TemplateShareButtons url={`${appOrigin}/demo/${t.slug}`} title={t.name} />
+                    <details className="text-sm text-white/70">
+                      <summary className="cursor-pointer hover:text-white">Share design</summary>
+                      <TemplateShareButtons className="mt-3" origin={appOrigin} slug={t.slug} title={t.name} />
+                    </details>
                     <p className="text-[11px] text-white/45">
-                      Prices shown inside the sample are fictional business prices. Your website package price above is calculated and checked by our server before payment.
+                      Prices inside the demo are fictional. The package price is checked before payment.
                     </p>
                   </div>
                 </article>

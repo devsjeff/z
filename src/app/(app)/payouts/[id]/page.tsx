@@ -33,6 +33,8 @@ interface PayoutDetail {
   external_reference: string | null;
   provider_payout_id: string | null;
   destination_label: string | null;
+  destination_version:string|null;
+  provider_utr:string|null;
   automatic: boolean;
   needs_reconciliation: boolean;
   reconciliation_note: string | null;
@@ -84,14 +86,17 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
       .eq("payout_id", id)
       .order("created_at"),
     isFounder
-      ? supabase.from("payout_accounts").select("razorpayx_fund_account_id, status, upi_id").eq("profile_id", payout.beneficiary_id).maybeSingle()
+      ? supabase.from("payout_accounts").select("razorpayx_fund_account_id, status, upi_id, destination_version").eq("profile_id", payout.beneficiary_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   const itemRows = (items.data ?? []) as unknown as ItemRow[];
   const acts = payoutActions(payout.status, payout.method);
   const providerOn = isRazorpayXEnabled();
-  const fundAccount = account.data as { razorpayx_fund_account_id: string | null; status: string; upi_id: string | null } | null;
-  const simulated = itemRows.some((i) => i.entry?.payment_mode === "simulated");
+  const fundAccount = account.data as { destination_version:string; razorpayx_fund_account_id: string | null; status: string; upi_id: string | null } | null;
+  const simulated = itemRows.some((i) => i.entry?.payment_mode === "simulated" || i.entry?.payment_mode === "test");
+  const beforeTransfer = acts.review || acts.recordManual;
+  const matched = Boolean(payout.destination_version && payout.destination_version===fundAccount?.destination_version && fundAccount.status==="verified");
+  const canSend = matched && !payout.founder_hold && !simulated && !items.error && itemRows.length>0;
 
   return (
     <div className="grid max-w-4xl gap-6">
@@ -102,7 +107,7 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
       />
       {simulated && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          Some entries come from simulated payments (no real money was collected). Do not transfer real money for them.
+          Some entries come from test or simulated payments (no real money was collected). Do not transfer real money for them.
         </p>
       )}
       <Card>
@@ -118,9 +123,10 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
             {payout.paid_on && <DetailRow label="Sent on">{formatDate(payout.paid_on)}</DetailRow>}
             {payout.external_reference && <DetailRow label="Transfer reference">{payout.external_reference}</DetailRow>}
             {payout.provider_payout_id && <DetailRow label="RazorpayX payout">{payout.provider_payout_id}</DetailRow>}
-            <DetailRow label="Sent to">
-              {isFounder && fundAccount?.upi_id ? fundAccount.upi_id : payout.destination_label ?? "—"}
-              {isFounder && fundAccount && fundAccount.status !== "verified" && " (not verified — do not send money)"}
+            {payout.provider_utr && <DetailRow label="Bank reference">{payout.provider_utr}</DetailRow>}
+            <DetailRow label="Payout destination">
+              {isFounder && matched && beforeTransfer && fundAccount?.upi_id ? fundAccount.upi_id : payout.destination_label ?? "—"}
+              {isFounder && beforeTransfer && !matched && " (unverified or changed since preparation, cancel and prepare again)"}
             </DetailRow>
             {payout.automatic && <DetailRow label="Created">Automatically (verified UPI, past the refund hold)</DetailRow>}
             {payout.needs_reconciliation && (
@@ -131,11 +137,11 @@ export default async function PayoutPage({ params }: PageProps<"/payouts/[id]">)
           </dl>
           {isFounder || canReview ? (
             <div className="flex flex-wrap gap-2">
-              {canReview && acts.review && !payout.founder_hold && <ReviewPayoutButtons payoutId={payout.id} />}
+              {canReview && (payout.beneficiary_id !== user.id || isFounder) && acts.review && !payout.founder_hold && <ReviewPayoutButtons payoutId={payout.id} />}
               {isFounder && ["pending_review", "approved"].includes(payout.status) && <FounderPayoutHoldButton payoutId={payout.id} held={payout.founder_hold} />}
-              {isFounder && acts.recordManual && !payout.founder_hold && <RecordManualPayoutButton payoutId={payout.id} amount={payout.amount} />}
+              {isFounder && acts.recordManual && canSend && <RecordManualPayoutButton payoutId={payout.id} amount={payout.amount} />}
               {isFounder && providerOn && (acts.sendProvider || acts.checkProvider) && !payout.founder_hold && (
-                <ProviderPayoutButtons payoutId={payout.id} canSend={acts.sendProvider && Boolean(fundAccount?.razorpayx_fund_account_id) && fundAccount?.status === "verified"} canCheck={acts.checkProvider} />
+                <ProviderPayoutButtons amount={payout.amount} destination={payout.destination_label} name={payout.beneficiary?.full_name} payoutId={payout.id} canSend={acts.sendProvider && canSend && Boolean(fundAccount?.razorpayx_fund_account_id) && fundAccount?.status === "verified"} canCheck={acts.checkProvider} />
               )}
               {isFounder && acts.cancel && <ClosePayoutButton payoutId={payout.id} status="cancelled" />}
               {isFounder && acts.dispute && <ClosePayoutButton payoutId={payout.id} status="disputed" />}

@@ -57,7 +57,7 @@ describe("end-to-end workflow", () => {
     expect(await t.query(sales, "select id from earnings_ledger")).toEqual([]);
 
     // 4. Rounded booking payment confirmed by the provider, then the team builds.
-    await payProject(t, projectId, manager, founder);
+    await payProject(t, projectId, manager, founder, "live");
     await t.rpc(manager, "assign_project_team", { p_project_id: projectId, p_developer_ids: `{${dev}}`, p_note: null });
     await t.rpc(dev, "transition_project", { p_project_id: projectId, p_to: "in_progress" });
     await t.rpc(dev, "set_project_links", {
@@ -79,7 +79,7 @@ describe("end-to-end workflow", () => {
     await expectDbError(t.rpc(manager, "transition_project", { p_project_id: projectId, p_to: "delivered" }), /live website link/);
 
     // 5. Final balance confirmed by the provider → live link handed over → completed.
-    await payProject(t, projectId, manager, founder);
+    await payProject(t, projectId, manager, founder, "live");
     await t.rpc(manager, "set_project_links", { p_project_id: projectId, p_preview_url: "https://preview.example.com/kiran", p_live_url: "https://kiran.example.com" });
     await t.rpc(manager, "transition_project", { p_project_id: projectId, p_to: "delivered" });
     await t.rpc(manager, "transition_project", { p_project_id: projectId, p_to: "completed" });

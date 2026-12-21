@@ -17,9 +17,9 @@ describe("public app origin for email and payment links", () => {
     expect(() => resolveAppOrigin({ vercelEnv: "production", appUrl: "http://localhost:3000" })).toThrow(/NEXT_PUBLIC_APP_URL/);
   });
 
-  it("uses the deployment URL for previews and the request host as a last resort", () => {
+  it("uses the deployment URL for previews and ignores untrusted request hosts in production", () => {
     expect(resolveAppOrigin({ vercelEnv: "preview", vercelProductionUrl: "z-sigma-three.vercel.app", vercelUrl: "z-abc123.vercel.app" })).toBe("https://z-abc123.vercel.app");
-    expect(resolveAppOrigin({ vercelEnv: "production", requestOrigin: "https://www.zep.example" })).toBe("https://www.zep.example");
+    expect(() => resolveAppOrigin({ vercelEnv: "production", requestOrigin: "https://www.zep.example" })).toThrow(/NEXT_PUBLIC_APP_URL/);
   });
 
   it("keeps local development on its own origin", () => {

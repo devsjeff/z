@@ -16,7 +16,7 @@ export default function CreateClientAccountPage() {
       <ol className="grid gap-3">
         {[
           { icon: MailCheck, title: "Use your project email", text: "Your Sales representative adds this exact email to your project, which creates your login. New customers can share it in a free quote request." },
-          { icon: KeyRound, title: "First password: your phone number", text: "Sign in with your phone number, digits only (e.g. 9876543210). Then choose your own password in Account; ZEP staff cannot see it." },
+          { icon: KeyRound, title: "Open the email invitation", text: "Choose a private password from the secure link. Use Forgot password to request a fresh link." },
           { icon: ShieldCheck, title: "Sign in and follow your project", text: "Use this same email for your login, project status, payment updates, password reset and support." },
         ].map(({ icon: Icon, title, text }, index) => (
           <li key={title} className="flex gap-3 rounded-xl border bg-muted/20 p-3">

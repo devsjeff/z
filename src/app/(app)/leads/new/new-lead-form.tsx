@@ -178,7 +178,7 @@ export function NewLeadForm({ today, owners, canChooseOwner, isSales, initialTem
         </Field>
         <Field id="email" label={discussionOnly ? "Email" : "Client email"} optional={discussionOnly} error={errors.email}>
           <Input id="email" type="email" value={v.email} onChange={set("email")} maxLength={254} required={!discussionOnly} />
-          {!discussionOnly && <p className="text-xs text-muted-foreground">Required. Enter the exact email the customer will use to log in. Their first password is their phone number (digits only); they can change or reset it later.</p>}
+          {!discussionOnly && <p className="text-xs text-muted-foreground">Required. Enter the exact email the customer will use to log in. New customers set a password from their invitation email.</p>}
         </Field>
         <Field id="service" label={isSales ? "What are they looking for?" : "Service needed"} error={errors.service}>
           <NativeSelect id="service" value={v.service} onChange={set("service")}>

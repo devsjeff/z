@@ -6,13 +6,13 @@ import { TemplateGallery } from "@/components/site-templates/template-gallery";
 const login = { email: "asha@example.com", password: "9876543210", loginUrl: "https://app.example.test/login?for=client" };
 
 describe("client login on WhatsApp", () => {
-  it("says this is your email, this is your password (phone number), and where to log in to track the project", () => {
+  it("shares the portal link and email without exposing any password", () => {
     const text = clientLoginMessage(login, "Shree Salon");
     expect(text).toContain("Email: asha@example.com");
-    expect(text).toContain("Password: 9876543210 (your phone number)");
+    expect(text).not.toContain("9876543210");
     expect(text).toContain("Login: https://app.example.test/login?for=client");
     expect(text).toMatch(/track your website status/);
-    expect(text).toContain("पासवर्ड: 9876543210 (आपका फ़ोन नंबर)");
+    expect(text).toContain("email invitation");
   });
 
   it("adds the login to the booking message only when given", () => {
@@ -20,8 +20,8 @@ describe("client login on WhatsApp", () => {
     expect(bookingShareMessage(base)).not.toContain("Password:");
     const withLogin = bookingShareMessage({ ...base, login });
     expect(withLogin).toContain(base.url);
-    expect(withLogin).toContain("Password: 9876543210 (your phone number)");
-    expect(withLogin.indexOf(base.url)).toBeLessThan(withLogin.indexOf("Password:"));
+    expect(withLogin).not.toContain("9876543210");
+    expect(withLogin.indexOf(base.url)).toBeLessThan(withLogin.indexOf("Login:"));
   });
 });
 

@@ -10,7 +10,7 @@ import { headers } from "next/headers";
  *   1. NEXT_PUBLIC_APP_URL (the configured canonical URL)
  *   2. On Vercel production: VERCEL_PROJECT_PRODUCTION_URL (custom domain or *.vercel.app)
  *   3. On other Vercel deployments: VERCEL_URL
- *   4. The current request's host
+ *   4. The current request's host in development only
  *   5. http://localhost:3000 — local development only
  *
  * On a Vercel deployment, http:// and localhost/loopback candidates are
@@ -51,7 +51,7 @@ export function resolveAppOrigin(inputs: OriginInputs): string {
     inputs.appUrl,
     inputs.vercelEnv === "production" ? inputs.vercelProductionUrl : undefined,
     inputs.vercelUrl,
-    inputs.requestOrigin,
+    deployed ? undefined : inputs.requestOrigin,
   ];
   for (const c of candidates) {
     const origin = normalize(c, deployed);

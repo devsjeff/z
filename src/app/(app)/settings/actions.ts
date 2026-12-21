@@ -81,7 +81,7 @@ export async function markAllNotificationsReadAction(): Promise<ActionResult> {
 export async function changeOwnPasswordAction(password: string, confirm: string): Promise<ActionResult> {
   const auth = await actionUser(undefined, { allowClient: true });
   if (auth.error) return auth.error;
-  const problem = passwordProblem(password, auth.user.role);
+  const problem = passwordProblem(password);
   if (problem) return fail(problem);
   if (password !== confirm) return fail("The two passwords do not match.");
   const supabase = await createClient();

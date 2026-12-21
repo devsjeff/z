@@ -36,7 +36,8 @@ function packageFor(t: SiteTemplate) {
 
 export default async function DesignsPage({ searchParams }: PageProps<"/designs">) {
   const sp = await searchParams;
-  const appOrigin = await getAppOrigin();
+  // Public samples can use the visitor's browser origin if no canonical URL is configured.
+  const appOrigin = await getAppOrigin().catch(() => "");
   const livePackages = await getDisplayPackages();
   const q = one(sp.q).trim();
   const rawCategory = one(sp.category);
@@ -57,12 +58,15 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
   if (sort === "newest") results = latestTemplates(results, results.length);
   else if (!category) {
     // Give each industry a turn before repeating one on the gallery's opening row.
-    const seen = new Map<string,number>();
-    results=results.map(template=>{
-      const rank=seen.get(template.category)??0;
-      seen.set(template.category,rank+1);
-      return {template,rank};
-    }).sort((a,b)=>a.rank-b.rank).map(item=>item.template);
+    const seen = new Map<string, number>();
+    results = results
+      .map((template) => {
+        const rank = seen.get(template.category) ?? 0;
+        seen.set(template.category, rank + 1);
+        return { template, rank };
+      })
+      .sort((a, b) => a.rank - b.rank)
+      .map((item) => item.template);
   }
   const shown = Math.min(Math.max(Number.parseInt(one(sp.n), 10) || PAGE_SIZE, PAGE_SIZE), results.length);
   const visible = results.slice(0, shown);
@@ -286,7 +290,10 @@ export default async function DesignsPage({ searchParams }: PageProps<"/designs"
                         </Link>
                       </Button>
                     </div>
-                    <details className="text-sm text-white/70"><summary className="cursor-pointer hover:text-white">Share design</summary><TemplateShareButtons className="mt-3" url={`${appOrigin}/demo/${t.slug}`} title={t.name} /></details>
+                    <details className="text-sm text-white/70">
+                      <summary className="cursor-pointer hover:text-white">Share design</summary>
+                      <TemplateShareButtons className="mt-3" origin={appOrigin} slug={t.slug} title={t.name} />
+                    </details>
                     <p className="text-[11px] text-white/45">
                       Prices inside the demo are fictional. The package price is checked before payment.
                     </p>

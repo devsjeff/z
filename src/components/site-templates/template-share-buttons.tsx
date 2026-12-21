@@ -1,10 +1,27 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
-export function TemplateShareButtons({ url, title, className = "" }: { url: string; title: string; className?: string }) {
+// The browser origin is constant for the lifetime of a document.
+const subscribe = () => () => {};
+
+export function TemplateShareButtons({
+  origin,
+  slug,
+  title,
+  className = "",
+}: {
+  origin: string;
+  slug: string;
+  title: string;
+  className?: string;
+}) {
+  const shareOrigin = useSyncExternalStore(subscribe, () => origin || window.location.origin, () => origin);
+  if (!shareOrigin) return null;
+  const url = `${shareOrigin}/demo/${encodeURIComponent(slug)}`;
   const message = `Take a look at this ${title} website design sample: ${url}`;
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>

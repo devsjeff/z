@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { StaffPayLog } from "./staff-pay-log";
 import { HandCoins } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +47,7 @@ interface PayoutRow {
 
 interface Summary {
   collected: number;
-  collected_simulated: number;
+  collected_non_live: number;
   allocated: Partial<Record<"sales" | "developer" | "manager" | "founder" | "company" | "tax", number>>;
   pending_completion: Partial<Record<"developer" | "manager", number>>;
   unclaimed: Partial<Record<"sales" | "developer" | "manager" | "founder", number>>;
@@ -60,6 +61,8 @@ interface Summary {
 }
 
 interface DestinationRow {
+  destination_version:string;
+  validation_id:string|null;
   profile_id: string;
   upi_id: string | null;
   account_name: string | null;
@@ -74,7 +77,10 @@ interface DestinationRow {
 export default async function PayoutsPage({ searchParams }: PageProps<"/payouts">) {
   const user = await requireCapability("payouts.manage");
   const isFounder = can(user.role, "payouts.approve");
-  const status = readParam((await searchParams).status);
+  const params=await searchParams;
+  const status = readParam(params.status);
+  const earnings=readParam(params.log)==="earnings";
+  const logPage=Math.max(1, Math.min(1000000,Number.parseInt(readParam(params.logPage)??"1",10)||1));
   const supabase = await createClient();
 
   let list = supabase
@@ -83,7 +89,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
     .order("created_at", { ascending: false })
     .limit(100);
   if (isPayoutStatus(status)) list = list.eq("status", status);
-  const [balances, payouts, settings, summary, destinations] = await Promise.all([
+  const [balances, payouts, settings, summary, destinations, activity] = await Promise.all([
     supabase.rpc("get_payout_balances"),
     list,
     supabase.from("app_settings").select("key, value").in("key", ["payout_hold_days", "developer_compensation", "payouts_automatic", "payout_upi_cooling_hours", "payout_min_amount"]),
@@ -91,13 +97,14 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
     isFounder
       ? supabase
           .from("payout_accounts")
-          .select("profile_id, upi_id, account_name, status, validated_name, razorpayx_fund_account_id, updated_at, cooling_off_until, person:profiles!payout_accounts_profile_id_fkey(full_name, role)")
+          .select("profile_id, destination_version, validation_id, upi_id, account_name, status, validated_name, razorpayx_fund_account_id, updated_at, cooling_off_until, person:profiles!payout_accounts_profile_id_fkey(full_name, role)")
           .not("upi_id", "is", null)
           .order("updated_at", { ascending: false })
       : Promise.resolve({ data: null, error: null }),
+    supabase.rpc("get_staff_pay_log", { p_earnings: earnings, p_offset: (logPage - 1) * 25 }),
   ]);
 
-  if (balances.error && isMissingSchema(balances.error)) {
+  if ((balances.error && isMissingSchema(balances.error)) || (destinations.error && isMissingSchema(destinations.error)) || (activity.error && isMissingSchema(activity.error))) {
     return (
       <div className="grid gap-6">
         <PageHeader title="Staff payouts" />
@@ -105,6 +112,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
       </div>
     );
   }
+  if (balances.error || payouts.error || settings.error || summary.error || destinations.error) throw new Error("Could not load payout data.");
   const people = ((balances.data ?? []) as Record<string, unknown>[]).map((row) => ({
     ...toBalance(row),
     hold_reason: (row.hold_reason as string | null) ?? null,
@@ -118,7 +126,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
   const providerOn = isRazorpayXEnabled();
   const sum = summary.data as Summary | null;
   const held = people.filter((p) => p.hold_reason && p.ready + p.on_hold > 0);
-  const heldTotal = held.reduce((s, p) => s + Math.max(0, p.ready) + p.on_hold, 0);
+  const heldTotal = held.reduce((s, p) => s + Math.max(0,p.ready+p.on_hold), 0);
   const dests = (destinations.data ?? []) as unknown as DestinationRow[];
   const toReview = dests.filter((d) => d.status === "unverified" || d.status === "pending_approval");
   const waiting = rows.filter((r) => r.status === "pending_review").length;
@@ -145,11 +153,13 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
         </p>
       )}
 
+      <StaffPayLog earnings={earnings} page={logPage} rows={activity.error ? null : activity.data} held={heldTotal} />
+
       {sum && (
         <section className="grid gap-3">
           <h2 className="text-muted-foreground text-sm font-semibold">Where the money went (confirmed customer payments)</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <StatCard label="Confirmed client payments" value={formatMoney(sum.collected)} hint={sum.collected_simulated ? `+ ${formatMoney(sum.collected_simulated)} simulated` : "Net of refunds"} />
+            <StatCard label="Confirmed client payments" value={formatMoney(sum.collected)} hint={sum.collected_non_live ? `${formatMoney(sum.collected_non_live)} in test or demo payments excluded` : "Net of refunds"} />
             <StatCard label="Sales commissions (30%)" value={formatMoney(sum.allocated.sales ?? 0)} hint="Only projects attributed to a referring Sales member" />
             <StatCard
               label="Developer shares (25%)"
@@ -172,7 +182,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
               hint="Unattributed Sales share and any role share without an assigned beneficiary"
             />
             <StatCard label="GST collected (not income)" value={formatMoney(sum.allocated.tax ?? 0)} />
-            <StatCard label="Held — no verified UPI" value={formatMoney(heldTotal)} tone={heldTotal ? "warning" : "default"} hint="Owed to staff, kept in the company account" />
+            <StatCard label="Held for account checks" value={formatMoney(heldTotal)} tone={heldTotal ? "warning" : "default"} hint="Owed to staff, kept in the company account" />
             <StatCard label="Refund / dispute reversals" value={formatMoney(sum.reversals)} />
             <StatCard label="Paid out to staff" value={formatMoney(sum.staff_paid)} hint={`${sum.payouts.paid} payout(s)`} />
             <StatCard label="In progress" value={formatMoney(sum.staff_in_payout)} hint={`${sum.payouts.pending} pending`} />
@@ -191,7 +201,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           <CardHeader>
             <CardTitle>UPI IDs to verify ({toReview.length})</CardTitle>
             <CardDescription>
-              A correct format does not prove the UPI ID exists or belongs to the person.{" "}
+              Money stays in the founder-controlled account until the destination is verified. A correct format does not prove the UPI ID exists or belongs to the person.{" "}
               {providerOn ? "Validate it with RazorpayX and compare the registered name," : "Ask for an INR 1 test transfer or check the name in your UPI app,"} then
               approve. Changed UPI IDs also wait for the cooling-off period.
             </CardDescription>
@@ -220,7 +230,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                     {d.profile_id === user.id ? (
                       <p className="text-muted-foreground text-xs">Your own UPI ID must be verified by another founder.</p>
                     ) : (
-                      <DestinationReviewButtons profileId={d.profile_id} name={d.person?.full_name ?? "this person"} upi={d.upi_id ?? ""} canValidate={providerOn && d.status === "unverified"} />
+                      <DestinationReviewButtons profileId={d.profile_id} version={d.destination_version} canApprove={d.status==="pending_approval" || (!providerOn && !d.validation_id)} name={d.person?.full_name ?? "this person"} upi={d.upi_id ?? ""} canValidate={providerOn && d.status === "unverified"} />
                     )}
                   </li>
                 ))}

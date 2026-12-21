@@ -41,12 +41,14 @@ See [docs/DELIVERY_WORKFLOW.md](DELIVERY_WORKFLOW.md) for the company GitHub and
 
 **If something looks wrong**, press *Pause all payouts* first. It stops new RazorpayX transfers only; customer payments and records continue.
 
-**Monthly payout run** (founder, about 10 minutes; skip steps 2–3 for people paid automatically):
+**Monthly payout run**
 
 1. Open *Staff payouts*. *Ready* shows what has passed the refund hold. A negative *Ready* means a refund arrived after an earlier payout and will be deducted.
-2. A manager (or you) presses *Prepare payout* for each person. Check the entries on the payout page — entries marked *Simulated* are not real money.
-3. *Approve*, transfer the money from the company bank account (or *Send via RazorpayX* if enabled), then *Record bank/UPI transfer* with the UTR and date. The person is notified.
+2. Prepare each payout and compare its amount and verified destination with the staff member’s details. A manager may approve another person’s payout. Cancel and prepare again if the destination has changed.
+3. For a manual transfer, confirm receipt before recording the UTR and payment date in India. For RazorpayX, send once and follow the original reference. An uncertain transfer must stay reserved. Never send a second payment based on a missing response.
 4. If a transfer bounces, *Mark reversed*. If the person says it did not arrive, *Mark disputed*, then later *Confirm received* or *Mark reversed*. Reversed payouts put the earnings back on the balance.
+
+Use **Staff payouts → Staff pay & commissions** to match the last 30 days of ledger credits with transfers. Failed and returned amounts remain owed. Verify the affected UPI details again before preparing another payout. See the [rollout checklist](PAYMENTS.md#updating-an-existing-installation).
 
 Payout rules (*Staff payouts → Payout rules*): the refund hold in days and the developer delivery-pay rule (off by default). Do not set `PAYOUTS_MODE=razorpayx` until the steps in [PAYMENTS.md](PAYMENTS.md#turning-on-razorpayx-payouts-optional) are done.
 

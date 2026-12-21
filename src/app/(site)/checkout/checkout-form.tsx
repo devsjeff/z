@@ -281,7 +281,7 @@ export function CheckoutForm({
               maxLength={254}
               required
             />
-            <p className="text-xs text-white/55">Use the same email for your client login, payment updates and password reset. Your first password will be your phone number (digits only); you can change it after signing in.</p>
+            <p className="text-xs text-white/55">Use the same email for your client login, payment updates and password reset. Use the secure email invitation to choose your password.</p>
           </Field>
           <Field label="City" optional error={fieldErrors.city}>
             <input value={form.city} onChange={set("city")} className={field} autoComplete="address-level2" maxLength={120} />

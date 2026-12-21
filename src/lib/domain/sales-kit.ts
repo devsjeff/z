@@ -116,7 +116,7 @@ export function whatsappMessage(kind: MessageKind, v: { name?: string; me?: stri
   const amount = v.amount ? `\nAmount due: ${v.amount}` : "";
   const reference = v.projectReference ? `\nProject reference: ${v.projectReference}` : "";
   const portal = v.portalLink
-    ? `\nIf your ZEP client account is active, sign in with the email and password provided by ZEP to track progress: ${v.portalLink}\nNeed account access? Reply here and our team can help.`
+    ? `\nIf your ZEP client account is active, sign in with the project email and the password you chose to track progress: ${v.portalLink}\nNeed account access? Reply here and our team can help.`
     : "";
   switch (kind) {
     case "intro":
@@ -147,12 +147,9 @@ export function whatsappUrl(phone: string, text: string): string {
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
 }
 
-/** Short client-facing payment message. Never include commission or discount. */
-/** Portal sign-in details for a client whose first password is their phone number. */
+/** Booking messages only include a portal URL and email, never credentials. */
 export interface ClientLogin {
   email: string;
-  /** The first password: the phone number, digits only. */
-  password: string;
   loginUrl: string;
 }
 
@@ -163,12 +160,12 @@ export function clientLoginMessage(login: ClientLogin, businessName?: string): s
     `Your ZEP client login${business ? ` for ${business}` : ""} — sign in to track your website status and payments:`,
     `Login: ${login.loginUrl}`,
     `Email: ${login.email}`,
-    `Password: ${login.password} (your phone number)`,
+    "New here? Open your email invitation to choose a password. Never share your password or setup link.",
     "Here you can see your project status and pay. Once you pay the booking of around 30%, we start working on your website.",
     "",
     "आपका ZEP क्लाइंट लॉगिन — वेबसाइट का स्टेटस और पेमेंट देखने के लिए साइन इन करें:",
     `ईमेल: ${login.email}`,
-    `पासवर्ड: ${login.password} (आपका फ़ोन नंबर)`,
+    "पहली बार ईमेल से अपना पासवर्ड बनाएँ। अपना पासवर्ड या लिंक किसी को न दें।",
     "यहाँ आप प्रोजेक्ट का स्टेटस देख सकते हैं और पेमेंट कर सकते हैं। लगभग 30% बुकिंग पेमेंट होते ही हम काम शुरू कर देंगे।",
   ].join("\n");
 }

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   from: vi.fn(),
   getClaims: vi.fn(),
+  getUser: vi.fn(),
   redirect: vi.fn(),
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
@@ -32,6 +33,7 @@ describe("updatePasswordAction", () => {
     profileQuery.select.mockReturnValue(profileQuery);
     profileQuery.eq.mockReturnValue(profileQuery);
     mocks.from.mockReturnValue(profileQuery);
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: "manager@example.test" } } });
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: "user-1", email: "manager@example.test" } } });
     mocks.updateUser.mockResolvedValue({ error: null });
     mocks.signOut.mockResolvedValue({ error: null });
@@ -40,6 +42,7 @@ describe("updatePasswordAction", () => {
     mocks.createClient.mockResolvedValue({
       auth: {
         getClaims: mocks.getClaims,
+        getUser: mocks.getUser,
         updateUser: mocks.updateUser,
         signOut: mocks.signOut,
         signInWithPassword: mocks.signInWithPassword,
@@ -60,6 +63,18 @@ describe("updatePasswordAction", () => {
     await expect(updatePasswordAction({}, formData)).rejects.toThrow("REDIRECT:/dashboard");
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: "global" });
     expect(mocks.signInWithPassword).toHaveBeenCalledWith({ email: "manager@example.test", password: "newpassword123" });
+  });
+
+  it("refuses an inactive account or an unverified legacy password session", async () => {
+    const formData = new FormData();
+    formData.set("password", "newpassword123");
+    formData.set("confirm", "newpassword123");
+    mocks.profile.is_active = false;
+    expect((await updatePasswordAction({}, formData)).error).toMatch(/access/);
+    mocks.profile.is_active = true;
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user-1", app_metadata: { must_change_password: true } } } });
+    expect((await updatePasswordAction({}, formData)).error).toMatch(/reset link/);
+    expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
   it("falls back to manual sign-in if re-authentication fails", async () => {

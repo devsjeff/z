@@ -198,7 +198,7 @@ export function ChangePasswordForm() {
           <Input id="own-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">At least 10 characters with a letter and a number. Client accounts may use numbers only.</p>
+      <p className="text-xs text-muted-foreground">At least 10 characters with a letter and a number.</p>
       <Button type="submit" className="w-fit" disabled={pending || !password}>
         {pending && <Loader2 className="animate-spin" />}
         Change password

@@ -12,6 +12,7 @@ import { cn } from "cn";
 import { Check, MapPin, MessageCircle, Phone, Quote, Star } from "lucide-react";
 import type { SectionConfig, SiteTemplate, TemplateTheme } from "@/lib/site-templates/types";
 import { demoPagePath, templatePageSlug } from "@/lib/site-templates/catalog";
+import { BusinessArt } from "./business-art";
 import { SiteIcon } from "./site-icon";
 
 const rupees = (n: number) =>
@@ -52,6 +53,7 @@ interface Ctx {
   t: SiteTemplate;
   r: ReturnType<typeof radius>;
   heading: string;
+  contactHref:string;
 }
 
 function Heading({ ctx, section, className }: { ctx: Ctx; section: SectionConfig; className?: string }) {
@@ -79,6 +81,7 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
   /** Used behind text: the icon moves to a faint top corner so it never sits under the headline. */
   background?: boolean;
 }) {
+  const illustration = background || label === "Hero photo" || label === "Signature image" || (tone===0 && ctx.t.hero==="centered");
   const { primary, accent, surface } = ctx.t.theme;
   const gradients = [
     `linear-gradient(135deg, ${primary} 0%, ${accent} 100%)`,
@@ -88,11 +91,12 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
   ];
   return (
     <div
-      className={cn("template-artwork template-photo-frame relative isolate flex items-center justify-center overflow-hidden", ctx.r.media, className)}
+      className={cn("template-photo-frame isolate flex items-center justify-center overflow-hidden",!background && "template-artwork relative", !background && ctx.r.media, className)}
       style={{ background: gradients[tone % gradients.length] }}
       role="img"
-      aria-label={label ? `Sample photo area: ${label}` : "Sample photo area"}
+      aria-label={illustration ? `Illustration for ${ctx.t.demo.businessName}` : label || "Sample artwork"}
     >
+      {illustration ? <BusinessArt template={ctx.t} wide={background}/> : <>
       <div className="absolute inset-0 opacity-25" style={patternImage(ctx.t.theme.pattern === "none" ? "dots" : ctx.t.theme.pattern, "#ffffff")} />
       <div className="absolute -right-10 -bottom-10 size-48 rounded-full bg-white/15 blur-2xl" />
       <div className="template-art-halo absolute -top-[18%] -right-[8%] size-[72%] rounded-full opacity-45" />
@@ -108,9 +112,10 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
         )}
         strokeWidth={1.4}
       />
-      {caption && label && (
+      </>}
+      {!illustration && caption && label && (
         <span className="absolute bottom-2 left-2 rounded bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-          Sample photo · {label}
+          {label}
         </span>
       )}
     </div>
@@ -120,7 +125,7 @@ function Art({ ctx, icon, label, tone = 0, className, caption = true, background
 function PrimaryButton({ ctx, children, className }: { ctx: Ctx; children: React.ReactNode; className?: string }) {
   return (
     <a
-      href="#contact"
+      href={ctx.contactHref}
       className={cn(
           "inline-flex min-h-12 items-center justify-center gap-2 bg-[var(--t-primary)] px-6 py-3 text-base font-semibold text-[var(--t-on-primary)] shadow-sm transition-all hover:-translate-y-0.5 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--t-primary)]",
         ctx.r.button,
@@ -135,7 +140,7 @@ function PrimaryButton({ ctx, children, className }: { ctx: Ctx; children: React
 function WhatsAppButton({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
   return (
     <a
-      href="#contact"
+      href={ctx.contactHref}
       className={cn(
         "inline-flex min-h-12 items-center justify-center gap-2 border px-6 py-3 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--t-primary)]",
         light ? "border-white/60 text-white hover:bg-white/10" : "border-[#25D366] text-[var(--t-text)] hover:bg-[#25D366]/10",
@@ -150,12 +155,12 @@ function WhatsAppButton({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
 
 function Name({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 max-w-full items-center gap-2">
       <span className={cn("flex size-12 shrink-0 items-center justify-center bg-[var(--t-primary)] text-[var(--t-on-primary)]", ctx.r.pill)}>
         <SiteIcon name={ctx.t.heroArt} className="size-6" />
       </span>
-      <span className={cn("truncate text-lg font-bold tracking-tight @3xl:text-xl", ctx.heading, light && "text-white")}>{ctx.t.demo.businessName}</span>
-      <span className="shrink-0 rounded border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase opacity-70">Sample</span>
+      <span className={cn("min-w-0 text-base font-bold leading-tight tracking-tight [overflow-wrap:anywhere] @3xl:text-xl", ctx.heading, light && "text-white")}>{ctx.t.demo.businessName}</span>
+      <span className="hidden @xl:inline shrink-0 rounded border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase opacity-70">Sample</span>
     </span>
   );
 }
@@ -164,58 +169,28 @@ function Name({ ctx, light = false }: { ctx: Ctx; light?: boolean }) {
 
 function Nav({ ctx, currentPage }: { ctx: Ctx; currentPage: string }) {
   const multiPage = ctx.t.pageMode === "multi";
+  const compact = ctx.t.nav === "minimal";
   const linkEls = multiPage
     ? ctx.t.pages.map((page) => (
-        <a key={page} href={demoPagePath(ctx.t.slug, page)} aria-current={templatePageSlug(page) === templatePageSlug(currentPage) ? "page" : undefined} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--t-primary)]">
+        <a key={page} href={demoPagePath(ctx.t.slug, page)} aria-current={templatePageSlug(page) === templatePageSlug(currentPage) ? "page" : undefined} className="inline-flex min-h-10 max-w-full items-center text-[var(--t-muted)] hover:text-[var(--t-text)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--t-primary)]">
           {page}
         </a>
       ))
     : ctx.t.sections.filter((section) => section.kind !== "cta" && section.kind !== "contact").slice(0, 4).map((section) => (
-        <a key={section.kind} href={`#${section.kind}`} className="inline-flex min-h-10 items-center whitespace-nowrap text-[var(--t-muted)] hover:text-[var(--t-text)]">
+        <a key={section.kind} href={`#${section.kind}`} className="inline-flex min-h-10 max-w-full items-center text-[var(--t-muted)] hover:text-[var(--t-text)]">
           {section.title}
         </a>
       ));
-  if (ctx.t.nav === "centered") {
-    return (
-      <header className="border-b border-[var(--t-border)] bg-[var(--t-bg)]">
-        <div className="flex flex-col items-center gap-4 px-6 py-5 @3xl:py-7">
-          <Name ctx={ctx} />
-          <nav aria-label="Sample site" className="flex max-w-full gap-7 overflow-x-auto text-base [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {linkEls}
-          </nav>
-        </div>
-      </header>
-    );
-  }
-  if (ctx.t.nav === "minimal") {
-    return (
-      <header className="flex items-center justify-between gap-3 bg-[var(--t-bg)] px-6 py-5 @3xl:px-10">
-        <Name ctx={ctx} />
-        <a href="#contact" className={cn("inline-flex min-h-10 shrink-0 items-center gap-1.5 bg-[#25D366] px-3 text-sm font-semibold text-white", ctx.r.button)}>
-          <MessageCircle className="size-4" aria-hidden />
-          <span className="hidden @md:inline">Chat</span>
-        </a>
-      </header>
-    );
-  }
-  return (
-    <>
-      <header className="flex items-center justify-between gap-5 border-b border-[var(--t-border)] bg-[var(--t-bg)] px-6 py-5 @3xl:px-12 @3xl:py-6">
-        <Name ctx={ctx} />
-        <nav aria-label="Sample site" className="hidden gap-8 text-base @3xl:flex">
-          {linkEls}
-        </nav>
-        <PrimaryButton ctx={ctx} className="hidden min-h-9 px-4 py-2 @md:inline-flex">
-          {ctx.t.demo.primaryCta}
-        </PrimaryButton>
-      </header>
-      {multiPage && (
-        <nav aria-label="Sample site pages" className="border-b border-[var(--t-border)] px-5 @3xl:hidden">
-          <div className="flex max-w-full gap-5 overflow-x-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{linkEls}</div>
-        </nav>
-      )}
-    </>
-  );
+  const centered=ctx.t.nav==="centered";
+  return <header className="border-b border-[var(--t-border)] bg-[var(--t-bg)] px-5 py-4 @3xl:px-[6%]">
+    <div className={cn("mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-5 gap-y-2",centered && "flex-col")}>
+      <Name ctx={ctx}/>
+      <nav aria-label="Sample site" className={cn("order-last flex w-full min-w-0 flex-wrap gap-x-4 text-xs @md:text-sm @3xl:justify-center",!centered && "@5xl:order-none @5xl:w-auto @5xl:flex-1")}>
+        {linkEls}
+      </nav>
+      {!centered && (compact ? <a href={ctx.contactHref} aria-label="Chat" className={cn("inline-flex min-h-11 items-center gap-2 bg-[#106b40] px-4 text-sm font-semibold text-white",ctx.r.button)}><MessageCircle className="size-4"/>Chat</a> : <PrimaryButton ctx={ctx} className="hidden min-h-10 px-4 py-2 @lg:inline-flex">{ctx.t.demo.primaryCta}</PrimaryButton>)}
+    </div>
+  </header>;
 }
 
 // ------------------------------------------------------------------ hero
@@ -223,16 +198,16 @@ function Nav({ ctx, currentPage }: { ctx: Ctx; currentPage: string }) {
 function HeroText({ ctx, light = false, center = false }: { ctx: Ctx; light?: boolean; center?: boolean }) {
   const d = ctx.t.demo;
   return (
-    <div className={cn("template-hero-copy grid gap-6 @3xl:gap-8", center && "justify-items-center text-center")}>
+    <div className={cn("template-hero-copy grid min-w-0 gap-4 @3xl:gap-5", center && "justify-items-center text-center")}>
       <p className={cn("flex items-center gap-2 text-sm font-semibold tracking-[0.18em] uppercase", light ? "text-white/80" : "text-[var(--t-accent)]")}>
         <MapPin className="size-4" aria-hidden />
         {d.area}
       </p>
-      <h1 className={cn("max-w-5xl text-5xl leading-[0.96] tracking-[-0.07em] @md:text-6xl @3xl:text-8xl @5xl:text-9xl", ctx.heading, light && "text-white")}>{d.tagline}</h1>
-      <p lang="hi" className={cn("text-xl font-medium @3xl:text-3xl", light ? "text-white/90" : "text-[var(--t-accent)]")}>
+      <h1 className={cn("max-w-5xl text-[clamp(2.35rem,5.6cqw,6rem)] leading-[1.02] tracking-[-0.045em] text-balance", ctx.heading, light && "text-white")}>{d.tagline}</h1>
+      <p lang="hi" className={cn("text-lg font-medium @3xl:text-2xl", light ? "text-white/90" : "text-[var(--t-accent)]")}>
         {d.taglineHi}
       </p>
-      <p className={cn("max-w-2xl text-lg leading-relaxed @3xl:text-2xl", light ? "text-white/85" : "text-[var(--t-muted)]")}>{d.intro}</p>
+      <p className={cn("max-w-2xl text-base leading-relaxed @3xl:text-lg", light ? "text-white/85" : "text-[var(--t-muted)]")}>{d.intro}</p>
       <div className={cn("flex flex-wrap gap-3 pt-3 @3xl:gap-4", center && "justify-center")}>
         <PrimaryButton ctx={ctx}>
           {d.primaryCta}
@@ -255,23 +230,22 @@ function Hero({ ctx }: { ctx: Ctx }) {
       return (
         <section className="relative isolate">
           <Art ctx={ctx} icon={t.heroArt} className="absolute inset-0 -z-10 rounded-none" caption={false} background />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/45 to-black/10" />
-          <div className="flex min-h-[680px] items-end px-6 py-20 @3xl:min-h-[900px] @3xl:px-20 @3xl:py-28 @5xl:min-h-[980px]">
-            <div className="max-w-5xl">
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/55 to-black/5 @4xl:bg-gradient-to-r @4xl:from-black/90 @4xl:via-black/55 @4xl:to-transparent" />
+          <div className="flex min-h-[540px] items-end px-6 pt-60 pb-12 @4xl:min-h-[610px] @4xl:items-center @4xl:px-[6%] @4xl:py-16">
+            <div className="min-w-0 @4xl:max-w-[52%]">
               <HeroText ctx={ctx} light />
             </div>
           </div>
-          <span className="absolute top-3 right-3 rounded bg-black/45 px-2 py-0.5 text-[10px] text-white">Sample photo · hero image</span>
         </section>
       );
     case "centered":
       return (
-        <section className="relative px-6 pt-20 pb-16 @3xl:px-16 @3xl:pt-32 @3xl:pb-24">
+        <section className="relative px-6 pt-12 pb-12 @3xl:px-16 @3xl:pt-16 @3xl:pb-16">
           <div className="absolute inset-0 -z-0 opacity-40" style={patternImage(t.theme.pattern, t.theme.border)} />
           <div className="relative mx-auto max-w-5xl">
             <HeroText ctx={ctx} center />
           </div>
-          <div className="relative mx-auto mt-16 grid max-w-[1500px] grid-cols-2 gap-4 @3xl:mt-24 @3xl:grid-cols-4 @3xl:gap-8">
+          <div className="relative mx-auto mt-9 grid max-w-[1500px] grid-cols-2 gap-3 @3xl:grid-cols-4 @3xl:gap-5">
             {t.demo.gallery.slice(0, 4).map((g, i) => (
               <Art key={g.label} ctx={ctx} icon={g.icon} label={g.label} tone={i} className="aspect-[3/2]" />
             ))}
@@ -280,23 +254,23 @@ function Hero({ ctx }: { ctx: Ctx }) {
       );
     case "editorial":
       return (
-        <section className="px-6 pt-16 pb-20 @3xl:px-16 @3xl:pt-32 @3xl:pb-32">
+        <section className="px-6 pt-10 pb-12 @3xl:px-[6%] @3xl:pt-12 @3xl:pb-16">
           <div className="border-b border-[var(--t-border)] pb-8">
             <p className="text-sm tracking-[0.24em] text-[var(--t-muted)] uppercase">{t.demo.area}</p>
-            <h1 className={cn("mt-6 max-w-6xl text-6xl leading-[0.96] tracking-[-0.07em] @3xl:text-9xl", ctx.heading)}>{t.demo.tagline}</h1>
+            <h1 className={cn("mt-4 max-w-7xl text-[clamp(2.45rem,7.5cqw,8rem)] leading-[1.02] tracking-[-0.055em] text-balance", ctx.heading)}>{t.demo.tagline}</h1>
             <p lang="hi" className="mt-5 text-xl text-[var(--t-accent)] @3xl:text-2xl">
               {t.demo.taglineHi}
             </p>
           </div>
-          <div className="mt-12 grid gap-10 @3xl:grid-cols-[0.9fr_1.1fr] @3xl:items-center @3xl:gap-16">
+          <div className="mt-7 grid gap-7 @3xl:grid-cols-[0.85fr_1.15fr] @3xl:items-center @3xl:gap-14">
             <div className="grid gap-5">
-              <p className="max-w-2xl text-xl leading-relaxed text-[var(--t-muted)] @3xl:text-2xl">{t.demo.intro}</p>
+              <p className="max-w-2xl text-lg leading-relaxed text-[var(--t-muted)] @3xl:text-xl">{t.demo.intro}</p>
               <div className="flex flex-wrap gap-3">
                 <PrimaryButton ctx={ctx}>{t.demo.primaryCta}</PrimaryButton>
                 <WhatsAppButton ctx={ctx} />
               </div>
             </div>
-            <Art ctx={ctx} icon={t.heroArt} label="Signature image" className="aspect-[4/3] @3xl:aspect-[5/4]" tone={2} />
+            <Art ctx={ctx} icon={t.heroArt} label="Signature image" className="aspect-[4/3] @3xl:aspect-[16/9]" tone={2} />
           </div>
         </section>
       );
@@ -304,8 +278,8 @@ function Hero({ ctx }: { ctx: Ctx }) {
       return (
         <section className="relative isolate px-6 py-14 @3xl:px-12 @3xl:py-24">
           <Art ctx={ctx} icon={t.heroArt} className="absolute inset-0 -z-10 rounded-none" caption={false} tone={1} background />
-          <div className="absolute inset-0 -z-10 bg-black/40" />
-          <div className="grid gap-10 @3xl:grid-cols-[1.2fr_0.8fr] @3xl:items-center @3xl:gap-16">
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/60 to-black/20" />
+          <div className="grid gap-8 @4xl:grid-cols-[1.1fr_0.9fr] @4xl:items-center @4xl:gap-12">
             <HeroText ctx={ctx} light />
             <div className={cn("grid gap-5 bg-[var(--t-bg)] p-7 shadow-2xl @3xl:p-9", ctx.r.card)}>
               <p className={cn("text-2xl font-bold tracking-tight", ctx.heading)}>{t.demo.primaryCta}</p>
@@ -324,7 +298,7 @@ function Hero({ ctx }: { ctx: Ctx }) {
       );
     default:
       return (
-        <section className="relative grid min-h-[620px] gap-14 px-6 py-20 @3xl:min-h-[820px] @3xl:grid-cols-2 @3xl:items-center @3xl:gap-20 @3xl:px-16 @3xl:py-32">
+        <section className="relative grid gap-8 px-6 py-10 @3xl:min-h-[590px] @3xl:grid-cols-2 @3xl:items-center @3xl:gap-[5%] @3xl:px-[6%] @3xl:py-14">
           <div className="absolute inset-0 -z-0 opacity-50" style={patternImage(t.theme.pattern, t.theme.border)} />
           <div className="relative">
             <HeroText ctx={ctx} />
@@ -827,11 +801,11 @@ function Cta({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
           )}
         </div>
         <div className="flex flex-wrap gap-3">
-          <a href="#contact" className={cn("inline-flex min-h-12 items-center gap-2 bg-[var(--t-on-primary)] px-6 text-base font-semibold text-[var(--t-primary)]", ctx.r.button)}>
+          <a href={ctx.contactHref} className={cn("inline-flex min-h-12 items-center gap-2 bg-[var(--t-on-primary)] px-6 text-base font-semibold text-[var(--t-primary)]", ctx.r.button)}>
             <Phone className="size-4" aria-hidden />
             Call
           </a>
-          <a href="#contact" className={cn("inline-flex min-h-12 items-center gap-2 bg-[#25D366] px-6 text-base font-semibold text-white", ctx.r.button)}>
+          <a href={ctx.contactHref} className={cn("inline-flex min-h-12 items-center gap-2 bg-[#25D366] px-6 text-base font-semibold text-white", ctx.r.button)}>
             <MessageCircle className="size-4" aria-hidden />
             WhatsApp
           </a>
@@ -909,7 +883,7 @@ function Contact({ ctx, s }: { ctx: Ctx; s: SectionConfig }) {
 
 function ActionChip({ ctx, icon, label }: { ctx: Ctx; icon: React.ReactNode; label: string }) {
   return (
-    <a href="#contact" className={cn("inline-flex min-h-12 items-center gap-3 border border-[var(--t-border)] bg-[var(--t-bg)] px-5 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--t-primary)]", ctx.r.button)}>
+    <a href={ctx.contactHref} className={cn("inline-flex min-h-12 items-center gap-3 border border-[var(--t-border)] bg-[var(--t-bg)] px-5 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--t-primary)]", ctx.r.button)}>
       {icon}
       {label}
     </a>
@@ -937,9 +911,8 @@ const SECTION_COMPONENTS: Record<SectionConfig["kind"], (p: { ctx: Ctx; s: Secti
 
 export function SampleBanner() {
   return (
-    <div className="bg-amber-300 px-5 py-3 text-center text-sm font-semibold text-amber-950 @3xl:text-base">
-      SAMPLE DESIGN · <span lang="hi">नमूना डिज़ाइन</span> — fictional business and demo content. Real photos, prices and contact
-      details come from the client.
+    <div className="bg-[var(--t-text)] px-4 py-2 text-center text-xs font-medium text-[var(--t-bg)]">
+      SAMPLE DESIGN · <span lang="hi">नमूना डिज़ाइन</span> · Fictional business, prices and contact details.
     </div>
   );
 }
@@ -952,6 +925,7 @@ export function SiteRenderer({ template, mode = "full", className, page = templa
   const theme = template.theme;
   const ctx: Ctx = {
     t: template,
+    contactHref:contactPath(template,page),
     r: radius(theme),
     heading: cn(theme.headingCase === "upper" && "uppercase tracking-wide", theme.font === "condensed" ? "font-black tracking-tight" : "font-bold"),
   };
@@ -972,7 +946,7 @@ export function SiteRenderer({ template, mode = "full", className, page = templa
   } as React.CSSProperties;
 
   return (
-    <div className={cn("@container overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)] antialiased", className)} style={style} data-template={template.id} data-visual-look={template.visualLook ?? ""} data-motion="depth">
+    <div className={cn("@container overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)] antialiased [overflow-wrap:anywhere]", className)} style={style} data-template={template.id} data-visual-look={template.visualLook ?? ""} data-motion="depth">
       {mode === "full" && <SampleBanner />}
       <Nav ctx={ctx} currentPage={page} />
       {(template.pageMode !== "multi" || templatePageSlug(page) === "home") && <Hero ctx={ctx} />}
@@ -983,7 +957,7 @@ export function SiteRenderer({ template, mode = "full", className, page = templa
           <section
             key={`${s.kind}-${i}`}
             id={s.kind}
-            className={cn("template-scroll-reveal scroll-mt-8 px-6 py-24 @3xl:px-16 @3xl:py-36 @5xl:py-44", alt ? "bg-[var(--t-surface)]" : "bg-[var(--t-bg)]")}
+            className={cn("template-scroll-reveal scroll-mt-8 px-6 py-14 @3xl:px-[6%] @3xl:py-20 @5xl:py-24", alt ? "bg-[var(--t-surface)]" : "bg-[var(--t-bg)]")}
           >
             <div className="mx-auto max-w-[1600px]">
               <Section ctx={ctx} s={s} />
@@ -999,6 +973,12 @@ export function SiteRenderer({ template, mode = "full", className, page = templa
       )}
     </div>
   );
+}
+
+function contactPath(template:SiteTemplate,page:string){
+  if(template.pageMode !== "multi") return "#contact";
+  const target=template.sections.find(s=>s.kind==="contact")?.page ?? template.pages.at(-1);
+  return !target || templatePageSlug(target)===templatePageSlug(page)?"#contact":demoPagePath(template.slug,target)+"#contact";
 }
 
 function sectionsForPage(template: SiteTemplate, page: string): SectionConfig[] {

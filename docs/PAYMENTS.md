@@ -129,7 +129,7 @@ On a payment's detail page, the founder can review the payment's allocation hist
 | A project is completed and the founder has set a developer rule | `developer_earned` (see below) |
 | Founder correction (e.g. after an attribution change) | `adjustment` with a reason (≥ 10 characters), audited |
 
-Rules: unpaid, partially paid, failed, expired or mismatched payments earn nothing. Direct customers have no Sales commission; the unassigned Sales amount remains in the company reserve, while the founder share still accrues. The split and founder recipient are saved on each new project; changing defaults later does not alter those terms. Changing attribution only affects unsplit future payments. Entries from simulated payments are labelled *Simulated*.
+Only confirmed live payments fund payouts. New organic projects credit the unused Sales share to the founder under their saved terms. Earlier projects keep their original terms. Test and simulated receipts stay out of confirmed collections and payable earnings. Project-level shares without a payment mode are excluded when a project contains non-live receipts. Review mixed-mode projects before settling them.
 
 **Developer compensation** is **off** until the founder sets it on *Staff payouts → Payout rules*: a fixed amount per completed project, or a percentage of the money collected. The rule is copied onto each project when its lead developer is assigned (`projects.developer_compensation`) and paid when the project reaches `completed`, split equally with a co-developer. Projects assigned while it was off never earn it retroactively.
 
@@ -164,7 +164,7 @@ Off by default. Requires all of: `PAYOUTS_MODE=razorpayx` with RazorpayX keys an
    - creates one automatic payout per eligible person: verified UPI ID, past cooling-off, money past the refund hold, at least the minimum amount (`payout_min_amount`, default ₹100), no payout already open,
    - sends each with `POST /v1/payouts` (mode `UPI`, `X-Payout-Idempotency` = our payout reference).
 4. A payout is **paid only when RazorpayX reports `processed`** (API response, verified `payout.*` webhook or reconciliation). `queued`/`pending`/`processing` → processing; `failed`/`rejected`/`cancelled` → failed and the money returns to the balance; `reversed` → reversed and returns to the balance; any unknown status keeps the payout as it is and flags it.
-5. **Ambiguous requests** (timeout, 5xx) are flagged *needs a status check* and are not re-sent. The next run looks the payout up at RazorpayX; only if RazorpayX has no payout with that reference after 15 minutes is the same request (same idempotency key) sent again — and only if the UPI ID is still verified.
+5. **Uncertain or mismatched responses** keep the original amount reserved. The next run looks up the transfer by its original provider ID or reference. An empty lookup never triggers another send. Check the provider dashboard and reconcile the original transfer before taking further action.
 6. **Emergency stop:** *Pause all payouts* on *Staff payouts* stops every new RazorpayX transfer (automatic or founder-sent). Customer payments, the ledger and existing records are not affected.
 
 The portal does not read the RazorpayX balance; check it in the RazorpayX dashboard. With `queue_if_low_balance`, RazorpayX queues payouts until funds arrive.
@@ -174,7 +174,7 @@ The portal does not read the RazorpayX balance; check it in the RazorpayX dashbo
 ```
 earned (ledger entry, not in a payout)
   → pending_review  (manager or founder: "Prepare payout")
-  → approved        (founder only)
+  → approved        (founder or a manager reviewing someone else)
   → paid            (founder records the bank/UPI transfer reference — manual, the default)
      or queued → processing → paid        (RazorpayX, only when enabled; status from RazorpayX only)
 side exits: cancelled (before money moves), failed / reversed (provider or bank), disputed (person says not received)
@@ -186,19 +186,37 @@ side exits: cancelled (before money moves), failed / reversed (provider or bank)
 - Rejected, cancelled, failed and reversed payouts release their entries back to the balance. A refund that arrives after a payout creates a negative entry that is deducted from the next payout.
 - Staff see only their own entries and payouts (*My earnings*); the founder and managers see everyone (*Staff payouts*); clients see nothing. Every state change is audited.
 
+### Checking the last 30 days
+
+Founders and active managers can open **Staff payouts → Staff pay & commissions**. The window includes today and the previous 29 calendar days in India. Transfers show the payment date or the latest status change, the masked destination saved at preparation, the beneficiary, amount and available transfer reference. Manual payments rely on the founder's record. A RazorpayX credit requires a matching processed transfer and can later reverse. The earnings ledger shows individual project pay, commissions and corrections by entry date with their current payout status. One transfer can cover many earnings. Adding the two views would double count.
+
+A failed or returned payout restores the amount owed and requires fresh verification of the affected UPI details. Invalid destinations leave funds under founder control in the business account. The portal never redirects staff earnings into the founder's personal UPI account or reads the bank balance.
+
+### Updating an existing installation
+
+1. Pause payouts, stop manual sends and reconcile any in-flight requests. Keep the original provider references. Legacy requests with no saved provider ID or destination binding may require manual reconciliation.
+2. Check for duplicate IDs before applying the unique index. Resolve each with its owner if the following query returns a nonzero count.
+
+   ```sql
+   select count(*) from (
+     select lower(upi_id) from public.payout_accounts
+     where upi_id is not null group by 1 having count(*) > 1
+   ) duplicates;
+   ```
+
+3. Apply migrations `20261221000100` and `20261221000200` in order during the application update. They change RPC signatures. Cancel and prepare any older unsent pending or approved requests again so each approval binds to a verified destination. Recheck the UPI details even if the person has the same display name.
+4. Configure the canonical HTTPS `NEXT_PUBLIC_APP_URL`, Supabase redirect allowlist and invitation email delivery. New clients set their password through an email invitation. Accounts flagged for a legacy first password require email recovery. Verify email links and payout permissions before resuming.
+
 ### Turning on RazorpayX payouts (optional)
 
-Leave `PAYOUTS_MODE=manual` until all of this is done. Nothing in the app reports a payout as paid unless RazorpayX says `processed`.
+Keep `PAYOUTS_MODE=manual` during setup. Use mocked API responses for local tests. [RazorpayX account validation](https://razorpay.com/docs/api/x/account-validation/) requires an eligible account and is unavailable in test mode.
 
-1. Activate RazorpayX for the business (separate KYC) and note the **account number** money is sent from. Try everything in **test mode** first.
-2. Staff add their own UPI IDs in Settings. *Validate with RazorpayX* creates the Contact and the VPA Fund Account through the API and stores only their ids (`cont_…`, `fa_…`). Fund-account validation must be enabled on the RazorpayX account (it may cost a small fee per check); otherwise verify manually.
-3. Set server env vars: `PAYOUTS_MODE=razorpayx` and `RAZORPAYX_ACCOUNT_NUMBER`. The existing `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` are used for the API.
-4. In the Razorpay webhook settings add `payout.queued`, `payout.pending`, `payout.processed`, `payout.reversed`, `payout.failed` and `payout.rejected` to the same URL (`/api/webhooks/razorpay`, same secret). Make sure `CRON_SECRET` is set so `/api/cron/payouts` runs daily.
-5. On an approved payout the founder sees *Send via RazorpayX*. The server calls `POST /v1/payouts` with `X-Payout-Idempotency` = the payout reference, so a retry after a timeout cannot send money twice. If the outcome is unknown the payout stays *queued*; *Check status / retry* repeats the same request or reads the payout from RazorpayX.
-6. Do a ₹1 test payout end to end in **test mode** before using live keys. Then switch on *Automatic payouts* only when manual RazorpayX payouts have worked.
-
-**Before enabling live automatic payouts:** RazorpayX KYC and activation done; live keys and account number set in Production only; live `payout.*` webhook added; fund-account validation available or a manual verification routine agreed; every staff UPI ID verified; a test payout to each person checked; the founder knows where *Pause all payouts* is.
+1. Confirm activation, source account number, access to [VPA validation](https://razorpay.com/docs/api/x/account-validation/vpa/), and provider IP allowlisting.
+2. Configure production credentials only on the server. The portal requires `PAYOUTS_MODE=razorpayx`, `RAZORPAYX_ACCOUNT_NUMBER`, and live `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. Keep automatic payouts off.
+3. Subscribe to payout status events including queued, pending, processed, reversed, failed and rejected at `/api/webhooks/razorpay` with the configured webhook secret. Configure `CRON_SECRET` for daily reconciliation.
+4. Have each person add their UPI details. Validate with RazorpayX, check the registered name independently and approve the exact destination. Manually verified IDs cannot be used for provider transfers.
+5. Start with a founder-supervised approved transfer. Check the destination, amount, provider reference and the recipient's confirmation. Use *Check status* for an uncertain outcome. Keep the funds reserved until resolved. Enable automatic payouts only after reviewing this entire flow.
 
 ## What is never stored
 
-Card numbers, CVV, UPI PINs, VPAs, customer phone or email from the payment payload, raw webhook bodies, and API secrets. `payment_webhook_events.summary` holds only ids, statuses, amounts, method and a trimmed error description.
+Customer card numbers, CVV, UPI PINs and raw webhook bodies are excluded from the payment history. Staff UPI details are stored separately with restricted access. Transfer history uses masked destinations.

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/domain/money";
 import type { DeveloperCompensation } from "@/lib/domain/earnings";
-import { todayIso } from "@/lib/format";
+import { istDateKey } from "@/lib/reports/periods";
 import {
   checkProviderPayoutAction,
   closePayoutAction,
@@ -77,9 +77,17 @@ export function ReviewPayoutButtons({ payoutId }: { payoutId: string }) {
 export function FounderPayoutHoldButton({ payoutId, held }: { payoutId: string; held: boolean }) {
   return (
     <ActionDialog
-      trigger={<Button size="sm" variant={held ? "default" : "destructive"}>{held ? "Release founder hold" : "Place founder hold"}</Button>}
+      trigger={
+        <Button size="sm" variant={held ? "default" : "destructive"}>
+          {held ? "Release founder hold" : "Place founder hold"}
+        </Button>
+      }
       title={held ? "Release this payout hold" : "Hold this payout"}
-      description={held ? "Only the founder can release this hold. Normal review and payment safeguards still apply." : "This stops approval and prevents manual or RazorpayX transfer. Only the founder can release the hold."}
+      description={
+        held
+          ? "Only the founder can release this hold. Normal review and payment safeguards still apply."
+          : "This stops approval and prevents manual or RazorpayX transfer. Only the founder can release the hold."
+      }
       confirmLabel={held ? "Release hold" : "Place hold"}
       destructive={!held}
       noteLabel={held ? "Release note" : "Reason for hold"}
@@ -94,8 +102,8 @@ export function RecordManualPayoutButton({ payoutId, amount }: { payoutId: strin
     <ActionDialog
       trigger={<Button size="sm">Record bank/UPI transfer</Button>}
       title="Record the transfer"
-      description={`Only record this after ${formatMoney(amount)} has actually left the company account. The transaction reference can be used only once.`}
-      confirmLabel="Mark as paid"
+      description={`Check the destination and confirm the recipient received ${formatMoney(amount)} before recording the transfer. Leave pending or failed payments unrecorded.`}
+      confirmLabel="Record confirmed transfer"
       noteLabel="Note"
       onConfirm={(note, form) =>
         recordManualPayoutAction({
@@ -112,8 +120,8 @@ export function RecordManualPayoutButton({ payoutId, amount }: { payoutId: strin
           <Input id="payout-ref" name="reference" required minLength={4} maxLength={100} autoComplete="off" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="payout-date">Sent on</Label>
-          <Input id="payout-date" name="paidOn" type="date" required defaultValue={todayIso()} max={todayIso()} />
+          <Label htmlFor="payout-date">Sent on (IST)</Label>
+          <Input id="payout-date" name="paidOn" type="date" required defaultValue={istDateKey(new Date())} max={istDateKey(new Date())} />
         </div>
       </div>
     </ActionDialog>
@@ -121,10 +129,30 @@ export function RecordManualPayoutButton({ payoutId, amount }: { payoutId: strin
 }
 
 const CLOSE_COPY = {
-  cancelled: { label: "Cancel payout", title: "Cancel this payout", body: "No money has been sent. The earnings go back to the balance.", destructive: true },
-  disputed: { label: "Mark disputed", title: "Mark as disputed", body: "Use when the person says the money did not arrive. The earnings stay reserved until you decide.", destructive: false },
-  paid: { label: "Confirm received", title: "Dispute resolved — money received", body: "The payout goes back to paid.", destructive: false },
-  reversed: { label: "Mark reversed", title: "The transfer was returned", body: "The money came back to the company. The earnings become payable again.", destructive: true },
+  cancelled: {
+    label: "Cancel payout",
+    title: "Cancel this payout",
+    body: "No money has been sent. The earnings go back to the balance.",
+    destructive: true,
+  },
+  disputed: {
+    label: "Mark disputed",
+    title: "Mark as disputed",
+    body: "Use when the person says the money did not arrive. The earnings stay reserved until you decide.",
+    destructive: false,
+  },
+  paid: {
+    label: "Confirm received",
+    title: "Dispute resolved — money received",
+    body: "The payout goes back to paid.",
+    destructive: false,
+  },
+  reversed: {
+    label: "Mark reversed",
+    title: "The transfer was returned",
+    body: "The money came back to the company. The earnings become payable again.",
+    destructive: true,
+  },
 } as const;
 
 export function ClosePayoutButton({ payoutId, status }: { payoutId: string; status: keyof typeof CLOSE_COPY }) {
@@ -147,7 +175,21 @@ export function ClosePayoutButton({ payoutId, status }: { payoutId: string; stat
   );
 }
 
-export function ProviderPayoutButtons({ payoutId, canSend, canCheck }: { payoutId: string; canSend: boolean; canCheck: boolean }) {
+export function ProviderPayoutButtons({
+  payoutId,
+  canSend,
+  canCheck,
+  amount,
+  name,
+  destination,
+}: {
+  amount: number;
+  name?: string;
+  destination: string | null;
+  payoutId: string;
+  canSend: boolean;
+  canCheck: boolean;
+}) {
   const { pending, run } = useServerAction();
   return (
     <div className="flex flex-wrap gap-2">
@@ -159,7 +201,7 @@ export function ProviderPayoutButtons({ payoutId, canSend, canCheck }: { payoutI
             </Button>
           }
           title="Send this payout through RazorpayX"
-          description="RazorpayX sends the money to the stored fund account. The payout is marked paid only when RazorpayX reports it as processed."
+          description={`Send ${formatMoney(amount)} to ${name ?? "the beneficiary"} at ${destination ?? "the verified destination"}? Check the name and UPI ID before you continue.`}
           confirmLabel="Send"
           onConfirm={() => sendProviderPayoutAction(payoutId)}
         />
@@ -167,32 +209,53 @@ export function ProviderPayoutButtons({ payoutId, canSend, canCheck }: { payoutI
       {canCheck && (
         <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => checkProviderPayoutAction(payoutId))}>
           {pending && <Loader2 className="animate-spin" />}
-          Check status / retry
+          Check status
         </Button>
       )}
     </div>
   );
 }
 
-export function DestinationReviewButtons({ profileId, name, upi, canValidate }: { profileId: string; name: string; upi: string; canValidate: boolean }) {
+export function DestinationReviewButtons({
+  profileId,
+  version,
+  name,
+  upi,
+  canValidate,
+  canApprove,
+}: {
+  profileId: string;
+  version: string;
+  canApprove: boolean;
+  name: string;
+  upi: string;
+  canValidate: boolean;
+}) {
   const { pending, run } = useServerAction();
   return (
     <div className="flex flex-wrap gap-2">
       {canValidate && (
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => validateDestinationAction(profileId))}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => run(() => validateDestinationAction(profileId, version))}
+        >
           {pending && <Loader2 className="animate-spin" />}
           Validate with RazorpayX
         </Button>
       )}
-      <ActionDialog
-        trigger={<Button size="sm">Approve</Button>}
-        title={`Verify the UPI ID of ${name}`}
-        description={`Approve ${upi} only after the RazorpayX name matches or ${name} confirmed an INR 1 test transfer. You cannot verify your own UPI ID.`}
-        confirmLabel="Mark verified"
-        noteLabel="How did you check it?"
-        noteRequired
-        onConfirm={(note) => reviewDestinationAction(profileId, true, note)}
-      />
+      {canApprove && (
+        <ActionDialog
+          trigger={<Button size="sm">Approve</Button>}
+          title={`Verify the UPI ID of ${name}`}
+          description={`Approve ${upi} only after the RazorpayX name matches or ${name} confirmed an INR 1 test transfer. You cannot verify your own UPI ID.`}
+          confirmLabel="Mark verified"
+          noteLabel="How did you check it?"
+          noteRequired
+          onConfirm={(note) => reviewDestinationAction(profileId, version, true, note)}
+        />
+      )}
       <ActionDialog
         trigger={
           <Button size="sm" variant="outline">
@@ -205,7 +268,7 @@ export function DestinationReviewButtons({ profileId, name, upi, canValidate }: 
         destructive
         noteLabel="Reason"
         noteRequired
-        onConfirm={(note) => reviewDestinationAction(profileId, false, note)}
+        onConfirm={(note) => reviewDestinationAction(profileId, version, false, note)}
       />
     </div>
   );
@@ -289,18 +352,35 @@ export function PayoutRulesForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="cool-hours">UPI change cooling-off (hours)</Label>
-          <Input id="cool-hours" type="number" min={0} max={720} step={1} value={cool} onChange={(e) => setCool(e.target.value)} />
+          <Input
+            id="cool-hours"
+            type="number"
+            min={0}
+            max={720}
+            step={1}
+            value={cool}
+            onChange={(e) => setCool(e.target.value)}
+          />
           <p className="text-muted-foreground text-xs">After someone changes their UPI ID, no payout goes to it for this long.</p>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="min-amount">Smallest automatic payout (INR)</Label>
-          <Input id="min-amount" type="number" min={1} max={100000} step={1} value={min} onChange={(e) => setMin(e.target.value)} />
+          <Input
+            id="min-amount"
+            type="number"
+            min={1}
+            max={100000}
+            step={1}
+            value={min}
+            onChange={(e) => setMin(e.target.value)}
+          />
         </div>
       </div>
       <label className="flex items-start gap-3 text-sm">
         <Checkbox checked={auto} onCheckedChange={(v) => setAuto(v === true)} aria-label="Automatic payouts" />
         <span>
-          <strong>Automatic payouts after approval.</strong> The daily job prepares requests and sends only payouts already approved by a manager or founder. A founder hold always blocks transfer. Needs PAYOUTS_MODE=razorpayx on the server.
+          <strong>Automatic payouts after approval.</strong> The daily job prepares requests and sends only payouts already
+          approved by a manager or founder. A founder hold always blocks transfer. Needs PAYOUTS_MODE=razorpayx on the server.
         </span>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -315,19 +395,37 @@ export function PayoutRulesForm({
         {mode === "fixed" && (
           <div className="grid gap-1.5">
             <Label htmlFor="dev-amount">Amount per project (INR)</Label>
-            <Input id="dev-amount" type="number" min={1} max={100000} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <Input
+              id="dev-amount"
+              type="number"
+              min={1}
+              max={100000}
+              step={1}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              required
+            />
           </div>
         )}
         {mode === "percent" && (
           <div className="grid gap-1.5">
             <Label htmlFor="dev-percent">Percentage</Label>
-            <Input id="dev-percent" type="number" min={0.5} max={60} step={0.5} value={percent} onChange={(e) => setPercent(e.target.value)} required />
+            <Input
+              id="dev-percent"
+              type="number"
+              min={0.5}
+              max={60}
+              step={0.5}
+              value={percent}
+              onChange={(e) => setPercent(e.target.value)}
+              required
+            />
           </div>
         )}
       </div>
       <p className="text-muted-foreground text-xs">
-        Projects created since the 30/25/15/30 split pay developers their 25% share instead. This older rule applies only to projects
-        from before the split: it is saved on each project when its developer is assigned and paid at completion.
+        Projects created since the 30/25/15/30 split pay developers their 25% share instead. This older rule applies only to
+        projects from before the split: it is saved on each project when its developer is assigned and paid at completion.
       </p>
       <Button type="submit" className="w-fit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}

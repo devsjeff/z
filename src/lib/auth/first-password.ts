@@ -1,19 +1,9 @@
-/**
- * Client accounts created by Sales start with the client's phone number as password
- * (see `defaultClientPassword`). The server marks them with `app_metadata.must_change_password`
- * (only the service role can write app_metadata) and clears it once the client sets a new password.
- */
+/** Legacy accounts that still need a secure email reset. Only the server can change this flag. */
 export const FIRST_PASSWORD_FLAG = "must_change_password";
 
-/**
- * Rule for choosing a password. Clients may use numbers only (for example their
- * phone number); staff accounts open client and payment data, so they keep
- * letters + numbers. Returns the problem, or null when the password is fine.
- */
-export function passwordProblem(password: string, role: string | null | undefined): string | null {
-  if (password.length < 10) return role === "client" ? "Use at least 10 digits or characters." : "Use at least 10 characters.";
-  if (password.length > 72) return "Use at most 72 characters.";
-  if (role === "client") return null;
+export function passwordProblem(password: string): string | null {
+  if (typeof password !== "string" || password.length < 10) return "Use at least 10 characters.";
+  if (new TextEncoder().encode(password).length > 72) return "Use a shorter password (maximum 72 bytes).";
   if (!/[A-Za-z]/.test(password)) return "Include at least one letter.";
   if (!/[0-9]/.test(password)) return "Include at least one number.";
   return null;

@@ -27,7 +27,7 @@ export function PaymentShareActions({
   totalLabel?: string;
   remainingLabel?: string;
   bookingRule?: 1 | 2 | 3;
-  /** Adds the client's email, password (phone number) and login link to the WhatsApp message. */
+  /** Adds the client's email and portal link to the WhatsApp message. */
   login?: ClientLogin;
 }) {
   const [copied, setCopied] = useState<"link" | "message" | null>(null);
@@ -62,7 +62,7 @@ export function PaymentShareActions({
       <p className="break-all rounded-xl border bg-muted/40 px-3 py-3 font-mono text-sm">{url}</p>
       {login && (
         <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">
-          The message also gives the client their login: <strong>{login.email}</strong>, password = their phone number. They can see status and pay; work starts after about 30% booking.
+          The message includes the portal link and <strong>{login.email}</strong>. The client sets their own password by email.
         </p>
       )}
       <Button size="lg" className="min-h-14 w-full rounded-xl bg-[#25d366] text-base font-extrabold text-[#062b14] shadow-none hover:bg-[#25d366]/90" asChild>

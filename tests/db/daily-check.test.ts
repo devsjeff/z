@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, expectDbError, type TestDb } from "./harness";
+import { destinationVersion, createTestDb, expectDbError, type TestDb } from "./harness";
 
 let t: TestDb;
 let founder: string, manager: string, sales: string, sales2: string, dev: string;
@@ -119,7 +119,7 @@ describe("morning reminders for sales and payouts", () => {
       "select user_id from notifications where title like 'Add your UPI ID%'",
     );
     expect(reminders.map((r) => r.user_id)).not.toContain(sales);
-    await t.rpc(founder, "review_payout_destination", { p_profile_id: sales, p_approve: false, p_note: "Name does not match" });
+    await t.rpc(founder, "review_payout_destination", { p_version: await destinationVersion(t,sales), p_profile_id: sales, p_approve: false, p_note: "Name does not match" });
     const next = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 3 * 86400_000));
     await t.admin("delete from notifications where title like 'Add your UPI ID%'");
     await t.rpc("service", "send_daily_digest", { p_today: next });

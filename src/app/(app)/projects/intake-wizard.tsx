@@ -40,7 +40,6 @@ import {
   Shirt,
   Sprout,
   KeyRound,
-  MessageCircle,
   UserRound,
   Palette,
   LayoutList,
@@ -75,7 +74,7 @@ import {
   validateUploadMeta,
   type AssetKind,
 } from "@/lib/domain/uploads";
-import { defaultClientPassword, INDIAN_STATES, PHONE_HELP } from "@/lib/domain/contact";
+import { INDIAN_STATES, PHONE_HELP } from "@/lib/domain/contact";
 import { demoPath, getTemplate, isTemplateAllowedFor, templatePageEntries, templateTier, WEBSITE_TIER_LABELS } from "@/lib/site-templates/catalog";
 import type { SiteTemplate, WebsiteTier } from "@/lib/site-templates/types";
 import { TemplateGallery } from "@/components/site-templates/template-gallery";
@@ -103,7 +102,7 @@ import { EMPTY_INTAKE, type IntakeFormValues } from "@/lib/validation/intake-for
 import { formatMoney } from "@/lib/domain/money";
 import { bookingAmount, bookingRuleDescription } from "@/lib/domain/payments";
 import { PaymentShareActions } from "@/components/payments/payment-share-actions";
-import { bookingWhatsAppUrl, clientLoginMessage, type ClientLogin } from "@/lib/domain/sales-kit";
+import { type ClientLogin } from "@/lib/domain/sales-kit";
 
 export type { IntakeFormValues };
 
@@ -242,7 +241,6 @@ export function IntakeWizard({
     amount: number;
     currency: string;
     clientInviteSent: boolean;
-    clientAccess: "phone" | "email" | "existing";
   } | null>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
   const confirmationRef = useRef<HTMLButtonElement>(null);
@@ -537,7 +535,6 @@ export function IntakeWizard({
           amount: result.data.amount,
           currency: result.data.currency,
           clientInviteSent: result.data.clientInviteSent,
-          clientAccess: result.data.clientAccess,
         });
         formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
@@ -555,10 +552,9 @@ export function IntakeWizard({
       : null;
   const selectedPackagePrice = selectedPackageSlug ? packagePrices[selectedPackageSlug] : null;
 
-  const clientPassword = defaultClientPassword(values.phone);
   const clientLogin: ClientLogin | null =
-    bookingShare?.clientAccess === "phone" && clientPassword && values.email
-      ? { email: values.email.trim(), password: clientPassword, loginUrl: `${typeof window === "undefined" ? "" : window.location.origin}/login?for=client` }
+    bookingShare && values.email
+      ? { email: values.email.trim(), loginUrl: `${typeof window === "undefined" ? "" : window.location.origin}/login?for=client` }
       : null;
 
   if (bookingShare) {
@@ -585,37 +581,11 @@ export function IntakeWizard({
               remainingLabel={selectedPackagePrice == null ? undefined : formatMoney(selectedPackagePrice - bookingShare.amount)}
               login={clientLogin ?? undefined}
             />
-            {bookingShare.clientAccess === "phone" && clientLogin ? (
-              <div role="status" className="grid gap-3 rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent p-5">
-                <p className="flex items-center gap-2 text-lg font-bold"><KeyRound className="size-5 text-primary" /> Client login is ready</p>
-                <dl className="grid gap-3">
-                  <div>
-                    <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Login email</dt>
-                    <dd className="text-xl font-bold break-all">{clientLogin.email}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Password = phone number</dt>
-                    <dd className="font-mono text-3xl font-black tracking-wider text-primary">{clientLogin.password}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sign in at</dt>
-                    <dd className="text-sm break-all">{clientLogin.loginUrl}</dd>
-                  </div>
-                </dl>
-                <Button size="lg" className="h-12 w-full rounded-xl bg-[#25d366] text-base text-[#062b14] hover:bg-[#25d366]/90 sm:w-fit" asChild>
-                  <a href={bookingWhatsAppUrl(values.phone, clientLoginMessage(clientLogin, values.businessName))} target="_blank" rel="noopener noreferrer">
-                    <MessageCircle className="size-5" /> Send login details on WhatsApp
-                  </a>
-                </Button>
-                <p className="text-xs text-muted-foreground">The client signs in with this email and password to track the project status and payments, and is asked to change the password after the first sign-in. They can always use &ldquo;Forgot password?&rdquo; with this email.</p>
-              </div>
-            ) : (
-              <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+            <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
                 {bookingShare.clientInviteSent
                   ? `A secure account setup invitation was sent to ${values.email}. The client creates their own password from that email.`
-                  : `The existing client account for ${values.email} can now follow this project in the portal.`}
-              </p>
-            )}
+                  : `The existing client account for ${values.email} can now follow this project in the portal.` }
+            </p>
             <Button type="button" variant="outline" className="h-12 w-full rounded-xl text-base sm:w-auto" onClick={() => router.push(`/projects/${bookingShare.projectId}`)}>
               Open project
               <ArrowRight className="size-5" />
@@ -734,11 +704,11 @@ export function IntakeWizard({
                   htmlFor="email"
                   hint={mode === "correct"
                     ? "This email is used for client portal access and payment updates."
-                    : "Required. This becomes the client's login email; the first password is their phone number (digits only). Also used for payment updates and password reset."}
+                    : "Required for account setup, payment updates and password resets. Check the spelling with the client."}
                 >
                   <Input id="email" type="email" autoComplete="email" {...register("email")} placeholder="client@example.com" maxLength={254} required={mode !== "correct"} />
                 </Field>
-                {mode !== "correct" && <ClientLoginNotice email={values.email} phone={values.phone} />}
+                {mode !== "correct" && <ClientLoginNotice email={values.email} />}
                 <Field label="City / town" hi="शहर" error={errors.city?.message} htmlFor="city">
                   <Input id="city" {...register("city")} placeholder="Optional" maxLength={120} />
                 </Field>
@@ -1310,22 +1280,17 @@ function ReviewItem({ label, children }: { label: string; children: React.ReactN
 }
 
 /** Shown while Sales types the client's details: the login the client will get, in big text. */
-function ClientLoginNotice({ email, phone }: { email: string; phone: string }) {
-  const password = defaultClientPassword(phone);
+function ClientLoginNotice({ email }: { email: string }) {
   return (
     <div className="grid gap-2 rounded-2xl border-2 border-primary/40 bg-primary/10 p-4 sm:col-span-2" role="note">
       <p className="flex items-center gap-2 text-sm font-semibold">
         <KeyRound className="size-4 text-primary" /> Client portal login (created when you share the booking link)
       </p>
-      <p className="text-2xl font-black leading-tight sm:text-3xl">
-        Password = phone number
-        {password && <span className="ml-2 font-mono tracking-wider text-primary">{password}</span>}
-      </p>
       <p className="text-base">
         Login email: <strong className="break-all">{email.trim() || "the email above"}</strong>
       </p>
       <p className="text-xs text-muted-foreground">
-        Tell the client: sign in with this email and your phone number (10 digits, no +91) to track your website status and payments, then change the password.
+        New clients choose a password through a private email invitation. Existing clients keep their current login.
       </p>
     </div>
   );

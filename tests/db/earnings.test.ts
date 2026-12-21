@@ -53,7 +53,7 @@ async function newProject(by = sales) {
 
 /** Booking paid -> team assigned -> preview -> final paid -> delivered -> completed. */
 async function completeProject(id: string, team: string[] = [dev]) {
-  await payProject(t, id, manager, founder);
+  await payProject(t, id, manager, founder, "live");
   await t.rpc(manager, "assign_project_team", { p_project_id: id, p_developer_ids: `{${team.join(",")}}`, p_note: null });
   await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "in_progress" });
   await t.rpc(dev, "set_project_links", {
@@ -61,7 +61,7 @@ async function completeProject(id: string, team: string[] = [dev]) {
   });
   await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" });
   await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "ready_for_delivery" });
-  const finalId = await payProject(t, id, manager, founder);
+  const finalId = await payProject(t, id, manager, founder, "live");
   await t.rpc(manager, "set_project_links", { p_project_id: id, p_preview_url: "https://preview.example.com", p_live_url: "https://site.example.com" });
   await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "delivered" });
   await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "completed" });
@@ -71,7 +71,7 @@ async function completeProject(id: string, team: string[] = [dev]) {
 describe("commission ledger", () => {
   it("earns the frozen 30% exactly once per provider-confirmed payment", async () => {
     const id = await newProject();
-    const advanceId = await payProject(t, id, manager, founder);
+    const advanceId = await payProject(t, id, manager, founder, "live");
     let rows = await entries(id);
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => r.kind === "commission_earned")).toEqual([
@@ -94,7 +94,7 @@ describe("commission ledger", () => {
     await t.rpc(dev, "set_project_links", { p_project_id: id, p_repo_url: "https://github.com/zep/e1", p_preview_url: "https://preview.example.com", p_live_url: null });
     await t.rpc(dev, "transition_project", { p_project_id: id, p_to: "internal_review" });
     await t.rpc(manager, "transition_project", { p_project_id: id, p_to: "ready_for_delivery" });
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
     await t.rpc(founder, "update_app_setting", { p_key: "agent_commission_percent", p_value: 30 });
     rows = await entries(id);
     expect(rows.filter((r) => r.kind === "commission_earned").map((r) => [r.kind, r.amount, r.rate_percent])).toEqual([
@@ -124,7 +124,7 @@ describe("commission ledger", () => {
     expect(await entries(id)).toEqual([]);
 
     const direct = await newProject(manager);
-    await payProject(t, direct, manager, founder);
+    await payProject(t, direct, manager, founder, "live");
     expect((await entries(direct)).filter((r) => r.kind === "commission_founder_earned")).toMatchObject([
       { amount: 300000, rate_percent: "60.00", base_amount: 500000, beneficiary_id: founder },
     ]);
@@ -138,7 +138,7 @@ describe("commission ledger", () => {
 
   it("reverses commission on refunds and holds it during disputes", async () => {
     const id = await newProject();
-    const paymentId = await payProject(t, id, manager, founder);
+    const paymentId = await payProject(t, id, manager, founder, "live");
     const linkId = await linkOf(paymentId);
 
     // Partial refund of INR 1,000 confirmed by the provider: reverse 30% of it.
@@ -175,7 +175,7 @@ describe("commission ledger", () => {
 
   it("is append-only and visible only to its owner, managers and the founder", async () => {
     const id = await newProject();
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
     await expectDbError(t.admin("update earnings_ledger set amount = 1 where project_id = $1", [id]), /append-only/);
     await expectDbError(t.admin("delete from earnings_ledger where project_id = $1", [id]), /append-only/);
     await expectDbError(
@@ -236,7 +236,7 @@ describe("payouts", () => {
   let earned: string;
   beforeAll(async () => {
     earned = await newProject(otherSales);
-    await payProject(t, earned, manager, founder); // INR 1,440 commission for otherSales
+    await payProject(t, earned, manager, founder, "live"); // INR 1,440 commission for otherSales
   });
 
   it("waits for the refund hold, and only managers or the founder prepare payouts", async () => {
@@ -289,7 +289,7 @@ describe("payouts", () => {
 
   it("enforces founder-only holds that a manager cannot release or approve through", async () => {
     const projectId = await newProject();
-    await payProject(t, projectId, manager, founder);
+    await payProject(t, projectId, manager, founder, "live");
     const payoutId = await t.rpc<string>(manager, "create_payout", { p_beneficiary_id: sales, p_note: "Hold test" });
     await t.rpc(founder, "set_payout_founder_hold", { p_payout_id: payoutId, p_hold: true, p_reason: "Check payment records" });
     await expectDbError(t.rpc(manager, "review_payout", { p_payout_id: payoutId, p_approve: true }), /founder.*release/);
@@ -302,7 +302,7 @@ describe("payouts", () => {
 
   it("releases earnings when a payout is rejected, cancelled or reversed, and refuses reused references", async () => {
     const id = await newProject();
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
     const first = await t.rpc<string>(founder, "create_payout", { p_beneficiary_id: sales });
     await expectDbError(t.rpc(founder, "review_payout", { p_payout_id: first, p_approve: false }), /reason/);
     await t.rpc(founder, "review_payout", { p_payout_id: first, p_approve: false, p_reason: "Wait for month end" });
@@ -316,6 +316,7 @@ describe("payouts", () => {
     await t.rpc(founder, "record_manual_payout", { p_payout_id: second, p_external_reference: "UTR99999", p_paid_on: new Date().toISOString().slice(0, 10) });
     await expectDbError(t.rpc(founder, "close_payout", { p_payout_id: second, p_status: "cancelled", p_reason: "Too late" }), /cannot be marked/);
     await t.rpc(founder, "close_payout", { p_payout_id: second, p_status: "reversed", p_reason: "Bank returned the transfer" });
+    await verifyUpi(t, sales, founder, { fundAccountId: "fa_SALES0000001" });
     const third = await t.rpc<string>(founder, "create_payout", { p_beneficiary_id: sales });
     const [p] = await t.admin<{ amount: number }>("select amount::int from payouts where id = $1", [third]);
     expect(p.amount).toBeGreaterThan(0);
@@ -326,29 +327,31 @@ describe("payouts", () => {
 
   it("only moves through RazorpayX with a stored fund account and provider-reported results", async () => {
     const id = await newProject();
-    await payProject(t, id, manager, founder);
+    await payProject(t, id, manager, founder, "live");
     const payoutId = await t.rpc<string>(founder, "create_payout", { p_beneficiary_id: sales });
     await t.rpc(founder, "review_payout", { p_payout_id: payoutId, p_approve: true });
 
     await expectDbError(t.rpc(founder, "queue_provider_payout", { p_payout_id: payoutId, p_actor: founder }), /permission denied/);
-    await expectDbError(t.rpc(founder, "apply_payout_event", { p_reference: "x", p_provider_payout_id: "pout_1", p_provider_status: "processed" }), /permission denied/);
+    await expectDbError(t.rpc(founder, "apply_payout_event", { p_reference: "x", p_amount: 1, p_currency:"INR", p_fund_account_id:"fa_TEST001", p_provider_payout_id: "pout_SAMPLE01", p_provider_status: "processed" }), /permission denied/);
     await expectDbError(t.rpc("service", "queue_provider_payout", { p_payout_id: payoutId, p_actor: manager }), /Only the founder/);
     // Staff see only their own destination; managers see none.
     expect((await t.query<{ profile_id: string }>(sales, "select profile_id from payout_accounts")).map((r) => r.profile_id)).toEqual([sales]);
     expect(await t.query(manager, "select * from payout_accounts")).toEqual([]);
 
-    const queued = await t.rpc<{ reference: string; fund_account_id: string }>("service", "queue_provider_payout", { p_payout_id: payoutId, p_actor: founder });
+    const queued = await t.rpc<{ amount: number; reference: string; fund_account_id: string }>("service", "queue_provider_payout", { p_payout_id: payoutId, p_actor: founder });
     expect(queued.fund_account_id).toBe("fa_SALES0000001");
     // The manual path is closed once the provider owns the payout.
     await expectDbError(
       t.rpc(founder, "record_manual_payout", { p_payout_id: payoutId, p_external_reference: "UTR55555", p_paid_on: new Date().toISOString().slice(0, 10) }),
       /approved manual payout/,
     );
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_provider_payout_id: "pout_1", p_provider_status: "processing" })).toBe("processing");
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_provider_payout_id: "pout_other", p_provider_status: "processed" })).toBe("ignored");
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_provider_payout_id: "pout_1", p_provider_status: "failed", p_failure: "Beneficiary bank down" })).toBe("failed");
-    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_provider_payout_id: "pout_1", p_provider_status: "processed" })).toBe("no_change");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_amount: queued.amount, p_currency:"INR", p_fund_account_id:queued.fund_account_id, p_provider_payout_id: "pout_SAMPLE01", p_provider_status: "processing" })).toBe("processing");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_amount: queued.amount, p_currency:"INR", p_fund_account_id:queued.fund_account_id, p_provider_payout_id: "pout_SAMPLE02", p_provider_status: "processed" })).toBe("ignored");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_amount: queued.amount, p_currency:"INR", p_fund_account_id:queued.fund_account_id, p_provider_payout_id: "pout_SAMPLE01", p_provider_status: "failed", p_failure: "Beneficiary bank down" })).toBe("failed");
+    expect(await t.rpc("service", "apply_payout_event", { p_reference: queued.reference, p_amount: queued.amount, p_currency:"INR", p_fund_account_id:queued.fund_account_id, p_provider_payout_id: "pout_SAMPLE01", p_provider_status: "processed" })).toBe("no_change");
     // Failed payouts release the earnings for a new attempt.
+    await expectDbError(t.rpc(founder, "create_payout", {p_beneficiary_id:sales}), /held/);
+    await verifyUpi(t, sales, founder, { fundAccountId: "fa_SALES0000001" });
     const retry = await t.rpc<string>(founder, "create_payout", { p_beneficiary_id: sales });
     expect(retry).toBeTruthy();
   });

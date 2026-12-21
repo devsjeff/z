@@ -44,7 +44,7 @@ describe("UPI IDs", () => {
     expect(isValidUpiFormat("asha.rao@okhdfc")).toBe(true);
     expect(isValidUpiFormat(" Asha.Rao@OKHDFC ")).toBe(true);
     expect(normalizeUpi(" Asha.Rao@OKHDFC ")).toBe("asha.rao@okhdfc");
-    for (const bad of ["asha", "@okhdfc", "asha@", "as ha@okhdfc", "asha@1bank", "a@okhdfc", "asha@@okhdfc"]) {
+    for (const bad of ["asha", "@okhdfc", "asha@", "as ha@okhdfc", "asha@1bank", "a@okhdfc", "asha@@okhdfc","..@okbank","asha@bank."]) {
       expect(isValidUpiFormat(bad), bad).toBe(false);
     }
   });

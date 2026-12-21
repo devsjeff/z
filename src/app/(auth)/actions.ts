@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/env";
 import { authEmailRedirect, getAppOrigin } from "@/lib/app-url";
-import { safeRedirectPath } from "@/lib/domain/urls";
+import { cleanLoginEmail } from "@/lib/auth/login";
 import { clearFirstPasswordFlag } from "@/lib/auth/clear-first-password";
 import { mustChangePassword, passwordProblem } from "@/lib/auth/first-password";
 import { ACCOUNT_STATUS_COOKIE, signVerifiedAccountStatus, type VerifiedAccountStatus } from "@/lib/auth/verified-account-status";
@@ -19,45 +19,11 @@ export type LoginHint = "active_account" | "inactive_account" | "pending_applica
 export interface AuthFormState {
   error?: string;
   message?: string;
-  signInFailed?: boolean;
-  hint?: LoginHint;
 }
-
-const credentialsSchema = z.object({
-  email: z.email("Enter a valid email address."),
-  password: z.string().min(1, "Enter your password."),
-});
 
 const NOT_CONFIGURED = "Sign-in is not available: Supabase is not configured on this server yet. See the README.";
 
-export async function signInAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const parsed = credentialsSchema.safeParse({ email: formData.get("email"), password: formData.get("password") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-
-  const supabase = await createClient();
-  const {data, error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (!error && mustChangePassword(data.user)) {
-    await supabase.auth.signOut({scope:"local"});
-    redirect("/forgot-password");
-  }
-  if (error?.code === "email_not_confirmed") {
-    return {
-      error: "Your account is not activated yet. Ask your manager to set your password again, or to send you a login link on WhatsApp. · आपका अकाउंट अभी चालू नहीं है। मैनेजर से पासवर्ड दोबारा सेट करवाएँ या WhatsApp पर लॉगिन लिंक मँगवाएँ।",
-    };
-  }
-  if (error) {
-    return {
-      error: "Could not sign in.",
-      signInFailed: true,
-      // Account and application status is only shown after email ownership is verified.
-      hint: "unknown",
-    };
-  }
-  redirect(safeRedirectPath(formData.get("next")?.toString()));
-}
-
-const statusEmailSchema = z.email("Enter a valid email address.");
+const statusEmailSchema = z.string().transform(cleanLoginEmail).pipe(z.email("Enter a valid email address."));
 const ACCOUNT_STATUS_SENT =
   "If this email can be checked, we will send a one-time verification link. This message is the same for every address. Check Inbox and Spam. / अगर इस ईमेल की जाँच हो सकती है, तो एक बार इस्तेमाल होने वाला लिंक भेजा जाएगा। हर ईमेल के लिए यही संदेश दिखता है। Inbox और Spam देखें।";
 
@@ -149,7 +115,7 @@ export async function verifyAccountStatusAction(_prev: AuthFormState, formData: 
 
 export async function requestPasswordResetAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const parsed = z.string().trim().pipe(z.email()).safeParse(formData.get("email"));
+  const parsed = z.string().transform(cleanLoginEmail).pipe(z.email()).safeParse(formData.get("email"));
   if (!parsed.success) return { error: "Enter a valid email address." };
 
   const email = parsed.data.toLowerCase();

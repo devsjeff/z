@@ -23,16 +23,16 @@ export default async function LoginChooserPage({ searchParams }: PageProps<"/log
       )}
       <div className="grid gap-3">
         <Button asChild size="lg" className="h-14 justify-between text-base">
-          <Link href="/login?for=client">
+          <a href="/login?for=client">
             <span className="inline-flex items-center gap-3"><UserRound /> Client login</span>
             <ArrowRight />
-          </Link>
+          </a>
         </Button>
         <Button asChild size="lg" variant="outline" className="h-14 justify-between text-base">
-          <Link href="/login">
+          <a href="/login">
             <span className="inline-flex items-center gap-3"><BriefcaseBusiness /> Team login</span>
             <ArrowRight />
-          </Link>
+          </a>
         </Button>
       </div>
       <p className="text-center text-sm text-muted-foreground">

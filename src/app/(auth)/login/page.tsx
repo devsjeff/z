@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, KeyRound } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isSupabaseConfigured } from "@/lib/env";
+import { isLoginIssue } from "@/lib/auth/login";
 import { LoginForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -34,25 +35,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
         ) : (
           <>
-            <ol className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm" aria-label="How to get access">
-              {[
-                ["Apply for a job", "जॉब के लिए अप्लाई करें"],
-                ["Wait for approval", "मंज़ूरी का इंतज़ार करें"],
-                ["Set your password from the email, then sign in", "ईमेल से पासवर्ड बनाएँ, फिर लॉग-इन करें"],
-              ].map(([en, hi], i) => (
-                <li key={en} className="flex items-start gap-3">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-black text-primary-foreground">{i + 1}</span>
-                  <span>
-                    <span className="block font-bold">{en}</span>
-                    <span className="block text-muted-foreground" lang="hi">{hi}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-sm">
-              Not applied yet?{" "}
-              <Link href="/careers#apply" className="font-bold text-primary underline-offset-4 hover:underline">Apply here · यहाँ अप्लाई करें</Link>
-            </p>
+            <p className="text-sm text-muted-foreground">Use your team email and password. First time? Open your invitation email to set a password.</p>
           </>
         )}
       </div>
@@ -81,7 +64,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </Alert>
       )}
       {passwordChanged && <Alert><AlertDescription>Your password was changed and you were signed out on all devices. Sign in again with your new password.</AlertDescription></Alert>}
-      <LoginForm next={next ?? (forClient ? "/portal" : undefined)} forClient={forClient} />
+      <LoginForm next={next ?? (forClient ? "/portal" : undefined)} forClient={forClient} initialIssue={isLoginIssue(params.issue) ? params.issue : undefined} />
+      {!forClient && (
+        <p className="text-center text-sm">
+          New applicant?{" "}
+          <Link href="/careers#apply" className="font-bold text-primary hover:underline">Apply here · यहाँ अप्लाई करें</Link>
+        </p>
+      )}
     </div>
   );
 }

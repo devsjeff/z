@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { CAREERS_COPY, type CareersCopy } from "@/app/(site)/careers/copy";
 
 vi.mock("@/app/(auth)/actions", () => ({
-  signInAction: async () => ({}),
   requestPasswordResetAction: async () => ({}),
   updatePasswordAction: async () => ({}),
 }));

@@ -54,9 +54,9 @@ export function SiteHeader() {
             Jobs
           </Link>
           <Button asChild variant="outline" className="h-10 rounded-full border-white/15 bg-white/[0.04] px-4 text-sm text-white hover:bg-white/10 hover:text-white">
-            <Link href="/login/choose">
+            <a href="/login/choose">
               <LogIn className="size-4" /> Login
-            </Link>
+            </a>
           </Button>
           <Button asChild className="hidden h-10 rounded-full px-5 text-sm sm:inline-flex">
             <Link href="/contact">Get a free quote</Link>

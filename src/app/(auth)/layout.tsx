@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-6 p-6 md:p-10">
+      <div className="flex flex-col min-w-0 gap-4 px-4 py-4 md:gap-6 md:p-10">
         <header className="flex items-center justify-between gap-3">
           <Link href="/" aria-label="ZEP Tech Solution home" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
             <ZepLogo />
@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </Button>
         </header>
         <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl shadow-black/30 sm:p-8">{children}</div>
+          <div className="w-full min-w-0 max-w-sm rounded-2xl border bg-card p-5 shadow-xl shadow-black/30 sm:p-8">{children}</div>
         </div>
         <p className="text-center text-xs text-muted-foreground">© ZEP Tech Solution · Client accounts are created by secure invitation; staff accounts are managed by the founder or a manager.</p>
       </div>

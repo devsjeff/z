@@ -130,19 +130,17 @@ export async function proxy(request: NextRequest) {
   // Email links that landed on the site root (Supabase falls back to the Site
   // URL when the redirect is not allow-listed) are finished by /auth/confirm.
   const sp = request.nextUrl.searchParams;
-  if (pathname !== "/auth/confirm" && (sp.has("token_hash") || (sp.has("code") && (pathname === "/" || pathname === "/login")))) {
+  if (request.method === "GET" && pathname !== "/auth/confirm" && (sp.has("token_hash") || (sp.has("code") && (pathname === "/" || pathname === "/login")))) {
     const confirm = request.nextUrl.clone();
     confirm.pathname = "/auth/confirm";
     return NextResponse.redirect(confirm);
   }
 
-  // Public website pages are pre-rendered and need no session: skip the
-  // Supabase auth round trip so they (and their link prefetches) are instant.
-  // /login still checks, to send signed-in people to their dashboard.
-  if (isPublic(pathname) && pathname !== "/login") return await withReferral(request, response);
+  // Login and account switching must work even with stale cookies. Never
+  // prefetch, refresh or redirect the previous user's session during sign-in.
+  if (isPublic(pathname)) return await withReferral(request, response);
 
   if (!url || !key) {
-    if (pathname === "/login") return response;
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";
@@ -163,28 +161,17 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Every page and Server Action re-checks the live Auth session (see
-  // getSessionState), so this layer only needs to know "is there a session?"
-  // and to refresh an expiring token. getClaims does that without an extra
-  // round trip to the Auth server on every navigation. /login keeps the live
-  // check: a signed-out-everywhere person must not be bounced to /dashboard and
-  // back while an old access token has not expired.
-  const signedIn =
-    pathname === "/login"
-      ? Boolean((await supabase.auth.getUser()).data.user?.id)
-      : Boolean((await supabase.auth.getClaims()).data?.claims?.sub);
-
-  if (!signedIn && !isPublic(pathname)) {
+  // Protected pages also verify the live user and the active profile in the DAL.
+  const signedIn = Boolean((await supabase.auth.getClaims()).data?.claims?.sub);
+  if (!signedIn) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = `?next=${encodeURIComponent(pathname + search)}`;
-    return NextResponse.redirect(login);
-  }
-  if (signedIn && pathname === "/login") {
-    const dashboard = request.nextUrl.clone();
-    dashboard.pathname = "/dashboard";
-    dashboard.search = "";
-    return NextResponse.redirect(dashboard);
+    const redirect = NextResponse.redirect(login, 303);
+    // Preserve expired-session cookie deletions on redirect.
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    redirect.headers.set("Cache-Control", "private, no-store");
+    return redirect;
   }
   return await withReferral(request, response);
 }

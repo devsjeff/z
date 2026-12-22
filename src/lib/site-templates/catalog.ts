@@ -7,50 +7,11 @@ import { INDIA_PREMIUM_TEMPLATES } from "./catalog/india-premium";
 import { LATEST_TEMPLATES } from "./catalog/latest";
 import { SPECIALTY_TEMPLATES } from "./catalog/specialty";
 import { TIER_TWO_TEMPLATES } from "./catalog/tier-two";
-import type { SectionConfig, SectionKind, SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
+import type { SiteTemplate, TemplateCategory, TemplateSnapshot, VisualLook, WebsiteTier } from "./types";
 import { templateTier } from "./tiers";
-export { templateTier };
-
-function expandedSections(template: SiteTemplate): SectionConfig[] {
-  const sections = [...template.sections];
-  const page = sections.some((section) => section.page) ? "Home" : undefined;
-  const present = () => new Set(sections.map((section) => section.kind));
-  const insertBeforeClosing = (section: SectionConfig) => {
-    const closeAt = sections.findIndex((item) => item.kind === "cta" || item.kind === "contact");
-    sections.splice(closeAt < 0 ? sections.length : closeAt, 0, section);
-  };
-
-  if (!present().has("highlights")) {
-    sections.unshift({ kind: "highlights", variant: "b", title: "A few things to know", page });
-  }
-  if (!present().has("about")) {
-    const highlightsAt = sections.findIndex((section) => section.kind === "highlights");
-    sections.splice(highlightsAt + 1, 0, { kind: "about", variant: "b", title: "A little about us", page });
-  }
-  if (!present().has("gallery") && template.demo.gallery.length > 0) {
-    insertBeforeClosing({ kind: "gallery", variant: "a", title: "A closer look", subtitle: "A sample selection from this design.", page });
-  }
-  if (!present().has("cta")) {
-    const contactAt = sections.findIndex((section) => section.kind === "contact");
-    sections.splice(contactAt < 0 ? sections.length : contactAt, 0, { kind: "cta", title: template.demo.primaryCta, page });
-  }
-
-  const available: { kind: SectionKind; title: string; hasContent: boolean }[] = [
-    { kind: "services", title: "Explore the services", hasContent: Boolean(template.demo.services?.length) },
-    { kind: "menu", title: "A taste of the menu", hasContent: Boolean(template.demo.menu?.length) },
-    { kind: "pricing", title: "Packages and pricing", hasContent: Boolean(template.demo.plans?.length) },
-    { kind: "schedule", title: "Hours and schedule", hasContent: Boolean(template.demo.schedule?.length) },
-    { kind: "team", title: "Meet the team", hasContent: Boolean(template.demo.team?.length) },
-    { kind: "faq", title: "Common questions", hasContent: Boolean(template.demo.faqs?.length) },
-    { kind: "testimonials", title: "Sample kind words", hasContent: Boolean(template.demo.testimonials?.length) },
-  ];
-  for (const item of available) {
-    if (sections.length >= 6) break;
-    if (!item.hasContent || present().has(item.kind)) continue;
-    insertBeforeClosing({ kind: item.kind, title: item.title, page });
-  }
-  return sections;
-}
+import { templatePageSlug } from "./design";
+import { expandDesign } from "./enrich";
+export { templatePageSlug, templateTier };
 
 /** The curated catalog. Add new designs to the category files; ids must never change. */
 export const SITE_TEMPLATES: readonly SiteTemplate[] = [
@@ -73,21 +34,17 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
   ...LATEST_TEMPLATES,
   ...SPECIALTY_TEMPLATES,
   ...TIER_TWO_TEMPLATES,
-].map((template) => ({
-  ...template,
-  // The refreshed visual system and expanded page structure are a new design
-  // revision. Existing projects keep their stored template snapshot.
-  version: template.version + 2,
-  demo: {
-    ...template.demo,
-    about: template.demo.about ?? {
-      text: template.demo.intro,
-      points: template.demo.highlights.slice(0, 3).map((item) => `${item.title}: ${item.text}`),
+].map((template) =>
+  expandDesign(
+    {
+      ...template,
+      // Bumped when the look or the pages change meaningfully (now: bigger multi-page
+      // sites). Existing projects keep their stored template snapshot.
+      version: template.version + 3,
     },
-  },
-  sections: expandedSections(template),
-  pageMode: template.pageMode ?? (templateTier(template) === "premium" ? "multi" : "single"),
-}));
+    templateTier(template),
+  ),
+);
 
 export const TEMPLATE_CATEGORIES = BUSINESS_CATEGORIES.filter((c): c is TemplateCategory => c !== "other");
 
@@ -162,6 +119,17 @@ export function templatePageEntries(template: SiteTemplate): PageEntry[] {
   return template.pages.map((name) => ({ name, isDefault: true }));
 }
 
+/**
+ * The design's pages cut down to what a package includes. Home and Contact are
+ * always kept; the sample website may show more pages than a small package sells.
+ */
+export function pagesWithin(pages: readonly string[], limit: number): string[] {
+  if (pages.length <= limit) return [...pages];
+  const keep = new Set([0, pages.findIndex((p) => templatePageSlug(p) === "contact")].filter((i) => i >= 0));
+  for (let i = 0; i < pages.length && keep.size < limit; i++) keep.add(i);
+  return pages.filter((_, i) => keep.has(i));
+}
+
 export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot {
   return {
     id: template.id,
@@ -178,10 +146,6 @@ export function buildTemplateSnapshot(template: SiteTemplate): TemplateSnapshot 
 
 export function demoPath(slug: string): string {
   return `/demo/${slug}`;
-}
-
-export function templatePageSlug(page: string): string {
-  return page.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 export function demoPagePath(slug: string, page: string): string {

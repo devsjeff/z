@@ -12,8 +12,8 @@ export type TemplateCategory = Exclude<BusinessCategory, "other">;
 export type WebsiteTier = "basic" | "standard" | "premium" | "custom";
 
 export type NavVariant = "bar" | "centered" | "minimal";
-export type HeroVariant = "split" | "fullbleed" | "centered" | "editorial" | "card";
-export type SectionVariant = "a" | "b" | "c";
+export type HeroVariant = "split" | "fullbleed" | "centered" | "editorial" | "card" | "arch" | "poster" | "mosaic";
+export type SectionVariant = "a" | "b" | "c" | "d";
 export type VisualLook = "colorful" | "neon" | "monochrome" | "clean" | "heritage" | "editorial";
 
 export const VISUAL_LOOKS: readonly VisualLook[] = ["colorful", "neon", "monochrome", "clean", "heritage", "editorial"];
@@ -39,7 +39,12 @@ export type SectionKind =
   | "testimonials"
   | "faq"
   | "cta"
-  | "contact";
+  | "contact"
+  | "stats"
+  | "process"
+  | "journal"
+  | "quote"
+  | "ticker";
 
 export interface SectionConfig {
   kind: SectionKind;
@@ -50,6 +55,8 @@ export interface SectionConfig {
   /** Hindi heading shown under the English one. */
   titleHi?: string;
   subtitle?: string;
+  /** Teaser sections (for example a services preview on the home page) show only the first N items. */
+  limit?: number;
 }
 
 /** Icon names understood by the renderer's artwork and icon components. */
@@ -68,6 +75,11 @@ export const ART_ICONS = [
 ] as const;
 export type ArtIcon = (typeof ART_ICONS)[number];
 
+export const FONT_PAIRS = [
+  "fraunces", "instrument", "bodoni", "cormorant", "dmserif", "bricolage", "manrope", "grotesk", "athletic", "rounded",
+] as const;
+export type FontPair = (typeof FONT_PAIRS)[number];
+
 export interface TemplateTheme {
   /** All colours are #RRGGBB. */
   background: string;
@@ -79,6 +91,12 @@ export interface TemplateTheme {
   accent: string;
   border: string;
   font: "sans" | "serif" | "rounded" | "condensed";
+  /**
+   * Heading + body typeface pairing. Optional: when unset, a pairing is chosen
+   * from the design's category, mood and `font` (see design.ts). All pairings
+   * are open-licence families self-hosted through next/font.
+   */
+  fontPair?: FontPair;
   headingCase: "normal" | "upper";
   radius: "sharp" | "soft" | "round";
   pattern: "none" | "dots" | "grid" | "diagonal";
@@ -102,6 +120,16 @@ export interface DemoContent {
   gallery: { icon: ArtIcon; label: string }[];
   testimonials?: { quote: string; name: string; context: string }[];
   faqs?: { q: string; a: string }[];
+  /** Fictional headline figures, always shown as sample figures. */
+  stats?: { value: string; label: string }[];
+  /** "How it works" / "How we work" steps. */
+  process?: { title: string; text: string }[];
+  /** Fictional journal / blog teasers. */
+  journal?: { tag: string; title: string; excerpt: string; meta: string }[];
+  /** A fictional founder's note or pull quote. */
+  quote?: { text: string; by: string; role: string };
+  /** Short keyword strip shown as a typographic band. */
+  ticker?: string[];
   /** Fictional locality only — never a real address. */
   area: string;
   hoursSummary: string;

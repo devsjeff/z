@@ -38,9 +38,15 @@ A repository licence covers the code its authors wrote. It does not automaticall
 
 No images are hotlinked, no external CDNs are loaded, and no preview websites were scraped.
 
+**Typefaces** (SIL Open Font License, downloaded at build time and self-hosted by `next/font/google`): Fraunces, Instrument Serif, Bodoni Moda, Cormorant Garamond, DM Serif Display, Bricolage Grotesque, Manrope, DM Sans, DM Mono, Space Grotesk, Barlow Condensed, Nunito. A browser downloads a face only when a design on screen uses it.
+
 ## Sample content
 
 All business names, people, prices, menus, timings and reviews in the catalog are **fictional** and displayed with "Sample" labels and a "SAMPLE DESIGN" banner. Clinic designs contain no qualifications, treatment claims or reviews. Real details are added only from information the client provides.
+
+## Pages
+
+`src/lib/site-templates/enrich.ts` turns every definition into a multi-page sample: at least 5 pages (basic), 8 (standard) or 10 (premium), with long pages and fictional extra content (figures, process steps, articles, a note). An online order lists only as many pages as the chosen package includes (`pagesWithin`).
 
 ## Adding a new design
 

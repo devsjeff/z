@@ -3,12 +3,14 @@ import {
   buildTemplateSnapshot,
   getTemplate,
   getTemplateBySlug,
+  pagesWithin,
   resolveTemplateSelection,
   searchTemplates,
   SITE_TEMPLATES,
   TEMPLATE_CATEGORIES,
   TEMPLATE_ID_PATTERN,
   templatesForCategory,
+  templateTier,
 } from "@/lib/site-templates/catalog";
 import { applyTemplateChoice } from "@/lib/site-templates/apply";
 import { ART_ICONS, type SiteTemplate } from "@/lib/site-templates/types";
@@ -38,6 +40,27 @@ describe("template catalog", () => {
     for (const keyword of ["school", "spice", "footwear", "utensil", "supermarket", "hardware", "chemical", "transport", "electronics", "medical", "taxi", "book"]) {
       expect(searchTemplates(keyword).length, keyword).toBeGreaterThan(0);
     }
+  });
+
+  it("is a multi-page site with long pages for every design", () => {
+    const target = { basic: 5, standard: 8, premium: 10 };
+    for (const t of SITE_TEMPLATES) {
+      expect(t.pageMode, t.id).toBe("multi");
+      expect(t.pages.length, t.id).toBeGreaterThanOrEqual(target[templateTier(t)]);
+      expect(new Set(t.pages).size, t.id).toBe(t.pages.length);
+      for (const page of t.pages) {
+        const kinds = t.sections.filter((s) => s.page === page).map((s) => s.kind);
+        expect(kinds.length, `${t.id} / ${page}`).toBeGreaterThanOrEqual(3);
+        // Section ids are their kind, so a page never repeats one.
+        expect(new Set(kinds).size, `${t.id} / ${page}`).toBe(kinds.length);
+      }
+    }
+  });
+
+  it("cuts an order's page list to what the package includes, keeping Home and Contact", () => {
+    const pages = ["Home", "Menu", "Gallery", "About", "FAQ", "Journal", "Contact"];
+    expect(pagesWithin(pages, 5)).toEqual(["Home", "Menu", "Gallery", "About", "Contact"]);
+    expect(pagesWithin(pages, 10)).toEqual(pages);
   });
 
   it("uses unique, valid ids and slugs and valid categories", () => {

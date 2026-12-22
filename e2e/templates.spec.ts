@@ -22,11 +22,26 @@ test.describe("template demo previews (public)", () => {
     await expect(page.getByText(/SAMPLE DESIGN/)).toBeVisible();
     const hrefs = await page.locator("[data-template] a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
     expect(hrefs.length).toBeGreaterThan(3);
-    expect(hrefs.every((h) => h?.startsWith("#"))).toBe(true);
+    // Links stay inside this sample: an anchor, or one of its own pages.
+    expect(hrefs.every((h) => h?.startsWith("#") || h === "/demo/clinic-modern" || h?.startsWith("/demo/clinic-modern/"))).toBe(true);
     const text = await page.locator("[data-template]").innerText();
     expect(text).not.toMatch(/AOP-|PAY-|@example\.|₹\s?0\b/);
     // No staff navigation or portal chrome on the public page.
     await expect(page.getByRole("link", { name: /dashboard|projects|payment ledger/i })).toHaveCount(0);
+  });
+
+  test("every page of a sample opens, including on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const sample = SITE_TEMPLATES.find((t) => t.slug === "clinic-modern")!;
+    for (const name of sample.pages.slice(1)) {
+      const path = `/demo/${sample.slug}/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+      await expect(page.locator("h1"), path).toHaveCount(1);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
+    expect((await page.goto(`/demo/${sample.slug}/no-such-page`))?.status()).toBe(404);
   });
 
   test("demo pages fit a budget phone screen and meet accessibility basics", async ({ page }) => {

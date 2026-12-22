@@ -10,7 +10,7 @@ import { parsePhone } from "@/lib/domain/contact";
 import { flagReferralConflict, readReferral } from "@/lib/referral-cookies";
 import type { PriceBreakdown } from "@/lib/domain/pricing";
 import { quoteLinkPath, QUOTE_TOKEN_PATTERN } from "@/lib/domain/quotes";
-import { buildTemplateSnapshot, getTemplate, isTemplateAllowedFor } from "@/lib/site-templates/catalog";
+import { buildTemplateSnapshot, getTemplate, isTemplateAllowedFor, pagesWithin } from "@/lib/site-templates/catalog";
 import { enquiryContactFields, fieldErrorsOf } from "@/lib/validation/enquiry";
 import { createLinkForPayment } from "@/lib/payments/service";
 import { CUSTOM_DESIGN_ID, CUSTOM_DESIGN_PACKAGES, getWebsitePackage } from "@/lib/domain/website-packages";
@@ -126,7 +126,14 @@ export async function placeOrderAction(input: unknown): Promise<OrderResult> {
       message: v.message,
     },
     // The snapshot is built on the server from the curated catalog.
-    p_template: template ? { template_id: template.id, template_version: template.version, template_snapshot: buildTemplateSnapshot(template) } : {},
+    // Its page list is cut to what the package (plus paid extra pages) includes.
+    p_template: template
+      ? {
+          template_id: template.id,
+          template_version: template.version,
+          template_snapshot: { ...buildTemplateSnapshot(template), pages: pagesWithin(template.pages, selectedPackage.includedPages + v.extraPages) },
+        }
+      : {},
     p_referral_code: referral.code,
     p_ip_hash: ipHash,
   });

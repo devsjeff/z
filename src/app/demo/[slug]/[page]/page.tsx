@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SiteRenderer } from "@/components/site-templates/site-renderer";
-import { getTemplateBySlug, SITE_TEMPLATES, templatePageSlug } from "@/lib/site-templates/catalog";
+import { getTemplateBySlug, templatePageSlug } from "@/lib/site-templates/catalog";
 
-export const dynamicParams = false;
-
+// Every design has many sample pages (about a thousand in total), so each one is
+// rendered on its first visit and then cached, not at build time.
 export function generateStaticParams() {
-  return SITE_TEMPLATES.filter((template) => template.pageMode === "multi").flatMap((template) =>
-    template.pages
-      .filter((page) => templatePageSlug(page) !== "home")
-      .map((page) => ({ slug: template.slug, page: templatePageSlug(page) })),
-  );
+  return [];
 }
 
 export async function generateMetadata({ params }: PageProps<"/demo/[slug]/[page]">): Promise<Metadata> {

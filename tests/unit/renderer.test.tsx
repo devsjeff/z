@@ -76,6 +76,9 @@ describe("template renderer", () => {
       "src/components/site-templates/site-renderer.tsx",
       "src/components/site-templates/site-icon.tsx",
       "src/lib/site-templates/catalog.ts",
+      "src/lib/site-templates/design.ts",
+      "src/lib/site-templates/enrich.ts",
+      "src/components/site-templates/render-kit.tsx",
       "src/lib/site-templates/catalog/core.ts",
       "src/lib/site-templates/catalog/extended.ts",
     ];

@@ -458,3 +458,47 @@
     filter: none;
   }
 }
+
+/* Website-design samples: each design sets --t-display / --t-body (see render-kit.tsx). */
+.tp-root {
+  font-family: var(--t-body);
+}
+
+.tp-root .tp-display {
+  font-family: var(--t-display);
+  font-weight: var(--t-dw);
+  letter-spacing: var(--t-track);
+}
+
+.tp-root[data-heading="upper"] .tp-display {
+  text-transform: uppercase;
+}
+
+.tp-root .tp-label {
+  font-family: var(--t-mono);
+}
+
+.tp-grain {
+  background-image: radial-gradient(rgb(255 255 255 / 22%) 0.6px, transparent 0.9px);
+  background-size: 7px 7px;
+}
+
+.tp-scroll-x {
+  scrollbar-width: none;
+}
+
+.tp-marquee {
+  animation: tp-marquee 38s linear infinite;
+}
+
+@keyframes tp-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-marquee {
+    animation: none;
+  }
+}
